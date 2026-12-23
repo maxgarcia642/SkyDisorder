@@ -97,7 +97,7 @@ function closeIPO() {
 }
 
 function drawProjectEpilogue() {
-  const c = st.gameOverCeremony; if (!c) { leaveCeremony(); return; } const { headline, stats, milestones } = c.epilogue, most = milestones.length > 9 ? 8 : 9;
+  const c = st.gameOverCeremony; if (!c) { st.screen = 'menu'; return; } const { headline, stats, milestones } = c.epilogue, most = milestones.length > 9 ? 8 : 9;
   page('PROJECT EPILOGUE', COL.gold); smallWrap(headline, W / 2, 62, 23, 660, '#e6d6a6', 'center', 2);
   plate(34, 90, 300, 372, COL.cyan); small('THE RUN IN NUMBERS', 184, 110, 21, COL.cyan, 'center'); stats.forEach((row, i) => { small(row.label, 48, 138 + i * 27, 20, COL.pale); small(row.value, 320, 138 + i * 27, 21, '#fff', 'right'); });
   plate(344, 90, 372, 372, COL.gold); small('MILESTONES', 530, 110, 21, COL.gold, 'center'); milestones.slice(0, most).forEach((m, i) => { small(m.label, 358, 136 + i * 36, 20, COL.yel); small(m.desc, 358, 152 + i * 36, Math.min(17, 346 / (m.desc.length * readWide)), COL.pale); });

@@ -62,7 +62,7 @@ const GolfMap = (() => {
     // the first cut, the fairway, the tee
     c.strokeStyle = st.rough[1]; c.lineWidth = 9; c.globalAlpha = 0.55; path(c, fairway); c.stroke(); c.strokeStyle = st.fairway[1]; c.lineWidth = 4; c.globalAlpha = 0.6; c.stroke(); c.globalAlpha = 1;
     c.save(); path(c, fairway); c.clip(); c.fillStyle = st.fairway[0]; c.fillRect(x0, y0, x1 - x0, y1 - y0); (FAIRWAY[hole.world] || FAIRWAY[1])(c, hole, st); strew(26, 0.35); strew(4, 0.3); c.restore();
-    if (y0 < 8) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-5.1, -6.3, 10.6, 12); c.fillStyle = st.fairway[0]; c.fillRect(-4.8, -5.8, 9.6, 11.6); c.fillStyle = st.fairway[1]; for (let i = -5.8; i < 5; i += 2.9) c.fillRect(-4.8, i, 9.6, 1.45); c.fillStyle = '#fff'; for (const x of [-2.7, 2.7]) { c.beginPath(); c.arc(x, 1.3, 0.2, 0, 7); c.fill(); } }
+    if (y0 < 8) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-5.1, -6.3, 10.6, 12); c.fillStyle = st.fairway[0]; c.fillRect(-4.8, -5.8, 9.6, 11.6); c.fillStyle = st.fairway[1]; for (let i = -5.8; i < 5; i += 2.9) c.fillRect(-4.8, i, 9.6, 1.45); for (const x of [-2.7, 2.7]) for (const [r, d, color] of [[0.15, 0.06, 'rgba(0,0,0,.35)'], [0.12, 0, '#ffd23e'], [0.05, -0.03, '#fff6c8']]) { c.fillStyle = color; c.beginPath(); c.arc(x + d, 1.3 + d, r, 0, 7); c.fill(); } }
 
     // the green: collar, two-tone stripes along the line of play
     const g = hole.green, into = hole.headingAt(g.y);

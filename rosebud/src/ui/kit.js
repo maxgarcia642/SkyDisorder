@@ -34,7 +34,7 @@ const UI = {
   button(x, y, w, h, label, act, { color = COL.yel, on = false, off = false, key = '', px = 19, hint = '', pulse = false } = {}) {
     const hover = !off && st.mouseX > x && st.mouseX < x + w && st.mouseY > y && st.mouseY < y + h, tint = off ? '#6b6478' : color;
     if (pulse && !off) { X.save(); X.globalAlpha = 0.35 + 0.25 * Math.sin(st.time * 5); rect(x - 3, y - 3, w + 6, h + 6, 'rgba(0,0,0,0)', 9, tint, 3); X.restore(); }
-    rect(x, y, w, h, on ? (hover ? '#ffffff' : tint) : hover ? 'rgba(255,255,255,.2)' : 'rgba(18,10,36,.9)', 6, hover ? '#fff' : tint, 2);
+    rect(x, y, w, h, on ? (hover ? '#ffffff' : tint) : hover ? 'rgba(74,54,116,.97)' : 'rgba(18,10,36,.9)', 6, hover ? '#fff' : tint, 2);
     small(label, x + w / 2, y + h / 2 - (hint ? 6 : -0.5), px, on ? '#140a24' : hover ? '#fff' : tint, 'center'); if (hint) small(hint, x + w / 2, y + h / 2 + px * 0.5, Math.max(13, px * 0.7), on ? 'rgba(20,10,36,.75)' : '#a99fc0', 'center');
     if (!off) UI.list.push({ x, y, w, h, act, key });
   },
@@ -61,7 +61,7 @@ function sheet(title, color = COL.yel, x = 40, y = 30, wide = W - 80) {
 function backButton(act = () => { playClick(); transitionTo('menu'); }, label = 'BACK') { UI.button(W / 2 - 90, 502, 180, 32, label, act, { px: 23, key: 'Escape', color: COL.mute }); }
 
 // ── messages ─────────────────────────────────────────────────────────────────────────────
-const BAND = { queue: [], now: null, t: 0, rest: 0, caught: null };
+const BAND = { queue: [], now: null, t: 0, rest: 0, caught: null, down: 0 };                                               // down: how far down it reaches at the moment
 const PICTOGRAMS = /[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu;
 /** Put a line into the band. who: whose picture stands beside it. */
 function sayLine(text, color = COL.white, { who = null, life = 0 } = {}) {
@@ -91,10 +91,10 @@ function bandPlace() {
   return Golf.stage === 'card' ? { x: 372, y: 62, w: 366, most: 9 } : Golf.stage === 'offer' ? { x: 95, y: 5, w: 560, most: 3 } : { x: 134, y: 78, w: 468, most: 5 };
 }
 function drawBand() {
-  const m = BAND.now; if (!m || st.screen === 'paused') return;
+  const m = BAND.now; BAND.down = 0; if (!m || st.screen === 'paused') return;
   const at = bandPlace(), face = m.who && getPortrait(m.who), pic = face && face.complete && face.naturalWidth, room = at.w - 28 - (pic ? 44 : 0);
   let px = 20, lines = wrapLines(m.text, Math.floor(room / (px * readWide))); if (lines.length > 3) { px = 18; lines = wrapLines(m.text, Math.floor(room / (px * readWide))).slice(0, at.most); }
-  const step = px * 0.95, h = Math.max(pic ? 52 : 0, lines.length * step + 16), slide = Math.min(1, BAND.t * 6, (m.life - BAND.t) * 6), y = at.y - (1 - slide) * 14;
+  const step = px * 0.95, h = Math.max(pic ? 52 : 0, lines.length * step + 16), slide = Math.min(1, BAND.t * 6, (m.life - BAND.t) * 6), y = at.y - (1 - slide) * 14; BAND.down = at.y + h;
   X.save(); X.globalAlpha = clamp(slide, 0, 1); plate(at.x, y, at.w, h, m.color, 'rgba(14,8,30,.94)'); if (pic) X.drawImage(face, at.x + 6, y + (h - 40) / 2, 40, 40);
   lines.forEach((line, i) => small(line, at.x + (pic ? 54 : at.w / 2), y + h / 2 + (i - (lines.length - 1) / 2) * step, px, m.color, pic ? 'left' : 'center')); X.restore();
 }

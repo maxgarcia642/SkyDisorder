@@ -67,3 +67,4 @@ function gameLoop(ts) {
   }
 }
 requestAnimationFrame(gameLoop);
+setTimeout(Golf.warm, 700);

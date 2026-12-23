@@ -146,11 +146,11 @@ const GolfSound = (() => {
     chip:   [{ volume: 0.4, frequency: 1500, release: 0.02, shape: 4, noise: 2 }, { volume: 0.4, frequency: 260, release: 0.05, slide: -7 }],
     putt:   [{ volume: 0.45, frequency: 980, release: 0.028, shape: 1 }, { volume: 0.4, frequency: 300, release: 0.035 }],
     sand:   [{ volume: 0.8, frequency: 700, attack: 0.008, sustain: 0.03, release: 0.2, shape: 4, noise: 6, filter: -1700 }, { volume: 0.4, frequency: 130, release: 0.08, slide: -4 }],
-    thud:   [{ volume: 0.7, frequency: 120, release: 0.075, slide: -3 }, { volume: 0.22, frequency: 900, release: 0.02, shape: 4, noise: 4, filter: -1500 }],
+    thud:   [{ volume: 0.7, frequency: 130, release: 0.075, slide: -3 }, { volume: 0.4, frequency: 260, release: 0.045, slide: -4 }, { volume: 0.22, frequency: 900, release: 0.02, shape: 4, noise: 4, filter: -1500 }],
     leaves: [{ volume: 0.6, frequency: 1500, attack: 0.02, sustain: 0.05, release: 0.2, shape: 4, noise: 9, filter: 1800, repeatTime: 0.045, tremolo: 0.6 }],
     clang:  [{ volume: 0.55, frequency: 742, release: 0.5, shape: 1 }, { volume: 0.3, frequency: 1187, release: 0.38, shape: 1 }, { volume: 0.22, frequency: 1963, release: 0.22 }],
     splash: [{ volume: 0.9, frequency: 600, attack: 0.012, sustain: 0.07, release: 0.5, shape: 4, noise: 9, filter: -1900 }, { volume: 0.4, frequency: 190, release: 0.22, slide: 5, at: 0.09 }, { volume: 0.3, frequency: 260, release: 0.16, slide: 8, at: 0.2 }],
-    lip:    [{ volume: 0.45, frequency: 1500, release: 0.03, shape: 1 }, { volume: 0.35, frequency: 1320, release: 0.03, shape: 1, at: 0.05 }],
+    lip:    [{ volume: 0.7, frequency: 1500, release: 0.035, shape: 1 }, { volume: 0.55, frequency: 1320, release: 0.035, shape: 1, at: 0.05 }],
     cup:    [{ volume: 0.6, frequency: 520, release: 0.045, shape: 1 }, { volume: 0.5, frequency: 470, release: 0.04, shape: 1, at: 0.075 }, { volume: 0.4, frequency: 540, release: 0.035, shape: 1, at: 0.13 }, { volume: 0.28, frequency: 500, release: 0.03, shape: 1, at: 0.17 }, { volume: 0.5, frequency: 150, release: 0.09, at: 0.01 }],
     sweet:  [{ volume: 0.3, frequency: 1318, release: 0.12, shape: 1 }, { volume: 0.26, frequency: 1976, release: 0.2, shape: 1, at: 0.06 }],
     good:   [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]].map(([frequency, at]) => ({ volume: 0.34, frequency, sustain: 0.05, release: 0.22, shape: 1, at })),
@@ -170,7 +170,7 @@ const GolfSound = (() => {
     if (name === 'claps') {
       const claps = [1300, 1700, 2200, 1000].map(frequency => zzfxSamples(rate, { volume: 0.5, frequency, release: 0.022, shape: 4, noise: 3, filter: 700 }));
       for (let i = 0; i < 260; i++) { const at = Math.pow(rnd(), 1.5) * 2.3; parts.push({ at: at + 0.03, gain: (0.25 + 0.75 * rnd()) * (1 - at / 2.6) * 0.55, samples: claps[i % 4] }); }
-    } else for (let i = 0; i < 9; i++) parts.push({ at: rnd() * 0.12, gain: 0.3, volume: 0.6, frequency: 175 + rnd() * 150, attack: 0.1, sustain: 0.2, release: 0.5, slide: -0.35 - rnd() * 0.2, shape: 1, shapeCurve: 0.8, modulation: 0.6 });
+    } else for (let i = 0; i < 9; i++) parts.push({ at: rnd() * 0.12, gain: 0.3, volume: 0.6, frequency: 240 + rnd() * 170, attack: 0.1, sustain: 0.2, release: 0.5, slide: -0.16 - rnd() * 0.12, shape: 1, shapeCurve: 0.8, modulation: 0.6 });
     return mix(rate, parts);
   }
   /** The finished samples of a sound; also what the tests look at. */

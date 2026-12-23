@@ -10,13 +10,14 @@ const Golf = (() => {
   const smooth = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
   const self = {
     stage: 'none',                      // none, card (the hole's card), play, result, offer (this world is done)
-    step: 0,                            // counts to READY while a hole is being made, one piece a frame
+    step: 0,                            // counts to READY while a hole is being made
+    share: 0,                           // how much of that is done, 0 … 1
     view: null, hole: null, round: null, rival: null, plan: null, maps: null, result: null,
     toast: null, word: null, panel: '', look: null, clock: 0, since: 9, touch: !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches),
     /** True while nobody should be talking: the player is lining up, in the middle of a swing, or reads a card. */
     get quiet() { if (self.held) return true; if (self.stage === 'card' || self.stage === 'offer') return false; const phase = self.round && self.round.phase; return self.stage !== 'play' || (phase !== 'flight' && phase !== 'rest'); },
-    /** Everything stands still behind an open panel. */
-    get held() { return !!self.panel || st.boardOpen || st.ledgerOverlayOpen; },
+    /** Everything stands still behind an open panel. The board is called while the last putt is still being cheered: it waits for the result card to be put away. */
+    get held() { return !!self.panel || st.ledgerOverlayOpen || (st.boardOpen && self.stage === 'none'); },
   };
   let seed = 0, drawn = false, stamp = 0, ahead = 0, fade = 0, shake = 0, heading = 0, eye = null, grab = null, turning = 0, turned = 0, rockets = 0, rocketAt = 0;
   const keys = { left: false, right: false }, bits = [], P = {}, Q = {};
@@ -37,7 +38,7 @@ const Golf = (() => {
     const world = getWorld(), cleared = (st.worldProgress[world.id] || 0) >= world.holes; if (cleared && world.id === WORLDS.length) { goPublic(); return; }
     const why = self.whyOver(); if (why) { endRun(why); return; } let g = st.golf;
     if (g && (g.world !== world.id || g.number !== st.holeInWorld)) g = st.golf = null;
-    if (!g && cleared) { self.stage = 'offer'; self.toast = self.word = null; return; }
+    if (!g && cleared) { self.stage = 'offer'; self.toast = self.word = null; updateFunding(); offerHelp(); return; }
     if (!g) g = st.golf = freshHole(world.id, st.holeInWorld);
     if (!g.keep) { g.still ||= consumeOwnedPowerup('umbrella'); g.sharp ||= consumeOwnedPowerup('accuracy'); }
     const { hole, round } = self;
@@ -46,7 +47,7 @@ const Golf = (() => {
       if (self.stage === 'none' || self.stage === 'offer') self.stage = 'play';
       return;
     }
-    seed = g.seed; self.stage = 'card'; self.step = 0; drawn = false; self.round = self.rival = self.toast = self.word = self.look = null; bits.length = 0;
+    seed = g.seed; self.stage = 'card'; self.step = self.share = 0; work = []; drawn = false; self.round = self.rival = self.toast = self.word = self.look = null; bits.length = 0;
     self.plan = GolfCourse.plan(g.world, g.number, getHolePar());
   };
   /** Another hole in a world that is finished: for whoever still needs the money. */
@@ -67,14 +68,23 @@ const Golf = (() => {
   function startRound() {
     self.round = new GolfRound.Round({ hole: self.hole, seed: st.golf.seed, mods: swingMods(), say: tell, at: st.golf.keep }); self.since = 9; eye = null; heading = self.round.aim;
   }
-  /** One piece of the next hole. Each may take a moment, so each gets a frame of its own. */
+  /** What the view still has to do for the next hole. Everything that may take a moment gets a frame of its own. */
+  let work = [];
   function make() {
+    if (!work.length) { self.share += 0.09; self.step++; prepare(); return; }
+    try { if (work[0]() !== false) { work.shift(); self.share += 0.09; } } catch (err) { console.warn('[golf]', err.message); work = []; self.view = GolfFlat.create({ small: true }); self.view.show(self.hole); }
+  }
+  function makeView() {
+    if (self.view && !self.view.lost) return; const small = (navigator.deviceMemory || 8) <= 3;
+    self.view = GolfView.create({ load: loadSprite, small }) || GolfFlat.create({ small }); self.view.scale = self.scale || clamp(C.width / W, 1, 1.6);
+  }
+  /** The driver needs a moment for the 3D view: let it begin while the menu is being read. */
+  self.warm = () => { try { makeView(); } catch (err) { console.warn('[golf]', err.message); self.view = null; } };
+  function prepare() {
     const g = st.golf;
     if (self.step === 1) { self.hole = GolfCourse.build(g.world, g.number, getHolePar(), g.day); self.hole.skyColors = getWorld().sky; }
     else if (self.step === 2) {
-      const small = (navigator.deviceMemory || 8) <= 3;
-      if (!self.view || self.view.lost) { self.view = GolfView.create({ load: loadSprite, small }) || GolfFlat.create({ small }); self.view.scale = self.scale || clamp(C.width / W, 1, 1.6); }
-      try { self.view.show(self.hole); } catch (err) { console.warn('[golf]', err.message); self.view = GolfFlat.create({ small }); self.view.show(self.hole); }
+      makeView(); work = self.view.pieces(self.hole);
     } else if (self.step === 3) self.maps = GolfHud.maps(self.hole);
     else if (self.step === 4) {
       startRound(); const r = RIVALS[g.world] || RIVALS[1]; self.rival = { ...r, ...GolfRound.playOut({ hole: self.hole, seed: g.seed, skill: r.skill }) };
@@ -204,7 +214,7 @@ const Golf = (() => {
   // ── every frame ──────────────────────────────────────────────────────────────────────────
   self.update = (dt) => {
     self.clock += dt; stamp = performance.now(); fade = Math.max(0, fade - dt * 4); shake = st.settings.calm ? 0 : shake * Math.exp(-dt * 9);
-    if (self.stage === 'card' && self.step < READY) { if (drawn) { drawn = false; self.step++; make(); } return; }
+    if (self.stage === 'card' && self.step < READY) { if (drawn) { drawn = false; make(); } return; }
     const r = self.round; if (!r || !self.view) return;
     if (self.view.lost && !self.view.flat) { self.view = GolfFlat.create(); self.view.show(self.hole); }                       // the graphics card gave up: go on from above
     self.view.cheer = Math.max(0, self.view.cheer - dt * 0.3); moveBits(dt); self.since += dt;
@@ -232,7 +242,7 @@ const Golf = (() => {
   /** Now and then, once a hole at most, the ball has to wait in mid-air while somebody reviews it. */
   function maybeReview() {
     const r = self.round, f = r.fly, g = st.golf; if (f.asked || f.club.putter || f.fast || g.review || !st.totalHolesCleared || self.since < 0.9 || r.airLeft > 0.6 || r.airLeft < 0.3) return;
-    f.asked = true; if (Math.random() < 0.08 + getWorld().difficulty * 0.07) { g.review = true; startReview(); }
+    f.asked = true; if (Math.random() < 0.05 + getWorld().difficulty * 0.045) { g.review = true; startReview(); }
   }
   /** Slow machine: fewer pixels. If that does not help, it is not the pixels: put them back. */
   let ticks = 0, mean = 0.016, was = 0;

@@ -85,15 +85,16 @@ const GolfHud = (() => {
   }
   /** The first hole explains itself: three short lines, each when it is needed. */
   function hint(self) {
-    const r = self.round; if (st.totalHolesCleared || self.look || self.held) return ''; const key = self.touch ? 'Tap SWING' : 'SPACE';
-    if (r.phase === 'ready' && !r.strokes) return `${key} starts the swing`; if (r.phase === 'power' && r.strokes < 2) return `${key === 'SPACE' ? 'SPACE' : 'Tap'} again at the yellow mark`; if (r.phase === 'timing' && r.strokes < 2) return `${key === 'SPACE' ? 'SPACE' : 'Tap'} once more in the green zone`;
+    const r = self.round; if (st.totalHolesCleared || self.look || self.held) return ''; const key = self.touch ? 'Tap' : 'SPACE';
+    if (r.phase === 'ready' && !r.strokes) return self.touch ? 'Tap SWING to begin' : 'SPACE starts the swing'; if (r.phase === 'power' && r.strokes < 2) return `${key} again at the yellow mark`; if (r.phase === 'timing' && r.strokes < 2) return `${key} once more in the green zone`;
     if (r.phase === 'ready' && r.putting) return 'Turn until the dots run into the hole'; if (r.phase === 'ready') return self.touch ? 'Drag to aim. The wind moves the ball' : 'Left and right aim. The wind moves the ball'; return '';
   }
   function words(self) {
     const h = hint(self); if (h) { const w = h.length * 9 + 36; plate(W / 2 - w / 2 - 6, 78, w, 28, COL.yel); small(h, W / 2 - 6, 92, 22, COL.yel, 'center'); }
     const cost = !h && self.round.phase === 'ready' && !self.look ? feudText(computeCrisisDebuff()) : ''; if (cost) { const n = Math.min(2, wrapLines(cost, Math.floor(376 / (17 * readWide))).length); plate(134, 50, 392, 8 + n * 16, 'rgba(255,90,80,.6)'); smallWrap(cost, 330, 62, 17, 376, '#ff9a94', 'center', 2); }
+    const low = BAND.down ? Math.max(0, BAND.down - 138) : 0; X.save(); X.translate(0, low);                                // a long message pushes the words down
     const t = self.toast; if (t && !self.word) { const k = Math.min(1, t.t * 8, (t.life - t.t) * 5); X.save(); X.globalAlpha = clamp(k, 0, 1); txt(t.text, W / 2 - 6, 158 - (1 - k) * 8, t.text.length > 22 ? 13 : 17, t.color); if (t.sub) small(t.sub, W / 2 - 6, 184, 23, '#fff', 'center', true); X.restore(); }
-    const w = self.word; if (w) { const k = Math.min(1, w.t * 5), pop = 1 + Math.pow(1 - k, 2) * 1.6; X.save(); X.globalAlpha = clamp(Math.min(k, (2.4 - w.t) * 4), 0, 1); X.translate(W / 2, 176); X.scale(pop, pop); txt(w.text, 0, 0, w.text.length > 11 ? 24 : 32, w.color); if (w.sub) small(w.sub, 0, 36, 26, '#fff', 'center', true); X.restore(); }
+    const w = self.word; if (w) { const k = Math.min(1, w.t * 5), pop = 1 + Math.pow(1 - k, 2) * 1.6; X.save(); X.globalAlpha = clamp(Math.min(k, (2.4 - w.t) * 4), 0, 1); X.translate(W / 2, 176); X.scale(pop, pop); txt(w.text, 0, 0, w.text.length > 11 ? 24 : 32, w.color); if (w.sub) small(w.sub, 0, 36, 26, '#fff', 'center', true); X.restore(); } X.restore();
   }
 
   // ── cards ────────────────────────────────────────────────────────────────────────────────
@@ -106,7 +107,7 @@ const GolfHud = (() => {
     const notes = []; if (g.still) notes.push('Umbrella is up: no wind on this hole'); if (g.sharp) notes.push('Accuracy Boost: a wider green zone'); if (st.powerups.some(p => p.id === 'mulligan' && p.owned)) notes.push('Mulligan Memo is in the bag'); if (st.strikes) notes.push(`${st.strikes} of ${st.maxStrikes} strikes. A birdie takes one back`);
     if (first) notes.push(`${st.maxStrikes} holes at triple bogey end the run`); if (g.warm) notes.push(`Warm-up: ${warmupText(g)}`); notes.slice(0, 3).forEach((t, i) => small(t, x + 18, 338 + i * 20, 19, i || !first ? PALE : COL.ora));
     const news = DIALOGUE.loading[(g.number * 7 + world.id * 5 + st.totalHolesCleared) % DIALOGUE.loading.length], rows = Math.min(2, wrapLines(news, Math.floor(676 / (18 * readWide))).length); plate(24, 504, W - 48, 14 + rows * 17); smallWrap(news, W / 2, 519, 18, 676, PALE, 'center', 2, 17);
-    if (!ready) { small('MOWING THE GREENS' + '.'.repeat(1 + Math.floor(self.clock * 4) % 3), x + 18, 446, 24, COL.yel); return; }
+    if (!ready) { small('MOWING THE GREENS' + '.'.repeat(1 + Math.floor(self.clock * 4) % 3), x + 18, 438, 24, COL.yel); bar(x + 18, 458, 300, self.share, COL.yel); return; }
     if (first || g.warm || g.keep) UI.button(x + 18, 416, 300, 58, 'TEE OFF', () => self.go(), { on: true, px: 32, key: ' |Enter', hint: self.touch ? '' : 'SPACE' });
     else { const skip = st.powerups.some(p => p.id === 'skip' && p.owned); UI.button(x + 18, 416, 158, 58, 'TEE OFF', () => self.go(), { on: true, px: 30, key: ' |Enter', hint: self.touch ? '' : 'SPACE' }); UI.button(x + 186, 416, 132, 58, skip ? 'USE TOKEN' : 'WARM-UP', () => startWarmup(), { px: 24, key: 'm', color: COL.cyan, hint: skip ? '+6% distance' : 'M: helps or hurts' }); }
   }

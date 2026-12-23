@@ -104,7 +104,7 @@ function drawJobFair() {
     rect(x, y, 222, 138, 'rgba(255,255,255,.05)', 8, who.accent, 1.5); drawFaceOf(offer.id, x + 8, y + 8, 50);
     small(who.name, x + 66, y + 17, 19, COL.yel); small(who.role, x + 66, y + 34, 16, COL.cyan);
     small('skill', x + 66, y + 51, 15, COL.mute); GolfHud.bar(x + 100, y + 48, 84, who.base / 100, GolfHud.health(who.base)); small(String(who.base), x + 214, y + 51, 17, '#fff', 'right');
-    const quote = offer.line || who.quote, long = wrapLines(quote, Math.floor(204 / (16 * readWide))).length > 3; smallWrap(quote, x + 10, y + (long ? 68 : 72), long ? 15 : 16, 206, COL.pale, 'left', long ? 4 : 3, long ? 12.5 : 14.5);
+    const quote = offer.line || who.quote, long = wrapLines(quote, Math.floor(204 / (16 * readWide))).length > 3; smallWrap(quote, x + 10, y + (long ? 67 : 72), long ? 15 : 16, 206, COL.pale, 'left', long ? 4 : 3, long ? 11.6 : 14.5);
     small(dollars(offer.cost), x + 10, y + 121, 21, can ? COL.gold : COL.red); if (offer.signingBonus) small(`brings ${dollars(offer.signingBonus)}`, x + 64, y + 122, 15, COL.grn);
     UI.button(x + 140, y + 111, 74, 23, 'HIRE', () => hireCharacter(offer.id, offer.cost, offer.signingBonus), { px: 20, on: can, off: !can, color: COL.grn, key: String(i + 1) });
   });

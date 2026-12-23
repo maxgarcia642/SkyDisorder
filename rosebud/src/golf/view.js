@@ -51,10 +51,17 @@ const GolfView = (() => {
     const self = { canvas, gl, ready: false, lost: false, hole: null, scale: 1, cheer: 0, camera: { x: 0, y: -7, z: 3, yaw: 0, pitch: -0.1, fov: 0.8 }, wide: 1, high: 1 };
     let sky, land, card, quad, buffers = [], tex = {}, count = 0, cards = null, sheet = null, skyPic = null, skyDone = false, mat = new Float32Array(16), right = [1, 0, 0];
 
+    /** Start a shader program. The driver may take its time with it: nobody asks how it went before built() is true. */
+    let later = null;
     function program(v, f) {
-      const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('golf view: ' + gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
-      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('golf view: ' + gl.getProgramInfoLog(p));
-      const out = { p }; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name } = gl.getActiveUniform(p, i); out[name] = gl.getUniformLocation(p, name); } for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i < n; i++) { const { name } = gl.getActiveAttrib(p, i); out['a_' + name] = gl.getAttribLocation(p, name); } return out;
+      const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].map(([type, text]) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); return s; }); gl.linkProgram(p); return { p, parts };
+    }
+    const built = () => !later || gl.isContextLost() || [sky, land, card].every(q => !q.parts || gl.getProgramParameter(q.p, later.COMPLETION_STATUS_KHR));
+    /** Look up, once, where a program wants its numbers. */
+    function wire(q) {
+      const { p, parts } = q; if (!parts) return; q.parts = null;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('golf view: ' + parts.map(s => gl.getShaderInfoLog(s)).concat(gl.getProgramInfoLog(p)).join(' '));
+      for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const { name } = gl.getActiveUniform(p, i); q[name] = gl.getUniformLocation(p, name); } for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i < n; i++) { const { name } = gl.getActiveAttrib(p, i); q['a_' + name] = gl.getAttribLocation(p, name); }
     }
     function buffer(kind, data, use = gl.STATIC_DRAW) { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, use); return b; }
     const sharp = () => { const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(small ? 4 : 12, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); };
@@ -66,6 +73,7 @@ const GolfView = (() => {
       if (soft) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); sharp(); } else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     }
     function setup() {
+      later = gl.getExtension('KHR_parallel_shader_compile');
       sky = program(SKY_V, SKY_F); land = program(LAND_V, LAND_F); card = program(CARD_V, CARD_F); quad = buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])); tex = {};
       const g = document.createElement('canvas'); g.width = g.height = 256; const x = g.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, 256, 256); x.drawImage(GolfMap.grass(), 0, 0); texture('grain', g, { repeat: true }); texture('ripple', ripples(), { repeat: true });
     }
@@ -91,9 +99,20 @@ const GolfView = (() => {
       self.near = { x: cx - size / 2, y: cy - size / 2, w: size, h: size }; texture('near', GolfMap.paint(self.hole, self.near, small ? 512 : 1024, small ? 512 : 1024));
     };
 
-    /** Put a hole into the view. hole.skyColors: two colours for the sky until its picture is there. */
-    self.show = (hole) => {
-      self.hole = hole; self.ready = false; if (self.lost) return; for (const b of buffers) gl.deleteBuffer(b); buffers = [];
+    /** Put a hole into the view, in one go. hole.skyColors: two colours for the sky until its picture is there. */
+    self.show = (hole) => { self.hole = hole; self.ready = false; if (!self.lost) for (const piece of self.pieces(hole)) piece(true); };
+    /** The same as a list of jobs for whoever wants to draw a frame between them. To be done in this order; one that says false has to be asked again. */
+    self.pieces = (hole) => {
+      const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 1024, small ? 1024 : 2048), box = GolfMap.whole(hole), n = hole.green, size = Math.max(n.rx, n.ry) * 2 + 34, close = { x: n.x - size / 2, y: n.y - size / 2, w: size, h: size };
+      return [
+        (now) => { if (!now && !built()) return false; for (const q of [sky, land, card]) wire(q); return true; },
+        () => { self.hole = hole; self.ready = false; self.box = box; self.close = close; self.near = null; relief(hole); }, () => texture('ground', GolfMap.paint(hole, box, most / 2, most)), () => texture('close', GolfMap.paint(hole, close, most / 2, most / 2)),
+        () => { texture('kind', GolfMap.kinds(hole, box, 512, 1024)); paintSky(); }, () => self.focus(0, 1), () => { stand(hole); self.ready = true; },
+      ];
+    };
+    /** The ground as triangles. */
+    function relief(hole) {
+      for (const b of buffers) gl.deleteBuffer(b); buffers = [];
       const { x0, y0, cols, rows, cell, H, GX, GY } = hole.grid, C = cols + 4, R = rows + 4, far = GolfCourse.noise(GolfCourse.dice(hole.world * 77 + hole.number)), v = new Float32Array(C * R * 5), idx = new Uint16Array((C - 1) * (R - 1) * 6);
       for (let j = 0, o = 0; j < R; j++) for (let i = 0; i < C; i++) {                                                     // two rings around the map: hills behind it, then far out and down into the haze
         const a = Math.max(0, Math.min(cols - 1, i - 2)), b = Math.max(0, Math.min(rows - 1, j - 2)), k = b * cols + a, ex = [-900, -95][i] || [95, 900][i - C + 2] || 0, ey = [-900, -95][j] || [95, 900][j - R + 2] || 0, ring = Math.max(Math.abs(ex), Math.abs(ey)), x = x0 + a * cell + ex, y = y0 + b * cell + ey;
@@ -101,16 +120,14 @@ const GolfView = (() => {
       }
       for (let j = 0, o = 0; j < R - 1; j++) for (let i = 0; i < C - 1; i++) { const k = j * C + i; idx[o++] = k; idx[o++] = k + 1; idx[o++] = k + C; idx[o++] = k + 1; idx[o++] = k + C + 1; idx[o++] = k + C; }
       count = idx.length; buffers.push(self.landV = buffer(gl.ARRAY_BUFFER, v), self.landI = buffer(gl.ELEMENT_ARRAY_BUFFER, idx));
-
-      const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), small ? 1024 : 2048), box = GolfMap.whole(hole), n = hole.green, size = Math.max(n.rx, n.ry) * 2 + 34; self.box = box; self.close = { x: n.x - size / 2, y: n.y - size / 2, w: size, h: size };
-      texture('ground', GolfMap.paint(hole, box, most / 2, most)); texture('close', GolfMap.paint(hole, self.close, most / 2, most / 2)); texture('kind', GolfMap.kinds(hole, box, 512, 1024)); paintSky(); self.near = null; self.focus(0, 1);
-
+    }
+    /** Everything that stands on it: trees, whatever this world has instead of trees, and people. */
+    function stand(hole) {
       sheet = GolfArt.atlas(hole.style, load || (() => null)); texture('cards', sheet.canvas, { alpha: true });
       const all = hole.scenery.concat(hole.trees).map(t => ({ ...t, cell: sheet.at[t.art], size: t.h, person: 0, flip: t.flip && GolfArt.MIRROR.has(t.art) })).concat(hole.crowd.map(p => ({ ...p, cell: sheet.first + p.who % sheet.crowd, size: 1.9, person: 1, flip: p.who % 2 === 0 }))), d = new Float32Array(all.length * 4 * 9), pad = GolfArt.EDGE / 1024;
       all.forEach((t, i) => { for (let k = 0; k < 4; k++) { const cx = k & 1, cy = k >> 1, u = (t.cell % 4) / 4 + pad + (t.flip ? 1 - cx : cx) * (0.25 - 2 * pad), w = 1 - (Math.floor(t.cell / 4) + 1) / 4 + pad + cy * (0.25 - 2 * pad); d.set([t.x, t.y, t.z, cx - 0.5, cy, t.size, t.person, u, w], (i * 4 + k) * 9); } });
       cards = { list: all, order: all.map((_, i) => i), far: new Float32Array(all.length), idx: new Uint16Array(all.length * 6), v: buffer(gl.ARRAY_BUFFER, d), i: gl.createBuffer(), x: 1e9, y: 0, yaw: 9 }; buffers.push(cards.v, cards.i);
-      self.ready = true;
-    };
+    }
 
     // ── the camera ───────────────────────────────────────────────────────────────────────────
     let cam = { sy: 0, cy: 1, sp: 0, cp: 1, f: 1 };
