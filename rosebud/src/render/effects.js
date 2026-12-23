@@ -43,11 +43,15 @@ function spawnPopup(text, x, y, opts = {}) {
   st.popups.push(p);
 }
 
+/** Words that float up. On the course, and whenever there is more to say than fits, they go into the band instead. */
 function addPopup(text, x, y, color = COL.white, size = 14, life = 1.6, world = true) {
+  if (BAND.caught || st.screen === 'playing' || text.length > 30) { sayLine(text, color); return; }
   spawnPopup(text, x, y, { color, size, life, world });
 }
+function clearPopups() { while (st.popups.length) popupPool.release(st.popups.pop()); }
 
 function addBurst(x, y, color = COL.yel, count = 16, speed = 140, world = true) {
+  if (st.settings.calm) count = count >> 1;
   for (let i = 0; i < count; i++) {
     const a = rand(0, Math.PI * 2);
     spawnParticle(x, y, {
@@ -85,7 +89,7 @@ function updateFx(dt) {
     }
   }
 
-  if (st.shake > 0) st.shake *= 0.92;
+  if (st.shake > 0) st.shake *= Math.exp(-dt * 5);
   if (st.shake < 0.15) st.shake = 0;
 }
 
@@ -110,10 +114,3 @@ function drawFx() {
   }
 }
 
-function gaussian(mean, std) {
-  let u = 0;
-  let v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
-  return mean + std * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
-}

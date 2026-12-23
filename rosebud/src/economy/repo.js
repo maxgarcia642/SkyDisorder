@@ -1,112 +1,49 @@
-// SkyDisorder — Upload a repository, get sponsors and rivals made from it.
+// SkyDisorder — Show the game a folder of code, and it makes sponsors, rivals and people to hire out of it.
+// Nothing leaves the computer: only the names and sizes of the files are read.
+
+const REPO_LANGUAGES = { js: 'JavaScript', ts: 'TypeScript', jsx: 'React', tsx: 'React', py: 'Python', html: 'HTML', css: 'CSS', java: 'Java', go: 'Go', rs: 'Rust', json: 'Config', md: 'Docs' };
+const repoFiles = (repo) => repo.count ?? (Array.isArray(repo.files) ? repo.files.length : 0);          // older saves kept every file name
 
 function analyzeRepo(files) {
-  const repo = { name: 'Unknown Repo', files: [], langs: {}, totalLines: 0, complexity: 0 };
+  const repo = { name: files[0]?.webkitRelativePath?.split('/')[0] || 'Uploaded Repo', count: files.length, langs: {}, totalLines: Math.floor(files.reduce((sum, f) => sum + f.size, 0) / 38), complexity: 0 };
   for (const f of files) {
-    const ext = f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : 'other';
-    const langMap = { js: 'JavaScript', ts: 'TypeScript', jsx: 'React', tsx: 'React', py: 'Python', html: 'HTML', css: 'CSS', java: 'Java', go: 'Go', rs: 'Rust', json: 'Config', md: 'Docs' };
-    const lang = langMap[ext] || 'Other';
+    const lang = REPO_LANGUAGES[f.name.includes('.') ? f.name.split('.').pop().toLowerCase() : ''] || 'Other';
     repo.langs[lang] = (repo.langs[lang] || 0) + 1;
-    repo.files.push({ name: f.name, size: f.size, path: f.webkitRelativePath || f.name });
   }
-  repo.totalLines = Math.floor(files.reduce((sum, f) => sum + f.size, 0) / 38);
-  repo.complexity = repo.files.length * Math.max(1, Object.keys(repo.langs).length);
-  repo.name = files[0]?.webkitRelativePath?.split('/')[0] || 'Uploaded Repo';
+  repo.complexity = repo.count * Math.max(1, Object.keys(repo.langs).length);
   return repo;
 }
 
 function generateRepoEntities(repo) {
-  const sponsors = [];
-  const competitors = [];
-  const hires = [];
-  const langs = Object.keys(repo.langs);
-  for (const lang of langs) {
-    sponsors.push({
-      name: `${lang} Ventures`,
-      icon: ['🧠', '📦', '🌪️', '🏴‍☠️', '💾'][Math.floor(Math.random() * 5)],
-      desc: `${repo.langs[lang]} ${lang} files analyzed`,
-      rarity: repo.files.length > 40 ? 'epic' : 'rare'
-    });
-  }
-  if (repo.files.length > 40) {
-    competitors.push({
-      name: `${repo.name} Clone`,
-      icon: '🐱',
-      desc: `Copied your ${repo.files.length} files`,
-      threat: clamp(Math.floor(repo.files.length / 2), 10, 70)
-    });
-  }
-  langs.slice(0, 3).forEach((lang, i) => {
-    const id = `repo_${repo.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${i}`;
-    const base = 46 + Math.floor(Math.random() * 24);
-    ARCHETYPE_STATS[id] = {
-      name: `${lang} Architect`,
-      role: lang,
-      base,
-      hireCost: 700 + Math.floor(Math.random() * 900),
-      color: ['#93c5fd', '#f9a8d4', '#86efac'][i % 3],
-      accent: ['#2563eb', '#be185d', '#16a34a'][i % 3],
-      quote: `Spawned from ${repo.name}`,
-    };
-    hires.push({ id, repo: repo.name });
-  });
+  const langs = Object.keys(repo.langs).sort((a, b) => repo.langs[b] - repo.langs[a]), key = repo.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const sponsors = langs.slice(0, 6).map(lang => ({ name: `${lang} Ventures`, icon: pickRandom(['🧠', '📦', '🌪️', '🏴‍☠️', '💾']), desc: `${repo.langs[lang]} ${lang} files analyzed`, rarity: repo.count > 40 ? 'epic' : 'rare' }));
+  const competitors = repo.count > 40 ? [{ name: `${repo.name} Clone`, icon: '🐱', desc: `Copied your ${repo.count} files`, threat: clamp(Math.floor(repo.count / 2), 10, 70) }] : [];
+  const hires = langs.slice(0, 3).map((lang, i) => ({
+    id: `repo_${key}_${i}`, repo: repo.name,
+    card: { name: `${lang} Architect`, role: lang, base: 46 + Math.floor(Math.random() * 24), hireCost: 700 + Math.floor(Math.random() * 900), color: ['#93c5fd', '#f9a8d4', '#86efac'][i], accent: ['#2563eb', '#be185d', '#16a34a'][i], quote: `Spawned from ${repo.name}` },
+  }));
   return { sponsors, competitors, hires };
 }
+/** People from uploads are as real as the twelve, after a reload too. */
+function registerRepoHires(hires) { for (const h of hires) if (h.card && !ARCHETYPE_STATS[h.id]) ARCHETYPE_STATS[h.id] = { ...h.card }; }
 
 FILE_INPUT.addEventListener('change', evt => {
-  const raw = Array.from(evt.target.files || []).filter(f => !f.webkitRelativePath.includes('node_modules') && !f.webkitRelativePath.includes('.git') && f.size < 1024 * 1024);
-  if (!raw.length) {
-    addPopup('No valid files found', W / 2, H / 2, COL.red, 12);
-    playFail();
-    return;
-  }
-  const repo = analyzeRepo(raw);
-  const entities = generateRepoEntities(repo);
-  st.uploadedRepos.push(repo);
-  st.discovered.sponsors.push(...entities.sponsors);
-  st.discovered.competitors.push(...entities.competitors);
-  st.discovered.hires.push(...entities.hires);
-  st.sponsors.push(...entities.sponsors);
-  st.competitors.push(...entities.competitors);
-  addPopup(`📦 ${repo.name} loaded`, W / 2, H / 2 - 10, COL.gold, 14);
-  addPopup(`+${entities.sponsors.length + entities.competitors.length + entities.hires.length} discoveries`, W / 2, H / 2 + 18, COL.cyan, 10);
-  addBurst(W / 2, H / 2 + 10, COL.gold, 20);
-  playSuccess();
-  saveMeta();
-  refreshJobOffers();
-  FILE_INPUT.value = '';
+  const files = Array.from(evt.target.files || []).filter(f => !/(^|\/)(node_modules|\.git)\//.test(f.webkitRelativePath) && f.size < 1024 * 1024); FILE_INPUT.value = '';
+  if (!files.length) { sayLine('No usable files in there', COL.red); playFail(); return; }
+  const repo = analyzeRepo(files), found = generateRepoEntities(repo), d = st.discovered;
+  // The same folder again replaces what it made the first time.
+  const add = (list, items, same) => { for (const item of items) { const i = list.findIndex(old => same(old, item)); if (i >= 0) list[i] = item; else list.push(item); } }, byName = (a, b) => a.name === b.name, byId = (a, b) => a.id === b.id;
+  add(st.uploadedRepos, [repo], byName); st.uploadedRepos = st.uploadedRepos.slice(-12);
+  add(d.sponsors, found.sponsors, byName); add(d.competitors, found.competitors, byName); add(d.hires, found.hires, byId); add(st.sponsors, found.sponsors, byName); add(st.competitors, found.competitors, byName); registerRepoHires(found.hires);
+  sayLine(`${repo.name}: ${found.sponsors.length} sponsors, ${found.competitors.length} rivals and ${found.hires.length} people found`, COL.gold); playSuccess(); saveMeta(); refreshJobOffers();
 });
 
 function drawRepo() {
-  rect(0, 0, W, H, 'rgba(0,0,0,0.94)');
-  panel(40, 24, W - 80, H - 48, '📦 REPOSITORY DISCOVERY');
-  txt('Upload a folder, zip, or files to extract sponsors, rivals, and hires.', W / 2, 58, 5, '#a8b4c0', false);
-  drawButton(W / 2 - 94, 94, 188, 34, 'BROWSE FOLDER', true, COL.gold, true);
-  txt(`${st.uploadedRepos.length} payloads loaded`, W / 2, 146, 7, COL.cyan, false);
-
-  panel(58, 174, W - 116, 284, 'DISCOVERIES');
-  if (!st.uploadedRepos.length) {
-    txt('No payloads loaded yet.', W / 2, 314, 8, '#667085', false);
-    txt('Try uploading a project folder, zip, or code files.', W / 2, 340, 5, '#7d8793', false);
-  } else {
-    for (let i = 0; i < Math.min(4, st.uploadedRepos.length); i++) {
-      const repo = st.uploadedRepos[st.uploadedRepos.length - 1 - i];
-      const y = 206 + i * 58;
-      rect(80, y, W - 160, 48, 'rgba(0,0,0,0.35)', 6, COL.cyan, 1);
-      txt(repo.name, 180, y + 14, 7, COL.yel, false, 'left');
-      txt(`${repo.files.length} files • ${repo.totalLines} estimated lines`, 180, y + 30, 5, '#a8b4c0', false, 'left');
-      const langs = Object.keys(repo.langs).slice(0, 4).join(' • ');
-      txt(langs, W - 100, y + 22, 5, COL.grn, false, 'right');
-    }
-  }
-  drawButton(W / 2 - 70, H - 42, 140, 28, '← BACK', true, '#888');
-}
-
-function clickRepo(mx, my) {
-  if (mx > W / 2 - 94 && mx < W / 2 + 94 && my > 94 && my < 128) {
-    FILE_INPUT.click();
-    playClick();
-    return;
-  }
-  if (mx > W / 2 - 70 && mx < W / 2 + 70 && my > H - 42 && my < H - 14) transitionTo('menu');
+  page('REPO DISCOVERY', COL.pink, `${st.uploadedRepos.length} folders shown`);
+  smallWrap('Show the game a folder of thine own code. Its languages turn into sponsors, rivals and people at the job fair.', W / 2, 80, 21, 620, '#fff', 'center', 2); UI.button(W / 2 - 120, 122, 240, 44, 'CHOOSE A FOLDER', () => { playClick(); FILE_INPUT.click(); }, { on: true, px: 26, color: COL.gold, key: ' |Enter' });
+  small('Nothing is uploaded. Only names and sizes are read, on this computer.', W / 2, 184, 18, COL.mute, 'center');
+  st.uploadedRepos.slice(-4).reverse().forEach((repo, i) => {
+    const y = 206 + i * 70; rect(34, y, 682, 62, 'rgba(255,255,255,.05)', 8, 'rgba(255,255,255,.2)', 1.5); small(repo.name.slice(0, 40), 50, y + 20, 23, COL.yel); small(`${commas(repoFiles(repo))} files, about ${commas(repo.totalLines)} lines`, 50, y + 43, 18, COL.pale); small(Object.keys(repo.langs || {}).slice(0, 5).join(', '), 700, y + 31, 19, COL.grn, 'right');
+  });
+  if (!st.uploadedRepos.length) small('No folders yet.', W / 2, 330, 24, COL.mute, 'center'); backButton();
 }

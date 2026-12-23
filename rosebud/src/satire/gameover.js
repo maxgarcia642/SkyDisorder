@@ -1,241 +1,36 @@
-// SkyDisorder — The end of a run, in three acts.
+// SkyDisorder — The end of a run, in three acts: the report, the ledger, the verdict.
 
-// ── CS-7: GAME OVER CEREMONY ─────────────────────────────────────────────────
-// Three phases, each dismissed by click or key.
-//   Phase 0 — Run stats (existing final report)
-//   Phase 1 — Ledger summary: top/bottom faction, patrons, feuds
-//   Phase 2 — Political identity verdict (full-screen reveal)
-// After phase 2 the RETURN TO MENU button appears.
+/** Back to the menu. What was shown stays as it is while it fades. */
+function leaveCeremony() { st.returnTo = st.previewOverlay = null; playClick(); transitionTo('menu'); }
+
 function drawGameOver() {
-  const c = st.gameOverCeremony;
-  drawBackground();
-  rect(0, 0, W, H, 'rgba(0,0,0,0.88)');
-
-  if (!c || st.ceremonyPhase === 0) {
-    _drawGameOverPhase0();
-  } else if (st.ceremonyPhase === 1) {
-    _drawGameOverPhase1(c);
-  } else {
-    _drawGameOverPhase2(c);
-  }
+  const c = st.gameOverCeremony, act = c ? st.ceremonyPhase : 0;
+  if (act === 0) drawFinalReport(c); else if (act === 1) drawLedgerSpeaks(c); else drawVerdict(c);
 }
 
-function _drawGameOverPhase0() {
-  const isLiquidation = !!st.liquidationSummary;
-  txt('💀', W / 2, 76 + Math.sin(st.time * 3) * 4, 30, COL.white, false);
-  txt(isLiquidation ? 'LIQUIDATION WRIT' : 'GAME OVER', W / 2, 122, 20, isLiquidation ? COL.gold : COL.red, true);
-  
-  const reason = st.boardMessage
-    ? st.boardMessage
-    : (st.money <= 0 ? 'Bankrupt.' : st.runway <= 0 ? 'Out of runway.'
-    : st.strikes >= st.maxStrikes ? 'Too many strikes.' : 'The board won.');
-  txt(reason, W / 2, 148, 7, COL.ora, false);
-
-  if (isLiquidation) {
-    const l = st.liquidationSummary;
-    rect(100, 164, W - 200, 80, 'rgba(60,35,0,0.45)', 8, COL.gold, 1);
-    txt(l.flavor, W / 2, 184, 5, '#ffd7a1', false);
-    txt(`DEBT RECOVERED: $${l.principal + l.interest}`, W / 2, 210, 6, COL.red, true);
-    txt(`(Principal $${l.principal} + Interest $${l.interest})`, W / 2, 228, 4, COL.dim, false);
-    
-    panel(W / 2 - 188, 254, 376, 160, 'FINAL REPORT');
-    const stats = [
-      ['Score',    `${st.score.toLocaleString()}`],
-      ['Cash',     `$0 (Seized)`],
-      ['Equity',   `0% (Diluted)`],
-      ['World',    `${st.currentWorld}`],
-      ['Holes',    `${st.totalHolesCleared}`],
-      ['Quarter',  `Q${st.quarter}`],
-    ];
-    stats.forEach((row, idx) => {
-      txt(row[0], W / 2 - 118, 288 + idx * 21, 6, '#a8b4c0', false, 'left');
-      txt(row[1], W / 2 + 118, 288 + idx * 21, 7, COL.yel, false, 'right');
-    });
-  } else {
-    panel(W / 2 - 188, 168, 376, 226, 'FINAL REPORT');
-    const stats = [
-      ['Score',    `${st.score.toLocaleString()}`],
-      ['Cash',     `$${Math.floor(st.money).toLocaleString()}`],
-      ['Funding',  FUNDING_ROUNDS[st.funding]],
-      ['World',    `${st.currentWorld}`],
-      ['Holes',    `${st.totalHolesCleared}`],
-      ['Equity',   `${Math.round(st.equity)}%`],
-      ['Runway',   `${st.runway}`],
-      ['Quarter',  `Q${st.quarter}`],
-      ['Rep/Hype', `${Math.round(st.reputation)}/${Math.round(st.hype)}`],
-    ];
-    stats.forEach((row, idx) => {
-      txt(row[0], W / 2 - 118, 206 + idx * 21, 6, '#a8b4c0', false, 'left');
-      txt(row[1], W / 2 + 118, 206 + idx * 21, 7, COL.yel, false, 'right');
-    });
-  }
-
-  const btnY = isLiquidation ? 430 : 410;
-  if (st.gameOverCeremony) {
-    drawButton(W / 2 - 110, btnY, 220, 32, 'SEE THE LEDGER  ▶', true, COL.cyan, true);
-    txt('click or any key to continue', W / 2, btnY + 44, 5, '#444', false);
-  } else {
-    drawButton(W / 2 - 90, btnY + 10, 180, 32, 'RETURN TO MENU', true, COL.gold, true);
-  }
+function drawFinalReport(c) {
+  const debt = st.liquidationSummary, why = st.boardMessage || 'The board won.'; let y = 100; sheet(debt ? 'LIQUIDATION WRIT' : 'GAME OVER', debt ? COL.gold : COL.red, 125, 34, W - 250);
+  y += smallWrap(why, W / 2, y, 24, 450, COL.ora, 'center', 3) * 22 + 8;
+  if (debt) { y += smallWrap(debt.flavor, W / 2, y, 19, 450, '#ffd7a1', 'center', 3) * 17.5 + 4; small(`Debt recovered: ${dollars(debt.principal + debt.interest)}, ${dollars(debt.interest)} of it interest`, W / 2, y, 19, COL.red, 'center'); y += 26; }
+  [['Score', commas(st.score)], ['Cash', debt ? '$0, seized' : dollars(st.money)], ['Equity', debt ? '0%, diluted' : `${Math.round(st.equity)}%`], ['Funding', FUNDING_ROUNDS[st.funding]], ['World', getWorld().name], ['Holes', `${st.totalHolesCleared}, ${GolfHud.toPar(st.toPar || 0).toLowerCase()}`], ['Quarter', st.quarter], ['Reputation and hype', `${Math.round(st.reputation)} and ${Math.round(st.hype)}`]]
+    .forEach(([label, value], i) => { small(label, 160, y + i * 25, 22, COL.pale); small(String(value), 590, y + i * 25, 22, '#fff', 'right'); });
+  const place = st.leaderboard.findIndex(e => e.score === st.score) + 1; if (place) small(place === 1 ? 'Thy best run so far' : `Number ${place} of thy best runs`, W / 2, 452, 21, COL.gold, 'center');
+  UI.button(W / 2 - 205, 472, 200, 40, 'NEW RUN', () => startNewRun(1), { px: 26, key: 'n', color: COL.grn }); UI.button(W / 2 + 5, 472, 200, 40, c ? 'SEE THE LEDGER' : 'TO THE MENU', () => { if (!c) { leaveCeremony(); return; } st.ceremonyPhase = 1; playClick(); }, { on: true, px: 24, key: ' |Enter' }); UI.hot('Escape', leaveCeremony);
 }
 
-function _drawGameOverPhase1(c) {
-  txt('THE LEDGER SPEAKS', W / 2, 64, 14, '#c8a84b', true);
-  txt('A FINAL ACCOUNTING OF THY POLITICAL STANDING', W / 2, 88, 5, '#8a6e2a', false);
-
-  // Separator
-  X.strokeStyle = 'rgba(200,168,75,0.4)';
-  X.lineWidth = 1;
-  X.beginPath(); X.moveTo(60, 100); X.lineTo(W - 60, 100); X.stroke();
-
-  // Top / bottom faction highlight
-  const hlY = 116;
-  rect(W / 2 - 240, hlY, 222, 48, 'rgba(74,222,128,0.08)', 6, 'rgba(74,222,128,0.35)', 1);
-  txt('HIGHEST STANDING', W / 2 - 129, hlY + 14, 5, COL.grn, false);
-  txt(c.topFaction, W / 2 - 129, hlY + 32, 8, COL.grn, false);
-  txt(`+${c.topVal}`, W / 2 - 56, hlY + 32, 6, COL.grn, false, 'right');
-
-  rect(W / 2 + 18, hlY, 222, 48, 'rgba(255,68,68,0.08)', 6, 'rgba(255,68,68,0.35)', 1);
-  txt('LOWEST STANDING', W / 2 + 129, hlY + 14, 5, COL.red, false);
-  txt(c.bottomFaction, W / 2 + 129, hlY + 32, 8, COL.red, false);
-  const botSign = c.bottomVal >= 0 ? '+' : '';
-  txt(`${botSign}${c.bottomVal}`, W / 2 + 202, hlY + 32, 6, COL.red, false, 'right');
-
-  // Patron list
-  const pY = 184;
-  txt('PATRONS  (standing ≥ +60)', W / 2, pY, 6, COL.gold, false);
-  if (c.patrons.length) {
-    const pLine = c.patrons.join('  ·  ');
-    wrapLines(pLine, 58).slice(0, 2).forEach((l, i) =>
-      txt(l, W / 2, pY + 18 + i * 16, 5.5, '#ffe066', false));
-  } else {
-    txt('None secured.', W / 2, pY + 18, 5.5, '#555', false);
-  }
-
-  // Blood Feud list
-  const fY = pY + 58;
-  txt('BLOOD FEUDS  (standing ≤ −60)', W / 2, fY, 6, COL.red, false);
-  if (c.feuds.length) {
-    const fLine = c.feuds.join('  ·  ');
-    wrapLines(fLine, 58).slice(0, 2).forEach((l, i) =>
-      txt(l, W / 2, fY + 18 + i * 16, 5.5, '#ff8888', false));
-  } else {
-    txt('None declared. Remarkable.', W / 2, fY + 18, 5.5, '#555', false);
-  }
-
-  // Mini ledger bars — compact version of the overlay (top 5 by absolute value)
-  const barY = fY + 66;
-  txt('FINAL STANDINGS', W / 2, barY, 6, '#888', false);
-  const sorted = Object.entries(c.ledger).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5);
-  const BAR_TW = 280, BAR_TX = (W - BAR_TW) / 2, BAR_TH = 8;
-  const MID = BAR_TX + BAR_TW / 2;
-  sorted.forEach(([key, val], i) => {
-    const f = FACTIONS[key];
-    const ry = barY + 16 + i * 22;
-    const sname = (f?.short || key).slice(0, 16);
-    txt(sname, BAR_TX - 6, ry + 4, 4.5, '#a08060', false, 'right');
-    rect(BAR_TX, ry, BAR_TW, BAR_TH, 'rgba(0,0,0,0.4)', 2);
-    X.strokeStyle = 'rgba(200,168,75,0.2)';
-    X.lineWidth = 1;
-    X.beginPath(); X.moveTo(MID, ry - 1); X.lineTo(MID, ry + BAR_TH + 1); X.stroke();
-    const filled = (clamp(val, -100, 100) / 100) * (BAR_TW / 2);
-    if (filled > 0) {
-      rect(MID, ry, filled, BAR_TH, '#4ade80', 1);
-    } else if (filled < 0) {
-      const neg = Math.abs(filled);
-      rect(MID - neg, ry, neg, BAR_TH, val <= COLLAPSE_THRESHOLD ? '#ff2222' : '#ff6666', 1);
-    }
-    const vstr = (val >= 0 ? '+' : '') + Math.round(val);
-    txt(vstr, BAR_TX + BAR_TW + 6, ry + 4, 4.5, val < 0 ? '#ff8888' : '#88ff88', false, 'left');
-  });
-
-  drawButton(W / 2 - 120, H - 58, 240, 32, 'SEE THY IDENTITY  ▶', true, '#c8a84b', true);
-  txt('click or any key to continue', W / 2, H - 16, 5, '#444', false);
+function drawLedgerSpeaks(c) {
+  sheet('THE LEDGER SPEAKS', '#e6c766', 95, 24, W - 190); small('A final accounting of thy political standing', W / 2, 76, 20, '#c4b083', 'center');
+  [[c.topFaction, c.topVal, 'THINKS BEST OF THEE', COL.grn, 115], [c.bottomFaction, c.bottomVal, 'THINKS WORST OF THEE', COL.red, 385]].forEach(([name, v, what, tint, x]) => { rect(x, 94, 250, 54, 'rgba(255,255,255,.05)', 7, tint, 1.5); small(what, x + 125, 109, 17, tint, 'center'); small(`${name} ${signed(v)}`, x + 125, 131, Math.min(23, 236 / ((name.length + 4) * readWide)), '#fff', 'center'); });
+  drawStandings(c.ledger, 125, 172, 500, 23.5);
+  small(`Patrons: ${c.patrons.join(', ') || 'none secured.'}`, W / 2, 440, Math.min(19, 530 / ((c.patrons.join(', ').length + 10) * readWide)), COL.gold, 'center'); small(`Blood feuds: ${c.feuds.join(', ') || 'none declared. Remarkable.'}`, W / 2, 461, Math.min(19, 530 / ((c.feuds.join(', ').length + 14) * readWide)), c.feuds.length ? COL.red : COL.mute, 'center');
+  UI.button(W / 2 - 110, 482, 220, 40, 'HEAR THE VERDICT', () => { st.ceremonyPhase = 2; playSuccess(); }, { on: true, px: 25, key: ' |Enter', color: '#e6c766' }); UI.hot('Escape', leaveCeremony);
 }
 
-function _drawGameOverPhase2(c) {
-  const id = c.identity;
-
-  // Dramatic full-screen reveal
-  // Background tint in identity colour
-  X.save();
-  X.globalAlpha = 0.12;
-  X.fillStyle = id.color;
-  X.fillRect(0, 0, W, H);
-  X.globalAlpha = 1;
-  X.restore();
-
-  // Heraldic header
-  txt('QUILLHAVEN HATH JUDGED THEE', W / 2, 52, 8, '#c8a84b', true);
-
-  // Animated gold border pulse
-  const pulse = 0.5 + 0.5 * Math.abs(Math.sin(st.time * 1.8));
-  X.save();
-  X.strokeStyle = `rgba(200,168,75,${0.3 + pulse * 0.4})`;
-  X.lineWidth = 2;
-  roundRectPath(X, 48, 70, W - 96, H - 130, 10);
-  X.stroke();
-  X.restore();
-
-  // Identity title — large, colored
-  const titleLines = wrapLines(id.title, 30);
-  titleLines.forEach((l, i) => {
-    txt(l, W / 2, 108 + i * 30, 16, id.color, true);
-  });
-  const titleBottom = 108 + titleLines.length * 30;
-
-  // Separator
-  X.strokeStyle = `rgba(200,168,75,0.5)`;
-  X.lineWidth = 1;
-  X.beginPath(); X.moveTo(90, titleBottom + 8); X.lineTo(W - 90, titleBottom + 8); X.stroke();
-
-  // Identity description — wrapped archaic prose
-  const descLines = wrapLines(id.desc, 54).slice(0, 5);
-  descLines.forEach((l, i) =>
-    txt(l, W / 2, titleBottom + 28 + i * 20, 6.5, '#d4c090', false));
-
-  // Patron / feud footnote
-  const noteY = titleBottom + 28 + descLines.length * 20 + 16;
-  if (c.patrons.length) {
-    txt(`Allied: ${c.patrons.join(', ')}`, W / 2, noteY, 5, COL.grn, false);
-  }
-  if (c.feuds.length) {
-    txt(`Enemies: ${c.feuds.join(', ')}`, W / 2, noteY + (c.patrons.length ? 18 : 0), 5, COL.red, false);
-  }
-
-  // Return button
-  drawButton(W / 2 - 100, H - 58, 200, 32, 'RETURN TO MENU', true, COL.gold, true);
-  txt('thy fate is sealed', W / 2, H - 16, 5, '#444', false);
-}
-
-// CS-7: clickGameOver — advances ceremony phases; final phase returns to menu.
-function clickGameOver(mx, my) {
-  const c = st.gameOverCeremony;
-
-  if (!c || st.ceremonyPhase === 0) {
-    // Phase 0: "SEE THE LEDGER" button or anywhere advances to phase 1
-    if (c) {
-      st.ceremonyPhase = 1;
-      playClick();
-    } else {
-      // No ceremony (edge case) — just return to menu
-      if (mx > W / 2 - 90 && mx < W / 2 + 90 && my > 418 && my < 450) {
-        transitionTo('menu'); refreshMenuContinueState(); playClick();
-      }
-    }
-    return;
-  }
-
-  if (st.ceremonyPhase === 1) {
-    st.ceremonyPhase = 2;
-    playSuccess(); // identity reveal = triumph chord
-    return;
-  }
-
-  // Phase 2: RETURN TO MENU button only in lower band
-  if (my > H - 66) {
-    transitionTo('menu');
-    refreshMenuContinueState();
-    playClick();
-  }
+function drawVerdict(c) {
+  const { title, desc, color } = c.identity, glow = st.settings.calm ? 0.7 : 0.55 + 0.25 * Math.sin(st.time * 1.8); let y = 134;
+  UI.begin(); drawBackground(); rect(0, 0, W, H, 'rgba(8,4,20,.82)'); X.save(); X.globalAlpha = 0.14; X.fillStyle = color; X.fillRect(0, 0, W, H); X.restore(); plate(48, 40, W - 96, 436, `rgba(230,199,102,${glow.toFixed(2)})`, 'rgba(14,9,6,.6)', 10);
+  small('QUILLHAVEN HATH JUDGED THEE', W / 2, 76, 27, '#e6c766', 'center'); for (const line of wrapLines(title, 24)) { txt(line, W / 2, y, 19, color); y += 32; }
+  y += 14; y += smallWrap(desc, W / 2, y, 24, 560, '#e6d6a6', 'center', 8) * 22 + 14;
+  if (c.patrons.length) y += smallWrap(`Allied: ${c.patrons.join(', ')}`, W / 2, y, 19, 580, COL.grn, 'center', 2) * 17.5 + 4; if (c.feuds.length) smallWrap(`Enemies: ${c.feuds.join(', ')}`, W / 2, y, 19, 580, COL.red, 'center', 2);
+  if (!st.runActive) UI.button(W / 2 - 205, 492, 200, 40, 'NEW RUN', () => startNewRun(1), { px: 26, key: 'n', color: COL.grn }); UI.button(st.runActive ? W / 2 - 100 : W / 2 + 5, 492, 200, 40, 'TO THE MENU', leaveCeremony, { on: true, px: 25, key: ' |Enter|Escape', color: COL.gold });
 }

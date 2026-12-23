@@ -1,6 +1,5 @@
-// SkyDisorder — Watching others play, with a wager in play money.
+// SkyDisorder — Watch mode: two teams, three holes, nearest to the pin wins. Thou mayest bet play money on it.
 
-// HUMOR-SHARPEN — commentary pools for the watch-mode booth
 const WATCH_COMMENTARY_A = [
   'Team Disruption steals the hole and immediately claims they invented golf!',
   'Disruption sinks it! Their newsletter will call this "product-market fit."',
@@ -9,153 +8,81 @@ const WATCH_COMMENTARY_A = [
 ];
 const WATCH_COMMENTARY_B = [
   'The Bootstrappers answer back! No funding, no fear, no lunch budget!',
-  'Bootstrappers take it — with a club they fixed themselves. Twice.',
+  'Bootstrappers take it, with a club they fixed themselves. Twice.',
   'Hole to the Bootstrappers. The crowd nods. Henrietta pours.',
   'Bootstrappers win! Their victory speech: "okay, next hole."'
 ];
+/** The field on the screen, and the seconds of one shot: swing, flight, and how long the winner is looked at. */
+const WATCH = { x: 34, y: 190, w: 682, h: 200, tee: 96, pin: 596, turf: 350, swing: 0.5, flight: 1.3, act: 2.2, rest: 1.6, luck: 28 };
+
+function teamStrength(ids) { return ids.reduce((sum, id) => sum + (ARCHETYPE_STATS[id]?.base || 50), 0) / Math.max(1, ids.length); }
 
 function createWatchMatch() {
-  const ids = Object.keys(ARCHETYPE_STATS).sort(() => Math.random() - 0.5);
+  const all = Object.keys(LOOKS).filter(id => ARCHETYPE_STATS[id]), gap = (ids) => Math.abs(teamStrength(ids.slice(0, 4)) - teamStrength(ids.slice(4))); let ids, tries = 0;
+  do ids = all.sort(() => Math.random() - 0.5).slice(0, 8); while (gap(ids) > 5 && ++tries < 40);                 // nobody watches a match that is over before it starts
   st.watch = {
-    teamA: { name: 'Team Disruption', ids: ids.slice(0, 4), score: 0 },
-    teamB: { name: 'Team Bootstrapper', ids: ids.slice(4, 8), score: 0 },
-    bet: 0,
-    betOn: null,
-    phase: 'betting',
-    timer: 0,
-    hole: 1,
-    commentary: 'Place your bet. The house always wins. The house is a committee.',
-    // USER-PLAYTEST-FIX — ballX is now progress (px) across the watch field; ballZ is arc height
-    ballX: 0,
-    ballZ: 0,
-    winner: null,
+    teamA: { name: 'Team Disruption', ids: ids.slice(0, 4), score: 0 }, teamB: { name: 'Team Bootstrapper', ids: ids.slice(4, 8), score: 0 },
+    bet: 0, betOn: null, pays: 0, phase: 'betting', hole: 1, act: 0, t: 0, lands: null, winner: null,
+    commentary: 'Place thy bet. The house always wins. The house is a committee.',
   };
 }
-
-function teamStrength(ids) {
-  return ids.reduce((sum, id) => sum + (ARCHETYPE_STATS[id]?.base || 50), 0) / Math.max(1, ids.length);
+/** What a bet on a side brings back: the fair odds from the teams' skill, less six percent for the Committee. */
+function watchPays(side) {
+  const { teamA, teamB } = st.watch, d = teamStrength(teamA.ids) - teamStrength(teamB.ids), n = WATCH.luck, tail = Math.max(0, n - Math.abs(d)) ** 2 / (2 * n * n), hole = d >= 0 ? 1 - tail : tail, match = hole * hole * (3 - 2 * hole);
+  return Math.max(1.05, 0.94 / Math.max(0.05, side === 'A' ? match : 1 - match));
 }
-
 function placeWatchBet(amount, side) {
-  if (st.money < amount) {
-    addPopup('Not enough cash', W / 2, 170, COL.red, 11);
-    playFail();
-    return;
-  }
-  st.money -= amount;
-  st.watch.bet = amount;
-  st.watch.betOn = side;
-  st.watch.phase = 'sim';
-  st.watch.timer = 0;
-  playClick();
+  const w = st.watch; if (!w || w.phase !== 'betting') return;
+  if (amount && st.money <= amount) { sayLine('Not enough cash for that', COL.red); playFail(); return; }
+  st.money -= amount; Object.assign(w, { bet: amount, betOn: amount ? side : null, pays: amount ? Math.round(amount * watchPays(side) / 10) * 10 : 0, phase: 'sim', t: 0, act: 0 }); playClick(); saveRun();
 }
 
+/** Both shots of a hole. The better the shot, the nearer it lies; a few run past the pin. */
+function watchShots() {
+  const w = st.watch; w.lands = [w.teamA, w.teamB].map(team => { const far = 12 + (112 - teamStrength(team.ids) - rand(0, WATCH.luck)) * 2.2; return { far, x: WATCH.pin + (far < 46 && Math.random() < 0.5 ? far : -far) }; });
+}
+function endWatchHole() {
+  const w = st.watch; if (!w.lands) watchShots(); const a = w.lands[0].far <= w.lands[1].far; w.winner = a ? 'A' : 'B'; (a ? w.teamA : w.teamB).score += 1; w.commentary = pickRandom(a ? WATCH_COMMENTARY_A : WATCH_COMMENTARY_B);
+}
+function nextWatchHole() {
+  const w = st.watch; w.lands = null; w.act = 0; w.t = 0; if (Math.max(w.teamA.score, w.teamB.score) < 2) { w.hole += 1; return; }
+  w.phase = 'result'; const best = w.teamA.score > w.teamB.score ? 'A' : 'B'; if (!w.bet) { playClick(); return; }
+  if (best === w.betOn) { st.money += w.pays; sayLine(`The bet is won: +${dollars(w.pays)}`, COL.grn); playSuccess(); } else { sayLine(`The bet is lost: ${dollars(-w.bet)}`, COL.red); playFail(); }
+  saveRun();
+}
 function updateWatch(dt) {
-  if (!st.watch) return;
-  if (st.watch.phase !== 'sim') return;
-  st.watch.timer += dt;
-  // USER-PLAYTEST-FIX — ball arcs across the watch field and lands at the flag,
-  // instead of being drawn below the field in the void.
-  const flightDur = 1.8;
-  const progress = Math.min(1, st.watch.timer / flightDur);
-  st.watch.ballX = progress * 420; // tee (126+20) → flag (~570)
-  st.watch.ballZ = Math.max(0, Math.sin(progress * Math.PI) * 80);
-  if (st.watch.timer > flightDur) {
-    const rollA = teamStrength(st.watch.teamA.ids) + rand(0, 28);
-    const rollB = teamStrength(st.watch.teamB.ids) + rand(0, 28);
-    st.watch.winner = rollA >= rollB ? 'A' : 'B';
-    if (st.watch.winner === 'A') st.watch.teamA.score += 1;
-    else st.watch.teamB.score += 1;
-    st.watch.commentary = st.watch.winner === 'A' ? pickRandom(WATCH_COMMENTARY_A) : pickRandom(WATCH_COMMENTARY_B); // HUMOR-SHARPEN
-    addBurst(570, 400, st.watch.winner === 'A' ? COL.cyan : COL.pink, 14, 110, false); // JUICE — landing pop
-    st.watch.hole += 1;
-    st.watch.timer = 0;
-    st.watch.ballX = 0;
-    if (st.watch.hole > 3) {
-      st.watch.phase = 'result';
-      const finalWinner = st.watch.teamA.score >= st.watch.teamB.score ? 'A' : 'B';
-      if (st.watch.bet > 0 && finalWinner === st.watch.betOn) {
-        const win = st.watch.bet * 2;
-        st.money += win;
-        addPopup(`Won $${win}!`, W / 2, 160, COL.grn, 13);
-        playSuccess();
-      } else if (st.watch.bet > 0) {
-        addPopup('Bet lost', W / 2, 160, COL.red, 12);
-        playFail();
-      }
-    }
-  }
+  const w = st.watch; if (!w || w.phase !== 'sim') return; if (!w.lands) watchShots(); const before = w.t; w.t += dt;
+  if (w.act < 2) {
+    if (before < WATCH.swing && w.t >= WATCH.swing) GolfSound.play('iron', { volume: 0.5 });
+    if (before < WATCH.swing + WATCH.flight && w.t >= WATCH.swing + WATCH.flight) { GolfSound.play('thud', { volume: 0.4 }); addBurst(w.lands[w.act].x, WATCH.turf - 4, w.act ? COL.pink : COL.cyan, 10, 90, false); }
+    if (w.t > WATCH.act) { w.t = 0; w.act += 1; if (w.act === 2) endWatchHole(); }
+  } else if (w.t > WATCH.rest) nextWatchHole();
+}
+function skipWatch() { const w = st.watch; while (w.phase === 'sim') { if (w.act < 2) endWatchHole(); nextWatchHole(); } }
+/** Where the ball of shot i is. */
+function watchBall(w, i) {
+  const k = w.act > i ? 1 : w.act < i ? 0 : clamp((w.t - WATCH.swing) / WATCH.flight, 0, 1), land = w.lands ? w.lands[i].x : WATCH.tee + 40; return { x: lerp(WATCH.tee + 30, land, k), y: WATCH.turf - 4 - Math.sin(k * Math.PI) * 118, k };
 }
 
 function drawWatch() {
-  rect(0, 0, W, H, 'rgba(0,0,0,0.94)');
-  panel(28, 18, W - 56, H - 36, '📺 WATCH MODE');
-  if (!st.watch) createWatchMatch();
-  txt(`Cash $${Math.floor(st.money).toLocaleString()}`, W - 46, 50, 7, COL.grn, false, 'right'); // USER-PLAYTEST-FIX — right-aligned so it never clips
-
-  rect(56, 82, 274, 150, 'rgba(0,0,0,0.45)', 8, COL.cyan, 2);
-  rect(420, 82, 274, 150, 'rgba(0,0,0,0.45)', 8, COL.pink, 2);
-  txt(st.watch.teamA.name, 193, 102, 8, COL.cyan, false);
-  txt(st.watch.teamB.name, 557, 102, 8, COL.pink, false);
-  st.watch.teamA.ids.forEach((id, i) => txt(ARCHETYPE_STATS[id].name, 193, 132 + i * 20, 5, '#dbeafe', false));
-  st.watch.teamB.ids.forEach((id, i) => txt(ARCHETYPE_STATS[id].name, 557, 132 + i * 20, 5, '#fde7f3', false));
-  txt(`${st.watch.teamA.score}`, 193, 214, 14, COL.cyan, true);
-  txt(`${st.watch.teamB.score}`, 557, 214, 14, COL.pink, true);
-
-  // USER-PLAYTEST-FIX — the watch field is self-contained: fixed tee, fixed flag,
-  // ball arcs between them. Nothing renders below the turf anymore.
-  rect(120, 256, 510, 180, 'rgba(0,0,0,0.45)', 8, COL.gold, 1);
-  const world = getWorld();
-  const g = X.createLinearGradient(120, 256, 120, 430);
-  g.addColorStop(0, world.sky[0]); g.addColorStop(0.5, world.sky[1]); g.addColorStop(0.5, world.ground); g.addColorStop(1, '#12320f');
-  X.fillStyle = g;
-  X.fillRect(126, 262, 498, 168);
-  // Tee marker
-  rect(142, 404, 8, 4, '#e8e8e8', 2);
-  // Hole + flag, aligned to the field's own ground line
-  X.fillStyle = '#111';
-  X.beginPath(); X.ellipse(572, 408, 9, 3.5, 0, 0, Math.PI * 2); X.fill();
-  rect(571, 372, 3, 36, '#f1c40f');
-  const watchFlap = Math.sin(st.time * 6) * 3;
-  X.fillStyle = COL.flag;
-  X.beginPath();
-  X.moveTo(574, 372);
-  X.quadraticCurveTo(596 + watchFlap, 380, 574, 388);
-  X.closePath();
-  X.fill();
-  if (st.watch.phase === 'sim') {
-    const bx = 146 + st.watch.ballX;
-    const by = 406 - st.watch.ballZ;
-    // Ball shadow stays on the turf
-    X.fillStyle = 'rgba(0,0,0,0.3)';
-    X.beginPath(); X.ellipse(bx, 407, 5, 2, 0, 0, Math.PI * 2); X.fill();
-    X.fillStyle = '#fff';
-    X.beginPath(); X.arc(bx, by, 6, 0, Math.PI * 2); X.fill();
+  if (!st.watch) createWatchMatch(); const w = st.watch, F = WATCH, betting = w.phase === 'betting';
+  page('WATCH MODE', COL.pink, w.phase === 'result' ? 'the match is over' : `hole ${w.hole} of 3`, dollars(st.money));
+  [[w.teamA, 34, COL.cyan, 'A'], [w.teamB, 380, COL.pink, 'B']].forEach(([team, x, color, side]) => {
+    rect(x, 60, 336, 120, 'rgba(255,255,255,.05)', 8, w.betOn === side ? '#fff' : color, w.betOn === side ? 2.5 : 1.5); small(team.name, x + 14, 78, 23, color); txt(String(team.score), x + 306, 82, 24, color, true);
+    team.ids.forEach((id, i) => { const who = ARCHETYPE_STATS[id]; drawFaceOf(id, x + 14 + i * 66, 98, 50); small(who.name.split(' ')[1] || who.name, x + 39 + i * 66, 161, 16, COL.pale, 'center'); });
+  });
+  const world = getWorld(), sky = loadSprite(GolfCourse.STYLES[world.id].sky), [light] = GolfCourse.STYLES[world.id].fairway; X.save(); roundRectPath(X, F.x, F.y, F.w, F.h, 8); X.clip();
+  X.fillStyle = world.sky[1]; X.fillRect(F.x, F.y, F.w, F.h); if (sky.complete && sky.naturalWidth) drawCover(sky, F.x, F.y, F.w, F.h); X.fillStyle = light; X.beginPath(); X.ellipse(F.x + F.w / 2, F.turf + 130, F.w * 0.75, 142, 0, 0, 7); X.fill();
+  X.fillStyle = GolfCourse.STYLES[world.id].green[0]; X.beginPath(); X.ellipse(F.pin, F.turf + 6, 84, 11, 0, 0, 7); X.fill(); X.fillStyle = '#14240f'; X.beginPath(); X.ellipse(F.pin, F.turf, 7, 2.6, 0, 0, 7); X.fill(); GolfArt.flag(X, F.pin, F.turf, 62, st.time);
+  if (w.phase === 'sim') {
+    const now = Math.min(1, w.act), team = now ? w.teamB : w.teamA, id = team.ids[(w.hole - 1) % 4], hop = w.act < 2 && w.t < F.swing ? Math.sin(w.t / F.swing * Math.PI) * 16 : 0; if (w.act < 2) drawFaceOf(id, F.tee - 40, F.turf - 52 - hop, 48, now ? COL.pink : COL.cyan);
+    [0, 1].forEach(i => { if (w.act < i) return; const b = watchBall(w, i), high = F.turf - 4 - b.y; X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(b.x, F.turf, 6, 2.2, 0, 0, 7); X.fill(); X.fillStyle = '#160c26'; X.beginPath(); X.arc(b.x, b.y, 7, 0, 7); X.fill(); X.fillStyle = i ? '#ff8fc7' : '#9fe8ff'; X.beginPath(); X.arc(b.x, b.y, 5.6, 0, 7); X.fill(); if (b.k === 1 && high < 1) small(`${Math.round(w.lands[i].far / 5)} ft`, b.x, F.turf + 20 + i * 15, 17, i ? '#ff8fc7' : '#9fe8ff', 'center', true); });
   }
-  txt(st.watch.commentary.slice(0, 88), W / 2, 452, 5.5, COL.gold, false);
-
-  if (st.watch.phase === 'betting') {
-    drawButton(170, 466, 110, 28, '$500 on A', st.money >= 500, COL.cyan);
-    drawButton(320, 466, 110, 28, '$1000 on A', st.money >= 1000, COL.grn);
-    drawButton(470, 466, 110, 28, '$500 on B', st.money >= 500, COL.pink);
-  } else if (st.watch.phase === 'result') {
-    drawButton(W / 2 - 90, 466, 180, 28, 'NEW MATCH', true, COL.grn);
-  }
-  drawButton(W / 2 - 70, H - 56, 140, 28, '← BACK', true, '#888'); // USER-PLAYTEST-FIX — raised inside the panel
-}
-
-function clickWatch(mx, my) {
-  // USER-PLAYTEST-FIX — hitboxes match the redrawn button positions
-  if (st.watch.phase === 'betting') {
-    if (mx > 170 && mx < 280 && my > 466 && my < 494) return placeWatchBet(500, 'A');
-    if (mx > 320 && mx < 430 && my > 466 && my < 494) return placeWatchBet(1000, 'A');
-    if (mx > 470 && mx < 580 && my > 466 && my < 494) return placeWatchBet(500, 'B');
-  } else if (st.watch.phase === 'result') {
-    if (mx > W / 2 - 90 && mx < W / 2 + 90 && my > 466 && my < 494) {
-      createWatchMatch();
-      playClick();
-      return;
-    }
-  }
-  if (mx > W / 2 - 70 && mx < W / 2 + 70 && my > H - 56 && my < H - 28) transitionTo('menu');
+  X.restore(); rect(F.x, F.y, F.w, F.h, 'rgba(0,0,0,0)', 8, 'rgba(255,255,255,.3)', 1.5); smallWrap(w.commentary, W / 2, 410, 21, 660, COL.gold, 'center', 2);
+  if (betting) {
+    [['A', 34, COL.cyan], ['B', 380, COL.pink]].forEach(([side, x, color], row) => [500, 1000].forEach((base, i) => { const stake = Math.round(base * purseScale() / 100) * 100; UI.button(x + i * 172, 440, 164, 48, dollars(stake), () => placeWatchBet(stake, side), { px: 24, color, off: st.money <= stake, hint: `brings ${dollars(Math.round(stake * watchPays(side) / 10) * 10)}`, key: String(row * 2 + i + 1) }); }));
+    UI.button(34, 502, 190, 32, 'JUST WATCH', () => placeWatchBet(0, null), { px: 21, color: COL.pale, key: ' |Enter' });
+  } else if (w.phase === 'sim') UI.button(W / 2 - 90, 444, 180, 38, 'SKIP TO THE END', skipWatch, { px: 21, key: ' |Enter', color: COL.cyan });
+  else UI.button(W / 2 - 90, 444, 180, 38, 'ANOTHER MATCH', () => { createWatchMatch(); playClick(); }, { px: 22, on: true, key: ' |Enter', color: COL.grn });
+  backButton();
 }

@@ -68,7 +68,7 @@ IDENTITY_TABLE.push({
   id: 'identity_corporate_vassal',
   title: 'Retail-Facing Serf Emeritus',
   color: '#285f9f',
-  desc: "Thou hast pleased the retail empire. The lanyard is real, the dignity conditional, and the holiday pricing eternal. Bentonville calls this partnership. Historians may prefer other words.",
+  desc: "Thou hast pleased the retail empire. The lanyard is real, the dignity conditional, and the holiday pricing eternal. The Home Office calls this partnership. Historians may prefer other words.",
   match: (top, bottom, s) => top === 'Vastcart' && s.Vastcart >= 58
 });
 
@@ -154,7 +154,7 @@ IDENTITY_TABLE.push({
 
 IDENTITY_TABLE.push({
   id: 'identity_vendor_heretic',
-  title: 'Vendor Heretic of Bentonville',
+  title: 'Vendor Heretic of Quillhaven',
   color: '#3b6c91',
   desc: "Vastcart likes thee least, which in certain circles is a halo. Thou hast either defended thy margins, defended thy town, or simply forgotten how to bow correctly. In any case, procurement has taken it personally.",
   match: (top, bottom, s) => bottom === 'Vastcart' && top !== 'Vastcart'

@@ -48,18 +48,22 @@ function applyStatChange(key, value) {
   else if (key === 'morale') adjustTeamMorale(value);
 }
 
+/** One strategy a hole: it works at once and for three holes more. */
 function applyStrategyOffer(index) {
-  const card = st.strategyOffers[index];
-  if (!card) return;
-  Object.entries(card.effect).forEach(([key, value]) => applyStatChange(key, value));
-  st.activeInitiatives.unshift({ id: card.id, title: `${card.icon} ${card.title}`, duration: 3, effect: { ...card.effect } });
-  st.activeInitiatives = st.activeInitiatives.slice(0, 4);
-  logStory(card.desc);
-  addPopup(`${card.icon} ${card.title}`, W / 2, 156, COL.gold, 12);
-  if (card.effect.money) addPopup(`${card.effect.money > 0 ? '+' : ''}$${card.effect.money}`, W / 2, 182, card.effect.money > 0 ? COL.grn : COL.red, 10);
-  playSuccess();
-  refreshStrategyOffers();
-  saveRun();
+  const card = st.strategyOffers[index]; if (!card) return;
+  if (st.strategyAt === st.totalHolesCleared) { playFail(); return; }
+  st.strategyAt = st.totalHolesCleared;
+  for (const key in card.effect) applyStatChange(key, card.effect[key]);
+  st.activeInitiatives = [{ id: card.id, title: card.title, duration: 3, effect: { ...card.effect } }, ...st.activeInitiatives].slice(0, 4);
+  logStory(card.desc); sayLine(`${card.title}: ${inWords(card)}`, COL.gold);
+  playSuccess(); refreshStrategyOffers(); saveRun();
+}
+
+/** Some things pay once a hole. → true the first time, false until the next hole is finished */
+function firstThisHole(key) {
+  if (!st.runActive || st.oncePerHole[key] === st.totalHolesCleared) return false;
+  st.oncePerHole[key] = st.totalHolesCleared;
+  return true;
 }
 
 function processInitiativesAfterHole() {
@@ -88,23 +92,20 @@ function updateQuarterProgress() {
   st.runway += 1;
 
   let debtLine = null;
-  let debtEvent = null;
   if (st.ventureDebt?.active) {
     const interestDue = Math.max(25, Math.round(st.ventureDebt.principal * st.ventureDebt.rate));
     st.money -= interestDue;
     st.runway = Math.max(0, st.runway - 1);
     debtLine = `The lender collected $${interestDue} in quarterly interest and described it as a vote of confidence. Nobody else used that phrase.`;
-    debtEvent = 'interest';
-    addPopup(`🏦 INTEREST -$${interestDue}`, W / 2, 174, COL.red, 10);
+    sayLine(`Quarterly interest: ${dollars(-interestDue)}`, COL.red);
     adjustStanding('CoastalShadow', 4);
     adjustStanding('NativeHollows', -2);
 
     if (st.ventureDebt.dueQuarter !== null && st.quarter >= st.ventureDebt.dueQuarter) {
       const principalDue = st.ventureDebt.principal;
       st.money -= principalDue;
-      addPopup(`📜 NOTE DUE -$${principalDue}`, W / 2, 198, COL.red, 11);
+      sayLine(`The venture note is due: ${dollars(-principalDue)}`, COL.red);
       debtLine = `${debtLine ? debtLine + ' ' : ''}The full note matured this quarter, so $${principalDue} of principal was vacuumed out of the treasury before anyone could say 'strategic flexibility.'`;
-      debtEvent = 'maturity';
       adjustStanding('CoastalShadow', 6);
       adjustStanding('PredictiveCompliance', 3);
       adjustStanding('CommitteeUnnecessarySynergy', 2);
@@ -127,25 +128,18 @@ function updateQuarterProgress() {
     debtLine = debtLine
       ? `${debtLine} To preserve the illusion of momentum, a fresh venture note of $${principal} arrived at ${(rate * 100).toFixed(0)}% quarterly interest, due in Q${st.ventureDebt.dueQuarter}.`
       : `A venture note of $${principal} arrived at ${(rate * 100).toFixed(0)}% quarterly interest, due in Q${st.ventureDebt.dueQuarter}. The term sheet smelled faintly of cologne, bridge financing, and conditional affection.`;
-    debtEvent = debtEvent === 'maturity' ? 'rollover' : 'issued';
-    addPopup(`🏦 VENTURE DEBT +$${principal}`, W / 2, 174, COL.gold, 10);
+    sayLine(`Venture debt arrives: +${dollars(principal)}`, COL.gold);
     adjustStanding('CoastalShadow', 8);
     adjustStanding('NativeHollows', -4);
   }
 
   st.currentReviewDebtLine = debtLine;
-  st.lastQuarterDebtEvent = debtEvent;
-  st.lastQuarterDebtEventQuarter = debtEvent ? st.quarter : null;
 
   refreshStrategyOffers();
   const line = DIALOGUE.quarters[(st.quarter - 1) % DIALOGUE.quarters.length];
   logStory(line);
-  addPopup(`📆 QUARTER ${st.quarter}`, W / 2, 118, COL.gold, 15);
-  addPopup(line, W / 2, 146, COL.cyan, 8);
-  if (debtLine) {
-    logStory(debtLine);
-    addPopup(debtLine, W / 2, 224, COL.ora, 6, 4.2);
-  }
+  sayLine(`Quarter ${st.quarter}. ${line}`, COL.gold);
+  if (debtLine) logStory(debtLine);
   // CS-5 Hook 5 — new quarter: committee convenes; ministry watches the numbers
   adjustStanding('CommitteeUnnecessarySynergy', 3); // Committee loves a new quarter
   adjustStanding('PredictiveCompliance', 2);        // ministry updates its models
@@ -160,7 +154,7 @@ function evaluateMilestones() {
     st.milestones[milestone.id] = true;
     if (milestone.reward.score) st.score += milestone.reward.score;
     if (milestone.reward.money) st.money += milestone.reward.money;
-    addPopup(`🏅 ${milestone.label}`, W / 2, 118, COL.gold, 12);
+    sayLine(`${milestone.label}: ${milestone.text}`, COL.gold);
     logStory(milestone.text);
   }
 }
@@ -169,13 +163,13 @@ function maybeAuditEvent() {
   const triggerChance = clamp((st.auditRisk - 38) / 120, 0, 0.45);
   if (Math.random() > triggerChance) return;
   const line = DIALOGUE.audit[Math.floor(Math.random() * DIALOGUE.audit.length)];
-  const fine = 350 + Math.floor(Math.random() * 550);
+  const fine = Math.round((350 + Math.random() * 550) * purseScale() / 10) * 10;
   st.money -= fine;
   st.compliance = clamp(st.compliance - 6, 0, 100);
   st.reputation = clamp(st.reputation - 4, 0, 100);
   st.auditRisk = clamp(st.auditRisk - 10, 0, 100);
   logStory(`[Audit] ${line}`);
-  addPopup(`🧾 AUDIT -$${fine}`, W / 2, 118, COL.red, 12);
+  sayLine(`Audit: ${dollars(-fine)}. ${line}`, COL.red);
   // CS-5 Hook 4 — audit fires: ministry satisfied; apothecary notes vulnerability
   adjustStanding('PredictiveCompliance', 5);   // Magistrate Ledger pleased
   adjustStanding('AlgorithmicApprovals', 3);   // algorithm notes the infraction
@@ -183,66 +177,32 @@ function maybeAuditEvent() {
   adjustStanding('Vastcart', -4);              // home office is embarrassed
 }
 
-// ── END CS-7 IDENTITY TABLE ──────────────────────────────────────────────────
-function startNewRun(worldId = 1) {
-  Object.assign(st, getFreshState());
-  // GP-8-EXT / FINAL: reset the once-per-session reskin announcement so a fresh
-  // run re-announces the first variant. (_variantRewardApplied and
-  // _lastPivotChoiceId live on the per-spawn mini instance created by
-  // createMinigameInstance, so they reset automatically every new minigame and
-  // need no explicit clearing here.)
+/** Found the company. quiet: without walking to the first tee, for the pages that need one. */
+function startNewRun(worldId = 1, quiet = false) {
+  const { screen, time, lastTime, mouseX, mouseY } = st;
+  Object.assign(st, getFreshState(), { screen, time, lastTime, mouseX, mouseY });
   _variantAnnouncedOnce = false;
-  applyMetaToState();
-  st.runActive = true;
-  st.currentWorld = clamp(worldId, 1, WORLDS.length);
+  applyMetaToState(); clearLines(); Golf.leave();
+  st.runActive = true; st.currentWorld = clamp(worldId, 1, WORLDS.length);
   if (!st.worldsUnlocked.includes(st.currentWorld)) st.worldsUnlocked.push(st.currentWorld);
-  st.worldProgress = {};
-  st.holeInWorld = 1;
-  st.caddy = CADDIES[0];
-  st.screen = 'playing';
-  initTeam();
-  refreshStrategyOffers();
-  logStory(DIALOGUE.initiatives[Math.floor(Math.random() * DIALOGUE.initiatives.length)]);
-  st.oppFinished = false;
-  resetBall();
-  maybeShowTouchOnboarding();
-  addPopup('⛳ TEE OFF!', W / 2, H / 2 - 40, COL.gold, 18, 1.8);
-  addBurst(W / 2, H / 2 - 10, COL.gold, 22);
-  playSuccess();
+  initTeam(); refreshStrategyOffers(); logStory(pickRandom(DIALOGUE.initiatives));
+  if (!quiet) { playSuccess(); Golf.tee(); }
   saveRun();
 }
 
+/** A round once raised stays raised, and its first cheque buys time. */
 function updateFunding() {
-  let tier = 0;
-  for (let i = 0; i < FUNDING_THRESHOLDS.length; i++) {
-    if (st.money >= FUNDING_THRESHOLDS[i]) tier = i;
-  }
-  const prev = st.funding;
-  st.funding = clamp(tier, 0, FUNDING_ROUNDS.length - 1);
-  if (st.funding > prev) {
-    addPopup(`📈 ${FUNDING_ROUNDS[st.funding]}!`, W / 2, 130, COL.gold, 14);
-    addBurst(W / 2, 150, COL.gold, 18);
-    playSuccess();
-  }
-}
-
-function getClubPowerBonus() {
-  return st.equipment.find(e => e.id === 'driver' && e.equipped) ? 0.15 : 0;
-}
-
-function getAccuracyBonus() {
-  let bonus = st.equipment.find(e => e.id === 'putter' && e.equipped) ? 10 : 0;
-  if (st.powerups.find(p => p.id === 'accuracy' && p.owned)) bonus += 8;
-  return bonus;
+  let tier = 0; FUNDING_THRESHOLDS.forEach((need, i) => { if (st.money >= need) tier = i; });
+  const before = st.funding; st.funding = clamp(Math.max(before, tier), 0, FUNDING_ROUNDS.length - 1);
+  if (st.funding === before) return;
+  const more = ROUND_RUNWAY * (st.funding - before); st.runway += more;
+  sayLine(`${FUNDING_ROUNDS[st.funding]} round closed: runway +${more} holes`, COL.gold); playSuccess();
 }
 
 function computeCrisisDebuff() {
   const result = { meterSpeedPenalty: 0, powerMultiplier: 1.0, anglePenalty: 0, burnPenalty: 0 };
   if (!st.ledger) return result;
 
-  // CS-10 PERF: this runs every frame (via getMeterSpeed + drawCrisisDebuffHUD).
-  // Switched Object.entries() to a plain for-in loop to avoid allocating an
-  // array of [key,val] pairs each frame. Same logic and result.
   for (const key in st.ledger) {
     const val = st.ledger[key];
     if (val > COLLAPSE_THRESHOLD) continue; // not in Blood Feud
@@ -281,10 +241,7 @@ function maybeBoardMeeting() {
   if (st.totalHolesCleared > 0 && st.totalHolesCleared % 5 === 0) {
     const impact = Math.random() < 0.5 ? 'burn' : 'equity';
     st.boardImpact = impact;
-    const dialoguePool = DIALOGUE.boardroom_v2 && DIALOGUE.boardroom_v2.length
-      ? DIALOGUE.boardroom_v2
-      : DIALOGUE.boardroom_default;
-    const line = dialoguePool[Math.floor(Math.random() * dialoguePool.length)];
+    const line = pickRandom([...BOARDROOM_LINES_V2, ...DIALOGUE.board.map(text => ({ who: 'The Board', line: text }))]);
     const mood = st.hype > 70
       ? ' They loved the sizzle and feared the books.'
       : st.compliance < 40
@@ -297,13 +254,12 @@ function maybeBoardMeeting() {
       adjustStanding('Vastcart', 2);
       adjustStanding('CommitteeUnnecessarySynergy', 3);
     } else {
-      st.equity = clamp(st.equity - 2, 10, 100);
+      st.equity = Math.max(1, st.equity - 2);
       // CS-5 Hook 3b — equity dilution: Migratory Founders circling; locals unimpressed
       adjustStanding('MigratoryFounders', 4);
       adjustStanding('NativeHollows', -2);
     }
     st.boardOpen = true;
-    st.screen = 'playing';
   }
 }
 
@@ -321,9 +277,9 @@ function maybeEvent() {
       standing: { PredictiveCompliance: -4, Vastcart: -3, CommitteeUnnecessarySynergy: -2 } },
     { text: 'Angel intro at a bike trail café',    money: 1200, color: COL.gold, reputation:  3,
       standing: { MigratoryFounders: 6, CursorSpectacles: 4 } },
-    { text: 'Glassdoor leak',                      equity:  -2, color: COL.red,  reputation: -5,
+    { text: 'Staff reviews leaked',                equity:  -2, color: COL.red,  reputation: -5,
       standing: { NativeHollows: 5, Vastcart: -5, PredictiveCompliance: -3 } },
-    { text: 'Product Hunt bump',                   score:  900, color: COL.cyan, hype:  5,
+    { text: 'Launch of the day',                   score:  900, color: COL.cyan, hype:  5,
       standing: { CursorSpectacles: 6, MigratoryFounders: 4 } },
     { text: 'Mandatory synergy summit',            money: -250, color: COL.ora,  compliance: -3, hype: 2,
       standing: { CommitteeUnnecessarySynergy: 8, NativeHollows: -4 } },
@@ -331,28 +287,27 @@ function maybeEvent() {
       standing: { Vastcart: 6, Forgeharvest: 3 } },
     { text: 'Magistrate Ledger files a query',     money: -300, color: COL.ora,  compliance: -4,
       standing: { PredictiveCompliance: 5, AlgorithmicApprovals: 3, Vastcart: -2 } },
-    { text: 'Lord Buzzwick spots you mid-swing',   color: COL.dim,
+    { text: 'Lord Buzzwick spots thee mid-swing',  color: COL.pale,
       standing: { MechanicalCrow: 4, NativeHollows: -3 } },
     { text: 'Goodwife Henrietta writes a letter',  color: COL.cyan, reputation: 3,
       standing: { NativeHollows: 8, MigratoryFounders: -4, CursorSpectacles: -3 } },
   ];
-  const ev = events[Math.floor(Math.random() * events.length)];
-  if (ev.money)      st.money      += ev.money;
-  if (ev.score)      st.score      += ev.score;
-  if (ev.equity)     st.equity      = clamp(st.equity + ev.equity, 10, 100);
-  if (ev.reputation) st.reputation  = clamp(st.reputation + ev.reputation, 0, 100);
-  if (ev.hype)       st.hype        = clamp(st.hype + ev.hype, 0, 100);
-  if (ev.compliance) st.compliance  = clamp(st.compliance + ev.compliance, 0, 100);
-  // Apply faction standing deltas
-  if (ev.standing) {
-    for (const [faction, delta] of Object.entries(ev.standing)) {
-      adjustStanding(faction, delta);
-    }
-  }
+  const ev = pickRandom(events), gains = { money: Math.round((ev.money || 0) * purseScale() / 10) * 10 };
+  for (const key of ['score', 'equity', 'reputation', 'hype', 'compliance']) gains[key] = ev[key] || 0;
+  st.money += gains.money; st.score += gains.score;
+  if (gains.equity) st.equity = Math.max(1, st.equity + gains.equity);
+  for (const key of ['reputation', 'hype', 'compliance']) st[key] = clamp(st[key] + gains[key], 0, 100);
+  for (const key in ev.standing) adjustStanding(key, ev.standing[key]);
   logStory(`${ev.text}.`);
-  addPopup(`${ev.text}${ev.money ? ` ${ev.money > 0 ? '+' : ''}$${ev.money}` : ''}`, W / 2, 110, ev.color, 10);
+  sayLine(`${ev.text}: ${inWords({ effect: gains, standingMap: ev.standing })}`, ev.color);
 }
 
+/** Put this run on the board of the best twelve. */
+function fileScore() {
+  const { score, money, currentWorld: world, totalHolesCleared: holes, toPar, quarter, reputation, hype } = st;
+  st.leaderboard.push({ score, money, funding: FUNDING_ROUNDS[st.funding], world, holes, toPar, quarter, reputation, hype, date: Date.now() });
+  st.leaderboard = st.leaderboard.sort((a, b) => b.score - a.score).slice(0, 12);
+}
 function endRun(msg = '') {
   st.runActive = false;
   st.boardMessage = msg;
@@ -379,58 +334,18 @@ function endRun(msg = '') {
     st.shake = 30; // Strong screen shake for liquidation
   }
 
+  fileFootnotes(); clearLines();
   // CS-7: snapshot ceremony BEFORE clearRun() wipes the ledger
   st.gameOverCeremony = computeCeremony();
   st.ceremonyPhase = 0;
 
-  st.leaderboard.push({
-    score: st.score,
-    money: st.money,
-    funding: FUNDING_ROUNDS[st.funding],
-    world: st.currentWorld,
-    holes: st.totalHolesCleared,
-    quarter: st.quarter,
-    reputation: st.reputation,
-    hype: st.hype,
-    date: Date.now()
-  });
-  st.leaderboard.sort((a, b) => b.score - a.score);
-  st.leaderboard = st.leaderboard.slice(0, 12);
+  fileScore();
   logStory(`Run ended in Q${st.quarter} with REP ${Math.round(st.reputation)} and HYPE ${Math.round(st.hype)}.`);
   saveMeta();
   clearRun();
 
   st.screen = 'gameover'; // set after clearRun so transition doesn't flicker
+  Golf.leave(); st.golf = null;
   playFail();
 }
 
-// CS-6: drawCrisisDebuffHUD — compact debuff indicator below the runway strip.
-// Shown only when computeCrisisDebuff() returns non-zero values.
-// Pulses at ~1 Hz to draw attention without being overwhelming.
-function drawCrisisDebuffHUD() {
-  const debuff = computeCrisisDebuff();
-  const hasDebuff = debuff.meterSpeedPenalty > 0 || debuff.powerMultiplier < 1.0
-                 || debuff.anglePenalty > 0 || debuff.burnPenalty > 0;
-  if (!hasDebuff) return;
-
-  // CS-10 PERF: removed an unused per-frame Object.entries().filter().map()
-  // allocation here — the "collapsed" list it produced was never rendered.
-
-  // Build compact debuff tokens
-  const tokens = [];
-  if (debuff.meterSpeedPenalty > 0)  tokens.push(`⚡+${debuff.meterSpeedPenalty}spd`);
-  if (debuff.powerMultiplier < 1.0)  tokens.push(`💥${((1 - debuff.powerMultiplier) * 100).toFixed(0)}%pwr`);
-  if (debuff.anglePenalty > 0)       tokens.push(`🎯±${debuff.anglePenalty}°`);
-  if (debuff.burnPenalty > 0)        tokens.push(`💸+$${debuff.burnPenalty}`);
-
-  const pulse = 0.7 + 0.3 * Math.sin(st.time * 6.2);
-  const stripY = 76; // just below the runway strip
-  const stripH = 16;
-
-  X.save();
-  X.globalAlpha = pulse;
-  rect(0, stripY, W, stripH, 'rgba(100,0,0,0.55)');
-  txt(`⚔ BLOOD FEUD ACTIVE: ${tokens.join('  ')}`, W / 2, stripY + stripH / 2, 5, '#ff9999', false);
-  X.globalAlpha = 1;
-  X.restore();
-}

@@ -11,8 +11,8 @@ const SCREEN = Object.freeze({
   LEADERBOARD:'leaderboard', CREDITS:'credits', FOOTNOTES:'footnotes', IPO: 'ipo', EPILOGUE:'epilogue'
 });
 
-const MINI_WINDOW_STANDARD = Object.freeze({ x: 220, y: 100, w: 310, h: 210 });
-const MINI_WINDOW_CHAOS = Object.freeze({ x: 220, y: 150, w: 310, h: 210 });
+// Every cabinet has a screen of 310 × 210, shown one and a half times as large.
+const MINI_WINDOW = Object.freeze({ x: 142, y: 84, w: 310, h: 210, k: 1.5 });
 const MINI_WINDOW_SKINS = Object.freeze({
   default: Object.freeze({ shell:'#25152b', border:'#5a3060', fill:'#041610', glow:'rgba(120,255,180,0.06)', vignette:'rgba(0,0,0,0.18)', footer:'#3d2045', label:'#ffe066' }),
   pong: Object.freeze({ shell:'#10263d', border:'#4cc9f0', fill:'#07131f', glow:'rgba(76,201,240,0.12)', vignette:'rgba(0,10,20,0.22)', footer:'#16314d', label:'#bff4ff' }),
@@ -46,7 +46,6 @@ const GP8_VARIANT_IDS = new Set(['tax_shelter_tetris', 'stealth_mode', 'pivot_ro
 // time a variant genuinely spawns in a session.
 let _variantAnnouncedOnce = false;
 
-const MINIGAME_CONTRACT_VERSION = 2;
 
 const WORLD_MINIGAME_POOL = {
   1: ['catch', 'pong'],
@@ -61,12 +60,6 @@ const WORLD_MINIGAME_POOL = {
 
 function getWorldMinigamePool(worldId) {
   return WORLD_MINIGAME_POOL[worldId] || ['pong'];
-}
-
-function pickMinigameForHole(worldId, holeIndex) {
-  const pool = getWorldMinigamePool(worldId);
-  const seed = (holeIndex * 7919 + worldId * 31) % pool.length;
-  return pool[seed];
 }
 
 const COL = {
@@ -89,7 +82,7 @@ const COL = {
   teal: '#14b8a6',
   white: '#ffffff',
   black: '#000000',
-  dim: '#778089'
+  dim: '#778089', pale: '#d9d2ea', mute: '#a99fc0', line: 'rgba(255,255,255,.16)', night: 'rgba(12,7,26,.94)'
 };
 
 const SAVE_KEY = 'skydisorder_v5_run';

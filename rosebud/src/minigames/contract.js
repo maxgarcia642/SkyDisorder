@@ -113,30 +113,11 @@ const MINIGAME_VARIANTS_CONFIG = {
   }
 };
 
+/** ctx: { worldId, seconds }: which world's pace, and how much time there is at most. An older name leads to the game it became. */
 function createMinigameInstance(id, ctx = {}) {
-  // Resolve legacy IDs to Phase 2 IDs
-  const resolved = MINIGAME_ALIAS[id] || id;
-  const builders = {
-    pong: buildPong, breakout: buildBreakout, catch: buildCatch,
-    flappy: buildFlappy, memory: buildMemory, rps: buildRps,
-    tetris: buildTetris, ttt: buildTtt, twentyforty: buildTwentyForty
-  };
-  const builder = builders[resolved];
-  if (!builder) {
-    console.warn('[minigame] unknown id', id, 'falling back to pong');
-    return builders.pong(ctx);
-  }
-  
-  // Pass the original ID as the variant in the context
-  const minigameCtx = { ...ctx, variant: id };
-  const inst = builder(minigameCtx);
-  inst.id = resolved;
-  inst.variant = id;
-  inst.label = MINIGAME_LABELS[id] || MINIGAME_LABELS[resolved] || id;
-  inst._startedAt = performance.now();
-  inst._announcer = pickAnnouncerQuip(id, ctx.worldId || st.currentWorld);
-  inst._timerVariantIdx = Math.floor(Math.random() * TIMER_VARIATIONS.length);
-  return inst;
+  const build = { pong: buildPong, breakout: buildBreakout, catch: buildCatch, flappy: buildFlappy, memory: buildMemory, rps: buildRps, tetris: buildTetris, ttt: buildTtt, twentyforty: buildTwentyForty };
+  const engine = build[id] ? id : MINIGAME_ALIAS[id]; if (!engine) { console.warn('[minigame] unknown id', id, 'falling back to pong'); return createMinigameInstance('pong', ctx); }
+  return Object.assign(build[engine]({ ...ctx, variant: id }), { id: engine, variant: id, label: MINIGAME_LABELS[id] || MINIGAME_LABELS[engine], announcer: pickAnnouncerQuip(QUIPS[id] ? id : engine), clock: pickRandom(TIMER_VARIATIONS) });
 }
 
 const KAREN_NAMES = [
@@ -145,92 +126,15 @@ const KAREN_NAMES = [
   'Compliance Observer','Audit Prefect','Vastcart Monitor'
 ];
 
-function getActiveMini() {
-  return st.pregateMini || st.chaosMini || st.trainingMini || st.arcadeMini;
-}
-
-function getActiveMiniWindow() {
-  if (st.screen === SCREEN.PREGATE) return st.pregateWindow || MINI_WINDOW_STANDARD;
-  if (st.screen === SCREEN.CHAOS) return st.chaosWindow || MINI_WINDOW_CHAOS;
-  if (st.screen === SCREEN.TRAINING && st.trainingMini) return MINI_WINDOW_STANDARD;
-  if (st.screen === SCREEN.ARCADE && st.arcadePhase === 'play' && st.arcadeMini) return MINI_WINDOW_STANDARD;
-  return MINI_WINDOW_STANDARD;
-}
-
-function getMiniPointer(evt, fallbackWin = null) {
-  const pointer = getCanvasPointer(evt);
-  if (!pointer) return null;
-  const win = fallbackWin || getActiveMiniWindow();
-  return {
-    mx: pointer.mx,
-    my: pointer.my,
-    x: pointer.mx - win.x,
-    y: pointer.my - win.y,
-    win,
-  };
+/** A click or touch in the cabinet's own coordinates. */
+function getMiniPointer(evt) {
+  const p = getCanvasPointer(evt), { x, y, k } = MINI_WINDOW;
+  return p && { x: (p.mx - x) / k, y: (p.my - y) / k };
 }
 
 function getMiniWindowSkin(mini) {
   if (!mini) return MINI_WINDOW_SKINS.default;
   return MINI_WINDOW_SKINS[mini.variant] || MINI_WINDOW_SKINS[mini.id] || MINI_WINDOW_SKINS.default;
-}
-
-function cleanupMini(mini) {
-  if (mini && typeof mini.cleanup === 'function') mini.cleanup();
-}
-
-function routeMiniMotion(mx, my) {
-  if (st.screen === 'pregate') return forwardMiniMouse(st.pregateMini, 'move', mx, my, st.pregateWindow);
-  if (st.screen === 'chaos') return forwardMiniMouse(st.chaosMini, 'move', mx, my, st.chaosWindow);
-  if (st.screen === 'training') return forwardMiniMouse(st.trainingMini, 'move', mx, my, MINI_WINDOW_STANDARD);
-  if (st.screen === 'arcade' && st.arcadePhase === 'play') return forwardMiniMouse(st.arcadeMini, 'move', mx, my, MINI_WINDOW_STANDARD);
-  return false;
-}
-
-function forwardMiniMouse(mini, mode, mx, my, win) {
-  if (!mini || typeof mini.handleMouse !== 'function') return false;
-  const activeWin = win || getActiveMiniWindow();
-  if (mx < activeWin.x || mx > activeWin.x + activeWin.w || my < activeWin.y || my > activeWin.y + activeWin.h) return false;
-  mini.handleMouse(mode, mx - activeWin.x, my - activeWin.y);
-  return true;
-}
-
-// Fix: use stable index instead of Math.random() per frame (caused flickering)
-function drawCorporateTimer(a, b, c, d, e, f) {
-  let ctx = X;
-  let x = 0;
-  let y = 0;
-  let w = 300;
-  let elapsed = 0;
-  let timerMs = 0;
-  let variantIdx = null;
-
-  if (a && typeof a.fillText === 'function') {
-    ctx = a;
-    x = b || 0;
-    y = c || 0;
-    w = d || 300;
-    elapsed = e || 0;
-    timerMs = f || 0;
-    const mini = getActiveMini();
-    variantIdx = mini && typeof mini._timerVariantIdx === 'number' ? mini._timerVariantIdx : 0;
-  } else {
-    x = a || 0;
-    timerMs = b || 0;
-    w = c || 300;
-    variantIdx = d;
-  }
-
-  const msRemaining = timerMs > 0 ? Math.max(0, timerMs - elapsed) : Math.max(0, b || 0);
-  const sec = Math.max(0, Math.ceil(msRemaining / 1000));
-  const idx = ((variantIdx != null ? variantIdx : 0) + TIMER_VARIATIONS.length) % TIMER_VARIATIONS.length;
-  const text = TIMER_VARIATIONS[idx].replace('{X}', sec);
-
-  ctx.fillStyle = sec <= 5 ? '#f33' : '#ff0';
-  ctx.font = 'bold 11px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(text, x + w - 6, y + 14);
-  ctx.textAlign = 'left';
 }
 
 // Helper: map raw 0-100 score to contract performance

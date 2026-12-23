@@ -16,7 +16,7 @@ const ctx2d = new Proxy({}, {
   get(t, prop) {
     if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => gradientStub;
     if (prop === 'measureText') return () => ({ width: 10 });
-    if (prop === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
+    if (prop === 'getImageData' || prop === 'createImageData') return (...a) => ({ width: a.at(-2), height: a.at(-1), data: new Uint8ClampedArray(4 * a.at(-2) * a.at(-1)) });
     return noop;
   },
   set() { return true; }
@@ -27,7 +27,7 @@ function makeElement(tag = 'div') {
     tagName: tag,
     style: { cssText: '' },
     width: 0, height: 0, naturalWidth: 1, complete: true, value: '',
-    getContext: () => ctx2d,
+    getContext: kind => (kind === '2d' ? ctx2d : null),   // no WebGL here: the golf draws its flat view from above
     appendChild: noop, insertBefore: noop, removeChild: noop, remove: noop,
     addEventListener: noop, removeEventListener: noop,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 750, height: 560 }),
@@ -38,7 +38,7 @@ function makeElement(tag = 'div') {
 }
 
 class ImageStub {
-  constructor() { this.complete = true; this.naturalWidth = 1; }
+  constructor() { this.complete = true; this.naturalWidth = this.naturalHeight = 1; }
   set src(v) { this._src = v; }
   get src() { return this._src; }
   addEventListener() {}
@@ -52,6 +52,8 @@ class AudioContextStub {
   constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
   createGain() { return new AudioNodeStub(); }
   createOscillator() { return new AudioNodeStub(); }
+  createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length), copyToChannel: noop }; }
+  createBufferSource() { return Object.assign(new AudioNodeStub(), { playbackRate: { value: 1 } }); }
   resume() { return Promise.resolve(); }
 }
 
@@ -97,12 +99,9 @@ try {
 
 // Pull internals out for the census + screen smoke test
 const probe = vm.runInContext(`({
-  st, POWERUPS, ARCADE_GAME_IDS, MISS_STINGERS, WATCH_COMMENTARY_A, WATCH_COMMENTARY_B,
-  getMenuItems, getFootnoteLedgerMetrics, refreshJobOffers, clampJobFairScroll,
-  createWatchMatch, updateWatch, drawScreen, updateAll, transitionTo,
-  createMinigameInstance, drawMenu, drawWorldMap, drawJobFair, drawArcade, drawWatch,
-  drawSettings, drawCredits, drawFootnoteLedger, drawShop, startNewRun, MUSIC, musicTick, startMusic,
-  FACTIONS, BUREAUCRACY_EVENTS, PITCH_DECK_GP3 : (typeof PITCH_DECK !== 'undefined' ? PITCH_DECK : null)
+  st, POWERUPS, ARCADE_GAME_IDS, getMenuItems, refreshJobOffers, startNewRun, drawScreen, updateAll,
+  createWatchMatch, placeWatchBet, updateWatch, watchBall, WATCH, createMinigameInstance, onMinigameResolve, finishReview, MINI_WINDOW, scoreToPerformance, perfToScalar,
+  footnotePage, scrollFootnotes, ARCHITECT_FOOTNOTES, NOTES, musicTick, startMusic, saveRun, loadRun, getFreshState, UI, Golf, W, H
 })`, context);
 
 const results = [];
@@ -123,10 +122,14 @@ check('arcade lists 12 games incl. GP-8 variants', () => {
   for (const v of ['tax_shelter_tetris', 'stealth_mode', 'pivot_roulette'])
     if (!probe.ARCADE_GAME_IDS.includes(v)) throw new Error(`missing ${v}`);
 });
-check('footnote ledger view starts below the desk preview (PY+162)', () => {
-  const m = probe.getFootnoteLedgerMetrics();
-  if (m.viewY < m.PY + 160) throw new Error(`viewY ${m.viewY} overlaps preview ending at PY+152`);
-  if (m.viewH <= 100) throw new Error(`viewH too small: ${m.viewH}`);
+check('the footnote page scrolls to the end of its last note', () => {
+  const { st, NOTES } = probe, kept = st.footnoteState;
+  st.footnoteState = { unlocked: probe.ARCHITECT_FOOTNOTES.map(f => f.id), unread: [] };
+  probe.scrollFootnotes(1e6);
+  const { list, most } = probe.footnotePage(), last = list[list.length - 1];
+  if (list.length !== 60 || most <= 0) throw new Error(`${list.length} notes, scroll range ${most}`);
+  if (last.y + last.h - st.footnoteLedgerScroll > NOTES.h) throw new Error('the last note is cut off');
+  st.footnoteState = kept; st.footnoteLedgerScroll = 0;
 });
 check('job fair produces 9 offers with stable cached lines', () => {
   probe.refreshJobOffers();
@@ -134,41 +137,72 @@ check('job fair produces 9 offers with stable cached lines', () => {
   if (offers.length !== 9) throw new Error(`got ${offers.length}`);
   if (!offers.every(o => typeof o.line === 'string')) throw new Error('missing cached line');
 });
-check('job fair scroll clamps to reachable third row', () => {
-  probe.st.jobFairScroll = 99999;
-  const m = probe.clampJobFairScroll();
-  if (probe.st.jobFairScroll !== m.maxScroll) throw new Error('clamp failed');
-  if (m.maxScroll <= 0) throw new Error('no scroll range — third row unreachable');
-});
-check('watch ball stays inside the field for a full flight', () => {
-  probe.createWatchMatch();
-  probe.st.watch.phase = 'sim';
-  probe.st.screen = 'watch';
-  for (let i = 0; i < 400; i++) {
-    probe.updateWatch(1 / 60);
-    const bx = 146 + probe.st.watch.ballX;
-    const by = 406 - probe.st.watch.ballZ;
-    if (bx < 126 || bx > 624) throw new Error(`ball x out of field: ${bx}`);
-    if (by < 262 || by > 430) throw new Error(`ball y out of field: ${by}`);
-    if (probe.st.watch.phase === 'result') break;
+check('watch balls stay inside the field, and a match ends', () => {
+  const { st, WATCH } = probe;
+  for (let round = 0; round < 10; round++) {
+    probe.createWatchMatch(); probe.placeWatchBet(0, null);
+    for (let i = 0; i < 3000 && st.watch.phase === 'sim'; i++) {
+      probe.updateWatch(1 / 60);
+      for (const shot of [0, 1]) {
+        const { x, y } = probe.watchBall(st.watch, shot);
+        if (x < WATCH.x || x > WATCH.x + WATCH.w || y < WATCH.y || y > WATCH.y + WATCH.h) throw new Error(`ball out of the field: ${x}, ${y}`);
+      }
+    }
+    if (st.watch.phase !== 'result') throw new Error('the match never ended');
   }
 });
-check('every menu screen draws one frame without throwing', () => {
-  const screens = ['menu', 'worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'repo', 'shop', 'settings', 'leaderboard', 'credits', 'footnotes'];
-  for (const s of screens) {
-    probe.st.screen = s;
-    if (s === 'watch' && !probe.st.watch) probe.createWatchMatch();
-    probe.drawScreen();
+check('every menu screen draws, and every button lies on the canvas', () => {
+  const { st, UI, W, H } = probe;
+  for (const s of ['menu', 'worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'repo', 'shop', 'settings', 'leaderboard', 'credits', 'footnotes']) {
+    st.screen = s; probe.drawScreen();
+    const out = UI.list.filter(b => b.w > 0 && (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H));
+    if (out.length) throw new Error(`${s}: ${out.length} buttons reach over the edge`);
+    if (!UI.list.length) throw new Error(`${s}: nothing to press`);
+    if (s !== 'menu' && !UI.list.some(b => b.key.split('|').includes('Escape'))) throw new Error(`${s}: Escape does not lead out`);
   }
-  probe.st.screen = 'menu';
+  st.screen = 'menu';
+});
+check('a game\'s score survives the way through its performance', () => {
+  for (let s = 0; s <= 100; s += 5) if (Math.abs(probe.perfToScalar(probe.scoreToPerformance(s)) - s) > 0.01) throw new Error(`${s} came back as ${probe.perfToScalar(probe.scoreToPerformance(s))}`);
+});
+check('all 12 games report { engineId, variantId, performance, score }', () => {
+  for (const id of probe.ARCADE_GAME_IDS) {
+    const mini = probe.createMinigameInstance(id), { x, y, w, h, k } = probe.MINI_WINDOW, keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', '1', '5', '9'];
+    for (let i = 0; i < 60 * 60 && !mini.isDone(); i++) {                                                               // keys and clicks at random, to the end
+      mini.update(1 / 60); if (i % 20 === 0) mini.render(); if (i % 7) continue;
+      const key = keys[i / 7 % keys.length | 0], at = { clientX: x + (i * 37 % w) * k, clientY: y + (i * 23 % h) * k };
+      mini.handleInput({ type: 'keydown', key }); mini.handleInput({ type: 'mousemove', ...at }); mini.handleInput({ type: 'mousedown', ...at }); mini.handleInput({ type: 'mouseup', ...at }); mini.handleInput({ type: 'keyup', key });
+    }
+    if (!mini.isDone()) throw new Error(`${id} never ends`);
+    const end = probe.onMinigameResolve(mini);
+    if (!end.engineId || !end.performance || !(end.score >= 0 && end.score <= 100)) throw new Error(`${id}: ${JSON.stringify(end)}`);
+  }
 });
 check('game loop ticks 300 frames without throwing', () => {
   probe.st.screen = 'menu';
   for (let i = 0; i < 300; i++) probe.updateAll(1 / 60);
 });
-check('a run starts and plays 300 frames without throwing', () => {
-  probe.startNewRun(1);
-  for (let i = 0; i < 300; i++) { probe.updateAll(1 / 60); probe.drawScreen(); }
+check('a hole is played from the tee to the result with one button', () => {
+  const { st, Golf } = probe; probe.startNewRun(1);
+  const frame = () => { probe.updateAll(1 / 60); probe.drawScreen(); if (st.screen === 'chaos') probe.finishReview(false); };
+  for (let i = 0; i < 60 && Golf.step < Golf.READY; i++) frame();
+  if (Golf.stage !== 'card') throw new Error(`expected the hole's card, got ${Golf.stage}`);
+  Golf.press();
+  let pressed = '';
+  for (let i = 0; i < 40000 && Golf.stage === 'play'; i++) {
+    const { round } = Golf, { phase, pos, plan } = round;
+    if (phase === 'ready' && pressed !== `r${round.strokes}`) { pressed = `r${round.strokes}`; Golf.press(); }
+    else if ((phase === 'power' && pos >= plan.power - 0.01) || (phase === 'timing' && pos <= 0.004)) Golf.press();
+    frame();
+  }
+  if (Golf.stage !== 'result') throw new Error(`the hole never ended: stage ${Golf.stage}, phase ${Golf.round && Golf.round.phase}, ${Golf.round && Golf.round.strokes} strokes`);
+  if (st.totalHolesCleared !== 1 || st.golf) throw new Error('the hole was not settled');
+  if (st.money === 5000) throw new Error('the hole changed no money');
+});
+check('a saved run comes back as it was', () => {
+  const { st } = probe, keys = ['money', 'score', 'strikes', 'holeInWorld', 'totalHolesCleared', 'toPar', 'quarterProgress', 'reputation'], was = keys.map(k => st[k]);
+  probe.saveRun(); Object.assign(st, probe.getFreshState()); if (!probe.loadRun()) throw new Error('nothing was saved');
+  keys.forEach((k, i) => { if (st[k] !== was[i]) throw new Error(`${k}: ${was[i]} came back as ${st[k]}`); });
 });
 check('music scheduler runs without throwing (on and muted)', () => {
   probe.startMusic();

@@ -1,82 +1,34 @@
+// SkyDisorder — Predictive Ledger Audit: four pairs of papers, seen once.
+
 const PASSWORD_PAIRS = [
-  'EncryptedWire_01','Memo_Dissent','Ledger_Open','Prior_Auth_99',
-  'Sub_Ledger_X','Oracle_Key_4','Void_Clause','Shadow_Holdings'
+  'Encrypted Wire','Memo Dissent','Ledger Open','Prior Auth 99',
+  'Sub-Ledger X','Oracle Key 4','Void Clause','Shadow Holdings'
 ];
 
-// 5. PASSWORD MEMORY
 function buildMemory(ctx) {
-  const cfg = MINIGAME_VARIANTS_CONFIG[ctx.variant];
-  const emojis = (cfg && cfg.pairs) ? cfg.pairs.slice(0, 4) : PASSWORD_PAIRS.slice(0, 4);
-  const deck = [...emojis, ...emojis].sort(() => Math.random() - 0.5).map((v, i) => ({ value: v, id: i, open: false, match: false }));
-  const state = { deck, flip: [], matched: 0, lock: 0, attempts: 0 };
-  const TIMER = 10000;
-  
-  return {
-    id: 'memory', label: MINIGAME_LABELS.memory, timerMs: TIMER,
-    _elapsed: 0, _score: 0, _ended: false,
-    update(dt) {
-      this._elapsed += dt * 1000;
-      if (this._elapsed >= TIMER) this._ended = true;
-      if (this._ended) return;
-
-      if (state.lock > 0) {
-        state.lock -= dt;
-        if (state.lock <= 0 && state.flip.length === 2) {
-          state.deck[state.flip[0]].open = false;
-          state.deck[state.flip[1]].open = false;
-          state.flip = [];
-        }
-      }
-      if (state.matched >= 4) {
-        this._score = 100;
-        this._ended = true;
-      }
-    },
-    render(ctx, x, y, w, h) {
-      rect(x, y, w, h, '#1a1230');
-      txt(this.label, x + w / 2, y + 14, 7, COL.yel, false);
-      for (let i = 0; i < state.deck.length; i++) {
-        const c = state.deck[i];
-        const bx = x + 20 + (i % 4) * 68;
-        const by = y + 36 + Math.floor(i / 4) * 72;
-        rect(bx, by, 58, 58, c.match ? 'rgba(74,222,128,0.25)' : c.open ? '#fff' : 'rgba(255,255,255,0.08)', 4, c.match ? COL.grn : '#666', 1);
-        txt(c.open || c.match ? c.value : '?', bx + 29, by + 30, 18, c.match ? COL.grn : c.open ? '#111' : COL.cyan, false);
-      }
-      txt(`Pairs ${state.matched}/4 • ${state.attempts} tries`, x + w / 2, y + 196, 5, COL.cyan, false);
-      drawCorporateTimer(ctx, x, y, w, this._elapsed, this.timerMs);
-    },
-    handleInput(evt) {
-      if (this._ended || state.lock > 0) return;
-      if (evt.type === 'mousedown') {
-        const p = getMiniPointer(evt);
-        if (!p) return;
-
-        for (let i = 0; i < state.deck.length; i++) {
-          const bx = 20 + (i % 4) * 68;
-          const by = 36 + Math.floor(i / 4) * 72;
-          const c = state.deck[i];
-          if (p.x > bx && p.x < bx + 58 && p.y > by && p.y < by + 58 && !c.open && !c.match) {
-            c.open = true;
-            state.flip.push(i);
-            if (state.flip.length === 2) {
-              state.attempts++;
-              if (state.deck[state.flip[0]].value === state.deck[state.flip[1]].value) {
-                state.deck[state.flip[0]].match = true;
-                state.deck[state.flip[1]].match = true;
-                state.flip = [];
-                state.matched += 1;
-                this._score += 25;
-              } else {
-                state.lock = 1.0;
-              }
-            }
-            return;
-          }
-        }
-      }
-    },
-    getPerformance() { return scoreToPerformance(this._score); },
-    getScore() { return this._score; },
-    isDone() { return this._ended; }
-  };
+  return openCabinet(ctx, { id: 'memory', most: 24, par: () => 65, how: 'All papers are shown once. Then find the pairs: click or tap, or arrows and SPACE.' }, (g) => {
+    const need = g.seconds < 13 ? 3 : 4, CW = need > 3 ? 68 : 84, CH = 80, GAP = 7, X0 = (CAB.W - need * CW - (need - 1) * GAP) / 2, Y0 = 30, INK = ['#ffd54a', '#7be0a0', '#7fd4ff', '#ff9ac8'], cards = need * 2;
+    const words = [...(g.skin.pairs || PASSWORD_PAIRS)].sort(() => Math.random() - 0.5).slice(0, need), deck = Array.from({ length: cards }, (_, i) => i % need).sort(() => Math.random() - 0.5).map(pair => ({ pair, open: false, found: 0, face: 1 }));
+    let peek = 1.7, open = [], back = 0, pairs = 0, wrong = 0, cursor = -1;
+    const place = (i) => [X0 + (i % need) * (CW + GAP), Y0 + Math.floor(i / need) * (CH + GAP)], under = (x, y) => deck.findIndex((_, i) => { const [cx, cy] = place(i); return x > cx && x < cx + CW && y > cy && y < cy + CH; });
+    const close = () => { open.forEach(i => { deck[i].open = false; }); open = []; back = 0; };
+    const flip = (i) => {
+      const card = deck[i]; if (!card || peek > 0 || card.found || card.open) return; if (back > 0) close(); card.open = true; open.push(i); g.sound('tick'); if (open.length < 2) return;
+      const [a, b] = open.map(n => deck[n]); if (a.pair !== b.pair) { back = 0.75; wrong++; if (wrong > 1) g.add(-4); g.sound('bad'); return; }
+      a.found = b.found = 1; open = []; pairs++; const [x, y] = place(i); g.add(50 / need, x + CW / 2, y + 20); g.spark(x + CW / 2, y + CH / 2, INK[a.pair], 14); g.sound('good'); if (pairs === need) g.end('ALL MATCHED', true, Math.max(0, 50 - g.raw) + 50 * Math.min(1, g.left / g.seconds / 0.65));
+    };
+    return {
+      status: () => `${pairs} of ${need} pairs`, tap: (x, y) => { cursor = -1; flip(under(x, y)); }, hover: (x, y) => { if (cursor >= 0 && under(x, y) >= 0) cursor = -1; },
+      key(name) { if (name === 'go') { flip(cursor); return; } const by = { left: -1, right: 1, up: -need, down: need }[name]; if (by) cursor = cursor < 0 ? 0 : (cursor + by + cards) % cards; },
+      step(dt) { peek = Math.max(0, peek - dt); if (back > 0 && (back -= dt) <= 0) close(); for (const c of deck) { const up = peek > 0 || c.open || c.found; c.face = clamp(c.face + (up ? 1 : -1) * dt * 7, 0, 1); } },
+      draw() {
+        rect(0, 0, CAB.W, CAB.H, '#171030');
+        deck.forEach((c, i) => {
+          const [x, y] = place(i), up = c.face > 0.5, wide = CW * Math.max(0.06, Math.abs(c.face * 2 - 1)), hot = i === cursor || (cursor < 0 && g.aim && under(g.aim.x, g.aim.y) === i), ink = INK[c.pair];
+          X.save(); X.translate(x + CW / 2, y + CH / 2); rect(-wide / 2, -CH / 2, wide, CH, up ? (c.found ? 'rgba(40,90,60,.75)' : '#2b2150') : '#251b45', 6, hot ? '#fff' : up ? ink : '#6f5bb0', hot ? 2.5 : 1.5);
+          if (wide > CW * 0.6) { if (up) words[c.pair].split(' ').forEach((w, n, all) => small(w, 0, (n - (all.length - 1) / 2) * 17, Math.min(19, (CW - 8) / (w.length * readWide)), ink, 'center')); else txt('?', 0, 2, 20, '#8f7bd6'); } X.restore();
+        });
+      },
+    };
+  });
 }

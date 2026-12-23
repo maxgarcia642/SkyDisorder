@@ -8,17 +8,17 @@ const BUREAUCRACY_EVENTS = [
   { name: 'Open-Office Reorg', desc: 'Nobody has a desk anymore.', effect: s => { s.reputation -= 10; s.hype += 5; }, flavor: 'It promotes "spontaneous collaboration" and "lower rent costs."' },
   { name: 'Stealth Mode Activated', desc: 'Wait, what are we building?', effect: s => { s.hype += 10; s.compliance -= 15; }, flavor: 'If we don\'t know, the competitors certainly won\'t.' },
   { name: 'The Wellness Retreat Hole', desc: 'Five hours of yoga in a bunker.', effect: s => { s.reputation += 10; s.money -= 500; }, flavor: 'Namaste, stakeholders.' },
-  { name: 'Leaked Slack Logs', desc: 'The truth about the breakroom fridge.', effect: s => { s.reputation -= 15; s.hype -= 10; s.auditRisk += 20; }, flavor: '"Who stole the organic kale?" becomes a city-wide scandal.' },
+  { name: 'Leaked Chat Logs', desc: 'The truth about the breakroom fridge.', effect: s => { s.reputation -= 15; s.hype -= 10; s.auditRisk += 20; }, flavor: '"Who stole the organic kale?" becomes a city-wide scandal.' },
   { name: 'The Ceremonial Spoon Polishing', desc: 'A tradition of the Most Serene Company.', effect: s => { s.compliance += 20; adjustStanding('Vastcart', 5); }, flavor: 'Shiny spoons represent shiny profits.' },
   { name: 'Unsolicited Advice from a Billionaire', desc: 'He says you should wake up at 3 AM.', effect: s => { s.hype += 5; s.reputation -= 5; }, flavor: '"I attribute my success to drinking lake water," he claims.' },
   { name: 'Ghosting the Landlord', desc: 'Operational efficiency at its finest.', effect: s => { s.money += 400; s.reputation -= 10; s.auditRisk += 15; }, flavor: '"We\'re not late, we\'re just in a stealth payment phase."' },
   { name: 'The Synergy Smoothie Incident', desc: 'The kale was fermented. Unintentionally.', effect: s => { s.reputation -= 5; s.compliance -= 5; }, flavor: 'The Board is calling it a "biological pivot."' },
   { name: 'AI Hallucination Pitch', desc: 'The model suggested we sell "digital dirt."', effect: s => { s.hype += 12; s.compliance -= 8; }, flavor: '"It\'s not a bug, it\'s a generative feature," says Brother Hustleworth.' },
   { name: 'Corporate Jargon Overload', desc: 'The "deliverables" are "actionable."', effect: s => { s.compliance += 15; s.reputation -= 8; }, flavor: 'Magistrate Ledger is pleased with the high syllable count.' },
-  { name: 'The LinkedIn Influencer Visit', desc: 'He wants to film a "Day in the Life."', effect: s => { s.hype += 8; s.reputation -= 12; }, flavor: '"Focus on the espresso machine, not the balance sheet."' },
+  { name: 'The Professional Influencer Visit', desc: 'He wants to film a "Day in the Life."', effect: s => { s.hype += 8; s.reputation -= 12; }, flavor: '"Focus on the espresso machine, not the balance sheet."' },
   { name: 'Supply Chain "Optimization"', desc: 'The trucks are now bicycles.', effect: s => { s.burnRate -= 50; s.reputation -= 15; adjustStanding('Forgeharvest', -5); }, flavor: 'Vastcart & Sons are confused. Goodwife Henrietta is amused.' },
   { name: 'The Stealth-Wealth Gala', desc: 'Dressing like you\'re poor is expensive.', effect: s => { s.money -= 600; s.hype += 20; adjustStanding('MigratoryFounders', 8); }, flavor: 'Brother Idleworth wore a t-shirt that cost more than your car.' },
-  { name: 'Magistrate Ledger\'s Disappointment', desc: 'He found a comma splice in the SEC filing.', effect: s => { s.compliance -= 10; s.auditRisk += 15; adjustStanding('PredictiveCompliance', -5); }, flavor: 'The Department of Perpetual Paperwork never forgets.' },
+  { name: 'Magistrate Ledger\'s Disappointment', desc: 'He found a comma splice in the securities filing.', effect: s => { s.compliance -= 10; s.auditRisk += 15; adjustStanding('PredictiveCompliance', -5); }, flavor: 'The Department of Perpetual Paperwork never forgets.' },
   { name: 'The Great Coffee Shortage', desc: 'The beans were seized for an audit.', effect: s => { s.reputation -= 20; s.compliance -= 10; adjustStanding('CommitteeUnnecessarySynergy', -5); }, flavor: 'Productivity didn\'t drop, it just became very aggressive.' },
   { name: 'An Elaborate Loss', desc: 'Sir Wastrel is impressed.', effect: s => { s.money -= 800; adjustStanding('CommitteeUnnecessarySynergy', 10); }, flavor: '"This is art," Sir Wastrel whispers, looking at the Q3 deficit.' },
   
@@ -106,7 +106,7 @@ const BUREAUCRACY_EVENTS = [
   {
     id: 'bureau_hype_cycle_09',
     org: 'The Lone Hooded Figure',
-    prompt: "The Confraternity has declared that physical golf is dead. We are now pivoting to 'Spatial Computing Leisure Activities.' Update your LinkedIn.",
+    prompt: "The Confraternity has declared that physical golf is dead. We are now pivoting to 'Spatial Computing Leisure Activities.' Update your profile page.",
     choices: [
       { label: "Update title to 'Spatial Leisure Architect'.", standingMap: { CursorSpectacles: +10, NativeHollows: -8 } },
       { label: "Ignore them and keep swinging.", standingMap: { NativeHollows: +6, CursorSpectacles: -10 } },
@@ -306,7 +306,7 @@ const BUREAUCRACY_EVENTS = [
   {
     id: 'bureau_stealth_vacation_29',
     org: 'The Migratory Founders\' Confraternity',
-    prompt: "The Devotional is taking a 'stealth vacation' to Aspen. They want to use your company credit card, calling it a 'strategic integration expense.'",
+    prompt: "The Devotional is taking a 'stealth vacation' to the Western Sun-Coast lodges. They want to use your company credit card, calling it a 'strategic integration expense.'",
     choices: [
       { label: "Give them the card.", standingMap: { MigratoryFounders: +15, PredictiveCompliance: -15 } },
       { label: "Refuse the card.", standingMap: { PredictiveCompliance: +8, MigratoryFounders: -12 } },
@@ -325,141 +325,3 @@ const BUREAUCRACY_EVENTS = [
   }
 ];
 
-function triggerBureaucracyEvent() {
-  const ev = BUREAUCRACY_EVENTS[Math.floor(Math.random() * BUREAUCRACY_EVENTS.length)];
-  
-  if (ev.choices && ev.choices.length > 0) {
-    // New GP-2 format (interactive overlay)
-    st.currentBureaucracyEvent = ev;
-    st.prevScreen = st.screen;
-    st.screen = 'bureaucracy';
-    playClick();
-  } else if (ev.effect) {
-    // Legacy format (inline effect)
-    ev.effect(st);
-    addPopup(`📜 ${ev.name.toUpperCase()}`, W / 2, H / 2 - 60, COL.cyan, 14, 3.0);
-    addPopup(ev.desc, W / 2, H / 2 - 30, COL.white, 8, 3.0);
-    logStory(`${ev.name}: ${ev.flavor}`);
-    playHit();
-  }
-}
-
-// ── GP-2: BUREAUCRACY OVERLAY ────────────────────────────────────────────────
-function drawBureaucracy() {
-  rect(0, 0, W, H, 'rgba(15,20,18,0.96)');
-  panel(60, 50, W - 120, H - 100, '📜 OFFICIAL WRIT');
-  const ev = st.currentBureaucracyEvent;
-  if (!ev) { onBureaucracyResolved(null); return; }
-
-  // Org Name
-  txt(ev.org ? ev.org.toUpperCase() : ev.name.toUpperCase(), W / 2, 94, 9, COL.gold, true);
-
-  // Prompt / Desc
-  const promptText = ev.prompt || ev.desc || "";
-  const promptLines = wrapLines(promptText, 52).slice(0, 4);
-  rect(80, 120, W - 160, 24 + promptLines.length * 18, 'rgba(0,0,0,0.35)', 6, COL.dim, 1);
-  promptLines.forEach((l, i) => txt(l, W / 2, 138 + i * 18, 6.5, COL.white, false));
-
-  // Choices
-  const choicesY = 120 + 24 + promptLines.length * 18 + 24;
-  if (ev.choices) {
-    ev.choices.forEach((c, i) => {
-      const cy = choicesY + i * 50;
-      const hovered = st.mouseX > 100 && st.mouseX < W - 100 && st.mouseY > cy && st.mouseY < cy + 38;
-      rect(100, cy, W - 200, 38, hovered ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.5)', 6, hovered ? COL.gold : COL.cyan, 1);
-      
-      // Choice Label
-      const cLines = wrapLines(c.label, 48).slice(0, 2);
-      cLines.forEach((l, j) => txt(l, W / 2, cy + 13 + j * 12, 5.5, hovered ? COL.white : COL.cyan, false));
-    });
-  }
-}
-
-function clickBureaucracy(mx, my) {
-  const ev = st.currentBureaucracyEvent;
-  if (!ev || !ev.choices) return;
-
-  const promptLines = wrapLines(ev.prompt || ev.desc || "", 52).slice(0, 4);
-  const choicesY = 120 + 24 + promptLines.length * 18 + 24;
-
-  ev.choices.forEach((c, i) => {
-    const cy = choicesY + i * 50;
-    if (mx > 100 && mx < W - 100 && my > cy && my < cy + 38) {
-      onBureaucracyResolved(c, ev.id);
-    }
-  });
-}
-
-function onBureaucracyResolved(choice, eventId) {
-  if (choice) {
-    // Apply embedded standingMap
-    if (choice.standingMap) {
-      for (const [faction, delta] of Object.entries(choice.standingMap)) {
-        adjustStanding(faction, delta);
-      }
-    }
-    // Also trigger the central mapper if this choice corresponds to an ID in the map
-    // We assume choice objects might optionally have an 'id' string (e.g. 'comply') for the map.
-    if (choice.id && eventId) {
-      onBureaucracyResponse(eventId, choice.id);
-    }
-    
-    // Optional stat changes attached to the choice
-    if (choice.effect) choice.effect(st);
-
-    logStory(`[Bureaucracy] Responded: ${choice.label}`);
-    addPopup(`RESPONSE RECORDED`, W / 2, H / 2 - 30, COL.gold, 13, 3.5);
-    playSuccess();
-  }
-
-  st.currentBureaucracyEvent = null;
-  st.screen = 'playing';
-  
-  if (st.swingPhase === 'ready' && !st.ballFlying) {
-    // idle, ok
-  } else {
-    resetBall();
-  }
-  
-  checkPivotCrisis();
-  saveRun();
-}
-
-// CS-5 — BUREAUCRACY_STANDING_MAP
-// Keys here are the event IDs used in BUREAUCRACY_EVENTS.
-// GP-2 (Prompt 13) must reuse these exact IDs when it generates
-// the expanded 50+ bureaucracy events with standingMap fields.
-// Structure: { [eventName]: { [choice]: { [frozenFactionKey]: delta } } }
-// For the current inline-effect events that don't use choices, the
-// standing changes are applied directly in the effect fn (frozen keys).
-// GP-2 events that DO have choices must use this map pattern.
-const BUREAUCRACY_STANDING_MAP = {
-  // Starter map — GP-2 extends this with its generated event IDs
-  'committee_spoon_polishing':     { comply:   { Vastcart: 5, CommitteeUnnecessarySynergy: 3 },
-                                     refuse:   { Vastcart: -3, NativeHollows: 4 } },
-  'supply_chain_optimization':     { bikes:    { Forgeharvest: -5, NativeHollows: 6 },
-                                     trucks:   { Forgeharvest: 3, NativeHollows: -3 } },
-  'magistrate_disappointment':     { apologise:{ PredictiveCompliance: 4, CommitteeUnnecessarySynergy: 2 },
-                                     ignore:   { PredictiveCompliance: -8, AlgorithmicApprovals: -3 } },
-  'elaborate_loss':                { embrace:  { CommitteeUnnecessarySynergy: 10, NativeHollows: -4 },
-                                     decline:  { CommitteeUnnecessarySynergy: -5, NativeHollows: 3 } },
-  'pivot_to_ai_again':             { pivot:    { CursorSpectacles: 10, MigratoryFounders: 8, NativeHollows: -6 },
-                                     resist:   { NativeHollows: 5, PredictiveCompliance: 3 } },
-  'leaked_slack_logs':             { own_it:   { NativeHollows: 8, CommitteeUnnecessarySynergy: -4 },
-                                     deny:     { PredictiveCompliance: -6, MigratoryFounders: -4 } },
-  'stealth_wealth_gala':           { attend:   { MigratoryFounders: 10, CursorSpectacles: 6, NativeHollows: -8 },
-                                     skip:     { NativeHollows: 5, Vastcart: 2 } },
-};
-
-// CS-5: onBureaucracyResponse — called when a player makes a choice in a
-// bureaucracy event that has choice-driven standing changes.
-// eventId must match a key in BUREAUCRACY_STANDING_MAP.
-// choice must match a sub-key (e.g. 'comply', 'refuse').
-// GP-2 expanded events call this from their choice callbacks.
-function onBureaucracyResponse(eventId, choice) {
-  const map = BUREAUCRACY_STANDING_MAP[eventId]?.[choice];
-  if (!map) return;
-  for (const [faction, delta] of Object.entries(map)) {
-    adjustStanding(faction, delta);
-  }
-}

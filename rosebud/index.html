@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SkyDisorder v5.0 — Phase 2 Multi-Arcade</title>
+  <title>SkyDisorder v6 — The Golf Arcade of the Ozark Ambition Corridor</title>
   <meta name="description" content="SkyDisorder: A satirical arcade-style golf game that parodies startup culture. Upload your repos, play your code, experience the chaos." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
@@ -20,12 +20,18 @@
       align-items: center;
       justify-content: center;
     }
+    /* As large as the window allows, 750 × 560 inside a frame. src/core/page.js draws the frame as wide as --bezel says. */
+    :root { --bezel: 14px; }
     #game {
       position: relative;
-      width: 100%;
-      max-width: 750px;
-      padding: 14px;
+      width: min(100vw, calc((100vh - 2 * var(--bezel)) * 1.3393 + 2 * var(--bezel)));
+      width: min(100vw, calc((100dvh - 2 * var(--bezel)) * 1.3393 + 2 * var(--bezel)));
+      padding: var(--bezel);
       margin: 0 auto;
+    }
+    @media (max-width: 760px), (max-height: 500px) { :root { --bezel: 3px; } }
+    @media (max-width: 560px) and (orientation: portrait) {
+      body::after { content: 'Turn the phone sideways for a larger course'; position: fixed; left: 0; right: 0; bottom: 8vh; text-align: center; color: #c9bfe0; font: 20px VT323, monospace; }
     }
     /* Hidden file input */
     #repoUpload {
@@ -120,6 +126,8 @@
   <script src="./src/render/draw.js" defer></script>
   <script src="./src/render/effects.js" defer></script>
   <script src="./src/render/portraits.js" defer></script>
+  <script src="./src/ui/kit.js" defer></script>
+  <script src="./src/render/backdrop.js" defer></script>
   <script src="./src/satire/lines.js" defer></script>
   <script src="./src/satire/factions.js" defer></script>
   <script src="./src/satire/ledger.js" defer></script>
@@ -134,6 +142,7 @@
   <script src="./src/satire/gameover.js" defer></script>
   <script src="./src/data/company.js" defer></script>
   <script src="./src/data/archetypes.js" defer></script>
+  <script src="./src/data/rivals.js" defer></script>
   <script src="./src/golf/worlds.js" defer></script>
   <script src="./src/economy/company.js" defer></script>
   <script src="./src/economy/team.js" defer></script>
@@ -141,6 +150,7 @@
   <script src="./src/economy/watch.js" defer></script>
   <script src="./src/economy/repo.js" defer></script>
   <script src="./src/minigames/contract.js" defer></script>
+  <script src="./src/minigames/cabinet.js" defer></script>
   <script src="./src/minigames/pong.js" defer></script>
   <script src="./src/minigames/breakout.js" defer></script>
   <script src="./src/minigames/catch.js" defer></script>
@@ -152,10 +162,22 @@
   <script src="./src/minigames/2048.js" defer></script>
   <script src="./src/minigames/rewards.js" defer></script>
   <script src="./src/minigames/arcade.js" defer></script>
-  <script src="./src/golf/swing.js" defer></script>
+  <script src="./src/golf/flight.js" defer></script>
+  <script src="./src/golf/course.js" defer></script>
+  <script src="./src/golf/round.js" defer></script>
+  <script src="./src/golf/map.js" defer></script>
+  <script src="./src/golf/art.js" defer></script>
+  <script src="./src/golf/view.js" defer></script>
+  <script src="./src/golf/flat.js" defer></script>
+  <script src="./src/golf/sounds.js" defer></script>
+  <script src="./src/golf/hud.js" defer></script>
+  <script src="./src/golf/play.js" defer></script>
+  <script src="./src/golf/finish.js" defer></script>
+  <script src="./src/minigames/shotgames.js" defer></script>
   <script src="./src/ui/menu.js" defer></script>
   <script src="./src/ui/worldmap.js" defer></script>
   <script src="./src/ui/pages.js" defer></script>
+  <script src="./src/ui/visitors.js" defer></script>
   <script src="./src/core/save.js" defer></script>
   <script src="./src/core/state.js" defer></script>
   <script src="./src/core/input.js" defer></script>

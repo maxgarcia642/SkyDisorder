@@ -50,7 +50,7 @@ const STRATEGY_CARDS = [
 const MILESTONE_DEFS = [
   { id: 'hype_hero', label: 'Hype Hero', check: st => st.hype >= 80, reward: { score: 1800 }, text: 'Your brand aura is now measurable and unfortunately taxable.' },
   { id: 'clean_books', label: 'Clean Books', check: st => st.compliance >= 80 && st.auditRisk <= 20, reward: { money: 1200 }, text: 'For one shining quarter, the receipts actually matched the narrative.' },
-  { id: 'retail_darling', label: 'Retail Darling', check: st => st.reputation >= 75, reward: { score: 1200, money: 600 }, text: 'Bentonville finally stopped introducing you as a fun little experiment.' },
+  { id: 'retail_darling', label: 'Retail Darling', check: st => st.reputation >= 75, reward: { score: 1200, money: 600 }, text: 'Quillhaven finally stopped introducing you as a fun little experiment.' },
   { id: 'quarter_machine', label: 'Quarter Machine', check: st => st.quarter >= 5, reward: { score: 2400 }, text: 'You survived enough quarters to develop a strategic thousand-yard stare.' },
   { id: 'chaos_operator', label: 'Chaos Operator', check: st => st.totalHolesCleared >= 12 && st.auditRisk >= 45, reward: { money: 900 }, text: 'You proved explosive growth and operational confusion can, in fact, coexist.' },
 ];
@@ -102,7 +102,7 @@ const CADDIES = [
     ]
   },
   {
-    name: 'React Randy',
+    name: 'Frontend Randy',
     icon: '⚛️',
     tips: [
       'This swing needs fewer side effects.',
@@ -112,7 +112,7 @@ const CADDIES = [
     ]
   },
   {
-    name: 'Docker Dave',
+    name: 'Container Dave',
     icon: '🐳',
     tips: [
       'Works on my course.',
@@ -150,26 +150,25 @@ const DEFAULT_COMPETITORS = [
 ];
 
 const POWERUPS = [
-  { id: 'skip', name: 'Skip Minigame', icon: '⏭️', cost: 300, desc: 'Auto-pass the next pre-swing gate', owned: false },
-  { id: 'life', name: 'Extra Life', icon: '❤️', cost: 700, desc: '+1 max strikes', owned: false },
-  { id: 'accuracy', name: 'Accuracy Boost', icon: '🎯', cost: 450, desc: 'Wider accuracy sweet spot', owned: false },
-  { id: 'coffee', name: 'Espresso Shot', icon: '☕', cost: 220, desc: 'Instant +$500', owned: false },
-  // USER-PLAYTEST-FIX — "not enough powerups": four new one-use items
-  { id: 'mulligan', name: 'Mulligan Memo', icon: '🔁', cost: 500, desc: 'Next missed shot costs no strike', owned: false },
-  { id: 'umbrella', name: 'Lobbyist Umbrella', icon: '🌂', cost: 350, desc: 'Cancels wind on the next swing', owned: false },
-  { id: 'prblast', name: 'PR Blast', icon: '📣', cost: 380, desc: 'Instant +10 HYPE', owned: false },
-  { id: 'shredder', name: 'Shredder Hour', icon: '🗑️', cost: 600, desc: 'Instant −12 audit risk', owned: false },
+  { id: 'skip', name: 'Skip Token', icon: '⏭️', cost: 300, desc: 'The best possible warm-up, without playing it', owned: false },
+  { id: 'life', name: 'Extra Life', icon: '❤️', cost: 700, desc: 'One more strike before the run ends', owned: false },
+  { id: 'accuracy', name: 'Accuracy Boost', icon: '🎯', cost: 450, desc: 'A wider green zone on the next hole', owned: false },
+  { id: 'coffee', name: 'Espresso Shot', icon: '☕', cost: 220, desc: '+$500 after the next hole', owned: false },
+  { id: 'mulligan', name: 'Mulligan Memo', icon: '🔁', cost: 500, desc: 'Takes back the next ball in water or out of bounds', owned: false },
+  { id: 'umbrella', name: 'Lobbyist Umbrella', icon: '🌂', cost: 350, desc: 'No wind on the next hole', owned: false },
+  { id: 'prblast', name: 'PR Blast', icon: '📣', cost: 380, desc: 'Hype +10, at once', owned: false },
+  { id: 'shredder', name: 'Shredder Hour', icon: '🗑️', cost: 600, desc: 'Audit risk −12, at once', owned: false },
 ];
 
 const EQUIPMENT = [
-  { id: 'putter', name: 'Golden Putter', icon: '🏌️', cost: 900, desc: '+10% accuracy', owned: false, equipped: false },
-  { id: 'driver', name: 'Rocket Driver', icon: '🚀', cost: 1200, desc: '+15% power', owned: false, equipped: false },
-  { id: 'gloves', name: 'Zen Gloves', icon: '🧤', cost: 650, desc: 'Slower meters', owned: false, equipped: false },
-  { id: 'cap', name: 'Lucky Cap', icon: '🧢', cost: 700, desc: 'Slight crit chance', owned: false, equipped: false },
-  { id: 'shades', name: 'Founder Shades', icon: '🕶️', cost: 550, desc: '+5% hype per hole', owned: false, equipped: false },
-  { id: 'vest', name: 'Branded Vest', icon: '🦺', cost: 800, desc: '+3 rep per clear', owned: false, equipped: false },
-  { id: 'watch', name: 'Status Watch', icon: '⌚', cost: 1100, desc: 'Longer runway', owned: false, equipped: false },
-  { id: 'shoes', name: 'Sprint Kicks', icon: '👟', cost: 400, desc: 'Faster recovery', owned: false, equipped: false },
+  { id: 'putter', name: 'Golden Putter', icon: '🏌️', cost: 900, desc: 'A wider green zone when putting', owned: false, equipped: false },
+  { id: 'driver', name: 'Rocket Driver', icon: '🚀', cost: 1200, desc: '+6% distance with every club', owned: false, equipped: false },
+  { id: 'gloves', name: 'Zen Gloves', icon: '🧤', cost: 650, desc: 'A slower meter', owned: false, equipped: false },
+  { id: 'cap', name: 'Lucky Cap', icon: '🧢', cost: 700, desc: 'More clips go viral: the score counts twice', owned: false, equipped: false },
+  { id: 'shades', name: 'Founder Shades', icon: '🕶️', cost: 550, desc: 'Hype +2 after every hole', owned: false, equipped: false },
+  { id: 'vest', name: 'Branded Vest', icon: '🦺', cost: 800, desc: 'Reputation +3 for par or better', owned: false, equipped: false },
+  { id: 'watch', name: 'Status Watch', icon: '⌚', cost: 1100, desc: 'Every third hole costs no runway', owned: false, equipped: false },
+  { id: 'shoes', name: 'Sprint Kicks', icon: '👟', cost: 400, desc: 'The team tires less and rests faster', owned: false, equipped: false },
 ];
 
 const TRAINING_DRILLS = [

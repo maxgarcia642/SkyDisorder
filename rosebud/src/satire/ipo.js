@@ -1,21 +1,9 @@
 // SkyDisorder — The finale: the shareholder roll call and the epilogue.
 
-// ── FACTION CRISIS DEBUFFS ───────────────────────────────────────────────────
-// computeCrisisDebuff() surveys all collapsed factions (≤ COLLAPSE_THRESHOLD)
-// and returns a combined debuff applied to meter speed, swing power, aim, and burn.
-// Per-faction debuffs when in Blood Feud:
-//   Vastcart            → +20 meter speed  (retail empire withdraws pace-setting support)
-//   Forgeharvest        → -15% power       (supply chain failures sap your reach)
-//   MechanicalCrow      → +8° aim scatter  (drone jamming throws your aim off)
-//   PredictiveCompliance→ +$60/hole burn   (Magistrate issues compliance fines)
-//   AlgorithmicApprovals→ +10 meter speed  (all approvals denied — you're working blind)
-//   NativeHollows       → +10° aim scatter (locals actively impede you)
-//   CommitteeUnnecessarySynergy → -10% power (spoon revoked = morale collapse)
-//   Any other collapsed → +5 meter speed each (ambient political static)
-// Returns { meterSpeedPenalty, powerMultiplier, anglePenalty, burnPenalty }
+/** What each of the eleven says on the day the bell is rung. */
 const IPO_JUDGMENTS = {
   Vastcart: {
-    patron: "Your volume was legendary. Bentonville has already named a wing of the Home Office after your runway.",
+    patron: "Your volume was legendary. Quillhaven has already named a wing of the Home Office after your runway.",
     neutral: "We'll stock your tokens, but only on the bottom shelf. Consistency is your only saving grace.",
     feud: "The chargebacks are coming. We've already moved your inventory into a furnace."
   },
@@ -55,7 +43,7 @@ const IPO_JUDGMENTS = {
     feud: "Legacy tech. No rocket emojis. You've been unfollowed by the entire Confraternity."
   },
   MigratoryFounders: {
-    patron: "Infinite potential achieved. You have transcended location and taxes. Aspen awaits.",
+    patron: "Infinite potential achieved. You have transcended location and taxes. The lodges await.",
     neutral: "You kept the runway long enough. The Devotional acknowledges your strategic ambiguity.",
     feud: "Too tangible. You actually shipped things. The mystique is gone. You're just a worker now."
   },
@@ -79,180 +67,41 @@ function triggerIPO() {
   playSuccess();
 }
 
+/** The word the market has for it. */
+function ipoRank() {
+  const all = Object.values(st.ledger), patrons = all.filter(v => v >= 60).length, feuds = all.filter(v => v <= COLLAPSE_THRESHOLD).length;
+  if (patrons >= 8) return ['UNICORN ASCENDANT', COL.gold]; if (patrons >= 5) return ['STRATEGIC ACQUISITION', COL.cyan]; if (feuds < 3) return ['LIFESTYLE BUSINESS', COL.grn];
+  return feuds >= 6 ? ['CRIMINAL INVESTIGATION', COL.ora] : ['FAILED EXIT', COL.red];
+}
 function drawIPO() {
-  const world = WORLDS[7]; // IPO World background
-  const g = X.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, world.sky[0]);
-  g.addColorStop(1, world.sky[1]);
-  X.fillStyle = g;
-  X.fillRect(0, 0, W, H);
-
-  // CRT Overlay effect
-  X.fillStyle = 'rgba(0,0,0,0.4)';
-  X.fillRect(0, 0, W, H);
-
-  if (st.ipoIndex < st.ipoFactions.length) {
-    const factionKey = st.ipoFactions[st.ipoIndex];
-    const faction = FACTIONS[factionKey];
-    const standing = st.ledger[factionKey] || 0;
-    const grade = standing >= 60 ? 'patron' : (standing <= COLLAPSE_THRESHOLD ? 'feud' : 'neutral');
-    const msg = IPO_JUDGMENTS[factionKey][grade];
-    const portrait = getPortrait(factionKey);
-
-    panel(W / 2 - 250, H / 2 - 180, 500, 360, "🏛️ SHAREHOLDER ROLL CALL");
-    
-    // Portrait
-    X.fillStyle = 'black';
-    X.fillRect(W / 2 - 60, H / 2 - 130, 120, 120);
-    drawSprite(portrait, W / 2 - 60, H / 2 - 130, 120, 120);
-    rect(W / 2 - 60, H / 2 - 130, 120, 120, 'transparent', 2, COL.cyan, 2);
-
-    // Faction Name & Standing
-    txt(faction.name.toUpperCase(), W / 2, H / 2 + 10, 8, COL.gold, true);
-    txt(`STANDING: ${standing.toFixed(0)} (${grade.toUpperCase()})`, W / 2, H / 2 + 30, 7, standing >= 0 ? COL.grn : COL.red, true);
-
-    // Judgment Message
-    const lines = wrapLines(msg, 50);
-    lines.forEach((l, i) => txt(l, W / 2, H / 2 + 60 + i * 20, 7, COL.white, false));
-
-    txt("CLICK TO ADVANCE", W / 2, H / 2 + 150, 6, COL.dim, true);
-  } else {
-    // Final Summary / Post-Game Statistics Dashboard
-    panel(W / 2 - 320, H / 2 - 220, 640, 440, "📈 IPO STRATEGIC DASHBOARD");
-    
-    const totalWealth = st.wealth + st.money;
-    const patrons = Object.entries(st.ledger).filter(([k,v]) => v >= 60);
-    const feuds = Object.entries(st.ledger).filter(([k,v]) => v <= COLLAPSE_THRESHOLD);
-
-    let rank = "FAILED EXIT";
-    let rankCol = COL.red;
-    if (patrons.length >= 8) { rank = "UNICORN ASCENDANT"; rankCol = COL.gold; }
-    else if (patrons.length >= 5) { rank = "STRATEGIC ACQUISITION"; rankCol = COL.cyan; }
-    else if (feuds.length < 3) { rank = "LIFESTYLE BUSINESS"; rankCol = COL.grn; }
-    else if (feuds.length >= 6) { rank = "CRIMINAL INVESTIGATION"; rankCol = COL.ora; }
-
-    // Rank Header
-    txt("IPO FINAL VALUATION:", W / 2, H / 2 - 180, 8, COL.dim, true);
-    txt(`$${(totalWealth * 1.5).toFixed(0)}`, W / 2, H / 2 - 150, 22, rankCol, true);
-    txt(`MARKET STATUS: ${rank}`, W / 2, H / 2 - 120, 10, COL.white, true);
-
-    // Grid Layout for Stats
-    const colLeft = W / 2 - 280;
-    const colRight = W / 2 + 30;
-    const rowY = H / 2 - 80;
-
-    // LEFT COLUMN: Faction Sentiment
-    X.fillStyle = 'rgba(0,0,0,0.3)';
-    rect(colLeft, rowY, 250, 240, 'rgba(0,0,0,0.4)', 6, COL.dim, 1);
-    txt("FACTION SENTIMENT", colLeft + 125, rowY + 20, 7, COL.gold, true);
-    
-    // Sort all factions by standing
-    const sortedFactions = Object.entries(st.ledger).sort((a,b) => b[1] - a[1]);
-    sortedFactions.slice(0, 4).forEach((f, i) => {
-      const fname = FACTIONS[f[0]].short;
-      txt(`${fname}:`, colLeft + 20, rowY + 50 + i * 25, 6, COL.white, false, 'left');
-      txt(`${f[1].toFixed(0)}`, colLeft + 230, rowY + 50 + i * 25, 6, f[1] >= 60 ? COL.grn : COL.white, false, 'right');
-    });
-    txt("...", colLeft + 125, rowY + 150, 6, COL.dim, true);
-    sortedFactions.slice(-2).forEach((f, i) => {
-      const fname = FACTIONS[f[0]].short;
-      txt(`${fname}:`, colLeft + 20, rowY + 175 + i * 25, 6, COL.red, false, 'left');
-      txt(`${f[1].toFixed(0)}`, colLeft + 230, rowY + 175 + i * 25, 6, COL.red, false, 'right');
-    });
-
-    // RIGHT COLUMN: Corporate Metrics
-    rect(colRight, rowY, 250, 240, 'rgba(0,0,0,0.4)', 6, COL.dim, 1);
-    txt("CORPORATE PERFORMANCE", colRight + 125, rowY + 20, 7, COL.gold, true);
-
-    const stats = [
-      { l: "Total Strokes", v: st.totalStrokes },
-      { l: "Avg Strokes/Hole", v: (st.totalStrokes / Math.max(1, st.totalHolesCleared)).toFixed(2) },
-      { l: "Total Revenue", v: `$${st.totalMoneyEarned}` },
-      { l: "Total Hype Built", v: `+${st.totalScoreEarned}` },
-      { l: "Vesting Periods", v: st.quarter },
-      { l: "Holes Cleared", v: st.totalHolesCleared }
-    ];
-
-    stats.forEach((s, i) => {
-      txt(s.l + ":", colRight + 20, rowY + 50 + i * 30, 6, COL.dim, false, 'left');
-      txt(s.v, colRight + 230, rowY + 50 + i * 30, 6, COL.white, false, 'right');
-    });
-
-    txt("THE QUILLHAVEN SAGA CONCLUDES.", W / 2, H - 70, 7, COL.dim, true);
-    drawButton(W / 2 - 100, H - 55, 200, 32, "EXIT SIMULATION", true, COL.cyan, true);
+  const { ipoIndex: at, ipoFactions: all } = st;
+  if (at < all.length) {
+    const key = all[at], f = FACTIONS[key], v = st.ledger[key] || 0, grade = v >= 60 ? 'patron' : v <= COLLAPSE_THRESHOLD ? 'feud' : 'neutral', tint = { patron: COL.gold, neutral: COL.pale, feud: COL.red }[grade], next = (to) => () => { st.ipoIndex = to; playClick(); };
+    sheet('SHAREHOLDER ROLL CALL', COL.gold, 95, 50, W - 190); small(`${at + 1} of ${all.length}`, W - 112, 76, 19, COL.mute, 'right'); GolfHud.face(getPortrait(key), W / 2 - 62, 104, 124, tint);
+    small(f.name, W / 2, 252, Math.min(27, 520 / (f.name.length * readWide)), COL.yel, 'center'); small(`${signed(v)}: ${{ patron: 'a patron', neutral: 'undecided', feud: 'a blood feud' }[grade]}`, W / 2, 280, 22, tint, 'center'); smallWrap(`"${IPO_JUDGMENTS[key][grade]}"`, W / 2, 322, 25, 490, '#fff', 'center', 5);
+    UI.button(W / 2 - 100, 440, 200, 42, at + 1 < all.length ? 'NEXT' : 'RING THE BELL', next(at + 1), { on: true, px: 26, key: ' |Enter' }); UI.hot('Escape', next(all.length)); return;
   }
+  const [rank, tint] = ipoRank(); sheet('THE BELL HAS RUNG', tint, 45, 18, W - 90); small('final valuation', W / 2, 74, 19, COL.mute, 'center'); txt(dollars((st.wealth + st.money) * 1.5), W / 2, 100, 25, tint); small(rank, W / 2, 132, 28, '#fff', 'center');
+  plate(62, 154, 306, 316, COL.line); small('WHO THINKS WHAT OF THEE', 215, 172, 19, COL.gold, 'center'); drawStandings(st.ledger, 76, 196, 278, 25);
+  plate(382, 154, 306, 316, COL.line); small('THE FIRM IN NUMBERS', 535, 172, 19, COL.gold, 'center');
+  [['Holes played', st.totalHolesCleared], ['Strokes', st.totalStrokes], ['Against par', GolfHud.toPar(st.toPar || 0)], ['Strokes a hole', (st.totalStrokes / Math.max(1, st.totalHolesCleared)).toFixed(2)], ['Money earned', dollars(st.totalMoneyEarned)], ['Money left', dollars(st.money)], ['Still thine', `${Math.round(st.equity)}%`], ['Score', commas(st.score)], ['Quarters', st.quarter], ['Spoons', st.spoonState.count]]
+    .forEach(([label, value], i) => { small(label, 396, 198 + i * 27, 21, COL.pale); small(String(value), 674, 198 + i * 27, 21, '#fff', 'right'); });
+  UI.button(W / 2 - 110, 490, 220, 38, 'THE EPILOGUE', closeIPO, { on: true, px: 25, key: ' |Enter|Escape', color: tint });
 }
 
-function clickIPO() {
-  if (st.ipoIndex < st.ipoFactions.length) {
-    st.ipoIndex++;
-    playClick();
-  } else {
-    st.ipoComplete = true;
-    st.gameOverCeremony = computeCeremony();
-    st.ceremonyPhase = 0;
-    clearRun();
-    st.screen = SCREEN.EPILOGUE;
-    playSuccess();
-  }
+/** The run is won and over: file it, then tell how it went. */
+function closeIPO() {
+  st.ipoComplete = true; fileFootnotes(); st.gameOverCeremony = computeCeremony(); st.ceremonyPhase = 0;
+  fileScore(); st.runActive = false; saveMeta(); clearRun(); Golf.leave(); st.golf = null;
+  st.screen = SCREEN.EPILOGUE; playSuccess();
 }
 
 function drawProjectEpilogue() {
-  const c = st.gameOverCeremony || buildPreviewCeremony();
-  const ep = c?.epilogue;
-  rect(0, 0, W, H, 'rgba(4,8,12,0.98)');
-  panel(40, 20, W - 80, H - 40, '📘 PROJECT EPILOGUE');
-
-  txt('THE FINAL PROJECT SUMMARY', W / 2, 58, 10, COL.gold, true);
-  const headlineLines = wrapLines(ep?.headline || 'The deck is closed. The numbers remain.', 52).slice(0, 2);
-  headlineLines.forEach((line, i) => txt(line, W / 2, 80 + i * 12, 5.5, '#d6c79a', false));
-
-  rect(64, 112, 278, 334, 'rgba(0,0,0,0.35)', 8, 'rgba(79,195,247,0.35)', 1);
-  txt('RUN STATISTICS', 203, 132, 7, COL.cyan, true);
-  const stats = ep?.stats || [];
-  stats.forEach((row, i) => {
-    const y = 156 + i * 22;
-    txt(row.label, 82, y, 5, '#9fb0bf', false, 'left');
-    txt(row.value, 324, y, 5.4, COL.white, false, 'right');
-  });
-
-  rect(360, 112, 326, 334, 'rgba(0,0,0,0.35)', 8, 'rgba(255,215,0,0.35)', 1);
-  txt('ACHIEVEMENT MILESTONES', 523, 132, 7, COL.gold, true);
-
-  const unlocked = ep?.milestones || [];
-  if (unlocked.length) {
-    unlocked.slice(0, 8).forEach((m, i) => {
-      const y = 158 + i * 34;
-      const labelLines = wrapLines(`🏅 ${m.label}`, 27).slice(0, 2);
-      labelLines.forEach((line, j) => {
-        txt(line, 378, y + j * 10, 5.1, '#ffe48a', false, 'left');
-      });
-      const descLines = wrapLines(m.desc, 34).slice(0, 2);
-      descLines.forEach((line, j) => {
-        txt(line, 396, y + 18 + j * 11, 4.2, '#d7dee7', false, 'left');
-      });
-    });
-    if (unlocked.length > 8) {
-      txt(`+ ${unlocked.length - 8} more filed in the municipal appendix`, 523, 430, 4.5, COL.dim, false);
-    }
-  } else {
-    txt('No formal milestones were ratified.', 523, 186, 5.5, COL.dim, false);
-    txt('Even so, the paperwork remains substantial.', 523, 204, 4.8, '#8a959f', false);
-  }
-
-  const identityText = `Identity Verdict: ${c?.identity?.title || 'Undetermined'}`;
-  const identityLines = wrapLines(identityText, 54).slice(0, 2);
-  identityLines.forEach((line, i) => txt(line, W / 2, 470 + i * 12, 5.5, c?.identity?.color || COL.ora, false));
-  drawButton(W / 2 - 118, H - 56, 236, 32, 'RETURN TO MENU', true, COL.cyan, true);
+  const c = st.gameOverCeremony; if (!c) { leaveCeremony(); return; } const { headline, stats, milestones } = c.epilogue, most = milestones.length > 9 ? 8 : 9;
+  page('PROJECT EPILOGUE', COL.gold); smallWrap(headline, W / 2, 62, 23, 660, '#e6d6a6', 'center', 2);
+  plate(34, 90, 300, 372, COL.cyan); small('THE RUN IN NUMBERS', 184, 110, 21, COL.cyan, 'center'); stats.forEach((row, i) => { small(row.label, 48, 138 + i * 27, 20, COL.pale); small(row.value, 320, 138 + i * 27, 21, '#fff', 'right'); });
+  plate(344, 90, 372, 372, COL.gold); small('MILESTONES', 530, 110, 21, COL.gold, 'center'); milestones.slice(0, most).forEach((m, i) => { small(m.label, 358, 136 + i * 36, 20, COL.yel); small(m.desc, 358, 152 + i * 36, Math.min(17, 346 / (m.desc.length * readWide)), COL.pale); });
+  if (milestones.length > most) small(`and ${milestones.length - most} more in the municipal appendix`, 530, 442, 18, COL.mute, 'center'); if (!milestones.length) { small('No formal milestones were ratified.', 530, 250, 20, COL.pale, 'center'); small('Even so, the paperwork remains substantial.', 530, 274, 18, COL.mute, 'center'); }
+  small('Quillhaven has reached a verdict about thee.', W / 2, 480, 20, COL.mute, 'center'); UI.button(W / 2 - 100, 496, 200, 40, 'HEAR IT', () => { st.ceremonyPhase = 2; st.screen = 'gameover'; playSuccess(); }, { on: true, px: 26, key: ' |Enter' }); UI.hot('Escape', leaveCeremony);
 }
 
-function clickProjectEpilogue(mx, my) {
-  if (mx > W / 2 - 118 && mx < W / 2 + 118 && my > H - 56 && my < H - 24) {
-    st.gameOverCeremony = null;
-    st.ceremonyPhase = 0;
-    st.previewOverlay = null;
-    transitionTo('menu');
-    refreshMenuContinueState();
-    playClick();
-  }
-}

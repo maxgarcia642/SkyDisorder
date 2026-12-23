@@ -9,7 +9,7 @@ const ARCHETYPE_STATS = {
   rogers_rachel: { name: 'Rebrand Rachel', role: 'Marketing', base: 48, hireCost: 700, color: '#fbcfe8', accent: '#db2777', quote: 'Let\'s manifest a stronger CAC:LTV ratio.' },
   poultry_pete: { name: 'Pipeline Pete', role: 'Processing', base: 68, hireCost: 1300, color: '#fdba74', accent: '#c2410c', quote: 'This is still calmer than my last company.' },
   remote_rick: { name: 'Remote Rick', role: 'DevOps', base: 60, hireCost: 1000, color: '#bfdbfe', accent: '#2563eb', quote: 'I can join, but my camera stays off.' },
-  jira_jenny: { name: 'Jira Jenny', role: 'PM', base: 55, hireCost: 850, color: '#86efac', accent: '#16a34a', quote: 'I will close every ticket. Fear me.' },
+  jira_jenny: { name: 'Ticket Jenny', role: 'PM', base: 55, hireCost: 850, color: '#86efac', accent: '#16a34a', quote: 'I will close every ticket. Fear me.' },
   consultant_craig: { name: 'Consultant Craig', role: 'Strategy', base: 65, hireCost: 1500, color: '#ddd6fe', accent: '#7c3aed', quote: 'I bill in fifteen-minute increments.' },
   delivery_dave: { name: 'Delivery Dave', role: 'Field Ops', base: 45, hireCost: 500, color: '#fecaca', accent: '#dc2626', quote: 'I know every back alley in this zip code.' },
   fast_food_fiona: { name: 'Fast-Food Fiona', role: 'Speed', base: 42, hireCost: 400, color: '#fef08a', accent: '#ca8a04', quote: 'The lunch rush made me fearless.' },
@@ -32,7 +32,7 @@ const ARCHETYPE_VOICE_BUNDLES = {
       "That's how you do it — no drama, no sermon, just a signed understanding and decent posture.",
       "Good swing. You looked like somebody whose calls get returned."
     ],
-    vulnerability: "Bentonville runs on relationships, brother. Handshakes, golf rounds, little miracles in khakis. ...Truth is, if my phone ever stops ringing, I don't know whether I'm a rainmaker or just a man who was standing near the right money for a very long time. Anyway. Circle back with me after lunch. I know a guy."
+    vulnerability: "Quillhaven runs on relationships, brother. Handshakes, golf rounds, little miracles in khakis. ...Truth is, if my phone ever stops ringing, I don't know whether I'm a rainmaker or just a man who was standing near the right money for a very long time. Anyway. Circle back with me after lunch. I know a guy."
   },
   fayetteville_fran: {
     brag: [
@@ -60,7 +60,7 @@ const ARCHETYPE_VOICE_BUNDLES = {
     ],
     taunt: [
       "Sure, keep ideating. I'll be in the back turning your little vision quest into something that can survive Tuesday.",
-      "You call it innovation. I call it three more Slack channels and a ruined evening.",
+      "You call it innovation. I call it three more chat channels and a ruined evening.",
       "Please pivot one more time. I haven't updated enough broken workflows this week."
     ],
     praise: [

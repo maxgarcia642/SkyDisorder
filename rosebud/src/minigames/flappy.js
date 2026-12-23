@@ -1,114 +1,38 @@
+// SkyDisorder — Mechanical Crow Navigation: Lord Buzzwick's drone, and everybody who stands in its way.
+
 const FLAPPY_HAZARDS = [
   'COMMITTEE','THE BARON','LADY SYNERGY','MAGISTRATE',
   'LOCAL TEA','GOODWIFE','THE ALGORITHM','SIR WASTREL'
 ];
 
-// 4. DRONE FLAPPY
 function buildFlappy(ctx) {
-  const state = {
-    y: 100, vy: 0, x: 60, pipes: [], spawn: 0,
-    passed: 0, hit: false,
-    droneSprite: loadSprite('assets/drone.webp')
-  };
-  const TIMER = 15000;
-  // seed initial pipes
-  for (let i = 0; i < 3; i++) {
-    const hazard = FLAPPY_HAZARDS[Math.floor(Math.random() * FLAPPY_HAZARDS.length)];
-    state.pipes.push({ x: 200 + i * 85, gapY: rand(50, 140), gapH: 58, scored: false, hazard });
-  }
-
-  return {
-    id: 'flappy', label: MINIGAME_LABELS.flappy, timerMs: TIMER,
-    _elapsed: 0, _score: 0, _ended: false,
-    update(dt) {
-      this._elapsed += dt * 1000;
-      if (this._elapsed >= TIMER) this._ended = true;
-      if (this._ended) return;
-
-      // gravity
-      state.vy += 380 * dt;
-      state.y += state.vy * dt;
-      if (state.y < 10) { state.y = 10; state.vy = 0; }
-      if (state.y > 195) { 
-        state.y = 195; 
-        this._ended = true; 
-        state.hit = true; 
-      }
-      
-      // pipes
-      for (const p of state.pipes) {
-        p.x -= 90 * dt;
-        if (!p.scored && p.x < state.x) {
-          p.scored = true;
-          state.passed += 1;
-          this._score = Math.min(100, this._score + 25);
+  return openCabinet(ctx, { id: 'flappy', most: 24, par: (s) => 5 + s * 3, how: 'Through the gaps. SPACE, UP, a click or a tap flaps once.' }, (g) => {
+    const AT = 74, HALF = 15, GROUND = CAB.H - 10, look = loadSprite('assets/drone.webp'); let y = 105, vy = -60, dizzy = 0, cleared = 0, gates = [], far = 0;
+    const gate = (x) => { const gap = Math.max(58, 88 - cleared * 1.8); gates.push({ x, top: rand(CAB.TOP + 22, GROUND - 22 - gap), gap, name: pickRandom(FLAPPY_HAZARDS), done: false }); };
+    const flap = () => { vy = -205; g.sound('flap'); g.spark(AT - 8, y + 8, '#c8fbff', 3, 50); };
+    const crash = () => { if (dizzy > 0) return; dizzy = 1.2; g.add(-5, AT + 20, y - 12); g.spark(AT, y, '#ff8f86', 14, 140); g.sound('bad'); g.shake(5); };
+    gate(230); gate(360);
+    return {
+      status: () => `${cleared} gaps cleared`, key: (name) => { if (name === 'go' || name === 'up') flap(); }, tap: flap,
+      step(dt) {
+        const v = 104 * g.pace; far += v * dt; dizzy = Math.max(0, dizzy - dt); vy += 640 * dt; y += vy * dt;
+        if (y < CAB.TOP + 9) { y = CAB.TOP + 9; vy = 30; } if (y > GROUND - 8) { y = GROUND - 8; vy = -190; crash(); }
+        for (const p of gates) {
+          p.x -= v * dt; if (Math.abs(p.x - AT) < HALF + 11 && (y - 6 < p.top || y + 6 > p.top + p.gap)) crash();
+          if (!p.done && p.x < AT - HALF) { p.done = true; if (dizzy <= 0) { cleared++; g.add(7, AT, y - 18); g.sound('good'); } }
         }
-        // collision (drone is ~14x14)
-        if (Math.abs(p.x - state.x) < 16) {
-          if (state.y < p.gapY || state.y > p.gapY + p.gapH) { 
-            state.hit = true; 
-            this._score = Math.max(0, this._score - 50);
-            this._ended = true; 
-          }
+        gates = gates.filter(p => p.x > -30); while (gates.length < 3) gate(Math.max(...gates.map(p => p.x), 180) + rand(122, 140));
+      },
+      draw() {
+        rect(0, 0, CAB.W, CAB.H, '#17465a'); X.fillStyle = '#1f5b70'; for (let i = 0; i < 9; i++) { const x = ((i * 46 - far * 0.25) % 400 + 400) % 400 - 46; X.fillRect(x, 120 - (i * 37 % 40), 34, 100); }
+        X.fillStyle = 'rgba(255,255,255,.2)'; for (let i = 0; i < 4; i++) { const x = ((i * 104 - far * 0.12) % 400 + 400) % 400 - 50; X.beginPath(); X.ellipse(x, 48 + i % 2 * 22, 26, 7, 0, 0, 7); X.fill(); }
+        for (const p of gates) {
+          const low = p.top + p.gap; rect(p.x - HALF, CAB.TOP - 6, HALF * 2, p.top - CAB.TOP + 6, '#2f9e60', 3, '#0c3b22', 1.5); rect(p.x - HALF, low, HALF * 2, GROUND - low + 4, '#2f9e60', 3, '#0c3b22', 1.5); rect(p.x - HALF - 3, p.top - 7, HALF * 2 + 6, 7, '#46c07c', 2, '#0c3b22', 1); rect(p.x - HALF - 3, low, HALF * 2 + 6, 7, '#46c07c', 2, '#0c3b22', 1);
+          const below = GROUND - low > p.top - CAB.TOP, room = (below ? GROUND - low : p.top - CAB.TOP) - 14; X.save(); X.translate(p.x + 1, below ? (low + 7 + GROUND) / 2 : (CAB.TOP + p.top - 7) / 2); X.rotate(-Math.PI / 2); small(p.name, 0, 0, Math.min(17, room / (p.name.length * readWide)), '#eafff2', 'center'); X.restore();
         }
-      }
-      state.pipes = state.pipes.filter(p => p.x > -30);
-      
-      // spawn new
-      if (state.pipes.length < 3) {
-        const lastX = state.pipes.length ? Math.max(...state.pipes.map(p => p.x)) : 200;
-        const hazard = FLAPPY_HAZARDS[Math.floor(Math.random() * FLAPPY_HAZARDS.length)];
-        state.pipes.push({ x: lastX + rand(90, 120), gapY: rand(40, 140), gapH: Math.max(42, 60 - state.passed * 1.5), scored: false, hazard });
-      }
-    },
-    render(ctx, x, y, w, h) {
-      const bg = ctx.createLinearGradient(x, y, x, y + h);
-      bg.addColorStop(0, '#87CEEB'); bg.addColorStop(1, '#dbeafe');
-      rect(x, y, w, h, bg);
-      txt(this.label, x + w / 2, y + 12, 6, '#111', false);
-      
-      // pipes
-      for (const p of state.pipes) {
-        rect(x + p.x - 14, y + 20, 28, p.gapY - 20, '#2d8a4e', 2, '#14532d', 1);
-        rect(x + p.x - 14, y + p.gapY + p.gapH, 28, h - p.gapY - p.gapH, '#2d8a4e', 2, '#14532d', 1);
-        
-        // Render hazard text vertically on the bottom pipe
-        ctx.save();
-        ctx.translate(x + p.x, y + p.gapY + p.gapH + 10);
-        ctx.rotate(-Math.PI/2);
-        txt(p.hazard, -20, 4, 6, '#fff', false);
-        ctx.restore();
-      }
-      
-      // drone
-      if (state.droneSprite.complete) {
-        ctx.drawImage(state.droneSprite, x + state.x - 12, y + state.y - 8, 24, 16);
-      } else {
-        txt('🛸', x + state.x, y + state.y, 14, COL.white, false);
-      }
-      
-      // ground
-      rect(x, y + h - 10, w, 10, '#14532d');
-      
-      if (state.hit) {
-        txt('CRASH!', x + w / 2, y + h / 2, 10, COL.red, false);
-      } else {
-        txt(`${state.passed} gaps cleared`, x + w / 2, y + 196, 5, '#111', false);
-      }
-      drawCorporateTimer(ctx, x, y, w, this._elapsed, this.timerMs);
-    },
-    handleInput(evt) {
-      if (this._ended) return;
-      if (evt.type === 'mousedown') {
-        state.vy = -160;
-      } else if (evt.type === 'keydown') {
-        if (evt.key === ' ' || evt.key === 'ArrowUp' || evt.key === 'Enter') {
-          state.vy = -160;
-        }
-      }
-    },
-    getPerformance() { return scoreToPerformance(this._score); },
-    getScore() { return this._score; },
-    isDone() { return this._ended; }
-  };
+        rect(0, GROUND, CAB.W, 10, '#0c3b22'); if (dizzy > 0 && Math.floor(dizzy * 12) % 2) return;
+        X.save(); X.translate(AT, y); X.rotate(clamp(vy / 700, -0.4, 0.6)); if (!cabPicture(look, -17, -10, 34, 20)) rect(-13, -5, 26, 10, '#dfe8ee', 4); X.restore();
+      },
+    };
+  });
 }

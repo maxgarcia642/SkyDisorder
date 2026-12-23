@@ -27,7 +27,7 @@ const QUARTERLY_TEMPLATES = [
   {
     id: 'qr_synergy_04',
     karenLine: "Your 'synergy' this quarter was, and I quote my own notes, 'attempted.' The Committee has issued a Certificate of Attempted Synergy. It is not a compliment.",
-    metricRoast: ["Output: directionally correct, if you squint.", "Collaboration score: one person said 'sure' in Slack. That counts."],
+    metricRoast: ["Output: directionally correct, if you squint.", "Collaboration score: one person said 'sure' in the chat. That counts."],
     standingMap: { CommitteeUnnecessarySynergy: 5, Vastcart: -2 }
   },
   {
@@ -242,16 +242,6 @@ function pickQuarterlyTemplate() {
   return t;
 }
 
-const CHARACTER_INTERACTION_MATRIX = Object.freeze({
-  brotherIdleworth:    Object.freeze({ sirWastrel:true, greatPioneer:true, youngMasterReginald:false, brotherHustleworth:true, pivotAddict:true, web3RePivoter:false }),
-  sirWastrel:          Object.freeze({ brotherIdleworth:true, greatPioneer:true, youngMasterReginald:true, brotherHustleworth:false, pivotAddict:true, web3RePivoter:true }),
-  greatPioneer:        Object.freeze({ brotherIdleworth:true, sirWastrel:true, youngMasterReginald:true, brotherHustleworth:true, pivotAddict:false, web3RePivoter:false }),
-  youngMasterReginald: Object.freeze({ brotherIdleworth:false, sirWastrel:true, greatPioneer:true, brotherHustleworth:true, pivotAddict:true, web3RePivoter:false }),
-  brotherHustleworth:  Object.freeze({ brotherIdleworth:true, sirWastrel:false, greatPioneer:true, youngMasterReginald:true, pivotAddict:true, web3RePivoter:true }),
-  pivotAddict:         Object.freeze({ brotherIdleworth:true, sirWastrel:true, greatPioneer:false, youngMasterReginald:true, brotherHustleworth:true, web3RePivoter:true }),
-  web3RePivoter:       Object.freeze({ brotherIdleworth:false, sirWastrel:true, greatPioneer:false, youngMasterReginald:false, brotherHustleworth:true, pivotAddict:true })
-});
-
 const CHARACTER_CONVERSATIONS_BY_PAIR = Object.freeze({
   'brotherIdleworth__sirWastrel': {
     id: 'conv_wastrel_idleworth',
@@ -412,157 +402,3 @@ function pickQuarterlyVoiceCalibrationLine() {
   return pickGatedDialogue(picked.character, picked.situation);
 }
 
-function triggerQuarterlyReview() {
-  // Pick and cache the template for this review session
-  const t = pickQuarterlyTemplate();
-  st.currentReviewTemplate = t;
-  st.currentReviewVoiceLine = pickQuarterlyVoiceCalibrationLine();
-
-  // Apply standing changes from the template's standingMap immediately
-  // so they persist even if the overlay is dismissed via reload.
-  if (t && t.standingMap) {
-    for (const [faction, delta] of Object.entries(t.standingMap)) {
-      adjustStanding(faction, delta);
-    }
-  }
-
-  // Apply a small reputation nudge based on current standing
-  const grade = st.reputation > 80 ? 'exceptional' : st.reputation > 50 ? 'acceptable' : 'concerning';
-  if (grade === 'exceptional')  adjustStanding('Vastcart', 3);
-  if (grade === 'concerning')   adjustStanding('NativeHollows', 4); // locals notice when the corp struggles
-
-  st.prevScreen = st.screen;
-  st.screen = 'review';
-  playClick();
-}
-
-// CS-2: onQuarterlyResolved — single named exit point.
-function onQuarterlyResolved() {
-  st.currentReviewTemplate = null;
-  st.currentReviewVoiceLine = null;
-  st.currentReviewDebtLine = null;
-  st.screen = 'playing';
-
-  // Same double-reset guard as onPitchResolved
-  if (st.swingPhase === 'ready' && !st.ballFlying) {
-    // ball already reset — do nothing
-  } else {
-    resetBall();
-  }
-
-  checkPivotCrisis();
-  playClick();
-  saveRun();
-}
-
-function drawReview() {
-  rect(0, 0, W, H, 'rgba(20,10,10,0.98)');
-  panel(80, 44, W - 160, H - 88, '📋 QUARTERLY PERFORMANCE REVIEW');
-
-  // Guard: no template — safe exit
-  if (!st.currentReviewTemplate) { onQuarterlyResolved(); return; }
-
-  const t = st.currentReviewTemplate;
-
-  // Karen byline
-  txt('LADY SYNERGY KAREN, PERFORMANCE DIRECTOR', W / 2, 80, 5, COL.pink, false);
-
-  const voiceCalibrationLine = st.currentReviewVoiceLine;
-  const debtLine = st.currentReviewDebtLine;
-
-  // Portrait Placement
-  const portKaren = getPortrait('Lady Synergy Karen');
-  if (portKaren.complete && portKaren.naturalWidth) {
-    rect(W - 170, 55, 80, 80, 'rgba(0,0,0,0.5)', 4, COL.pink, 1);
-    X.drawImage(portKaren, W - 165, 60, 70, 70);
-  }
-
-  // Karen's line — wrap to fit
-  const karenLines = wrapLines(t.karenLine, 52).slice(0, 3);
-  rect(100, 94, W - 200, 58 + (karenLines.length - 1) * 16, 'rgba(80,0,30,0.45)', 6, COL.pink, 1);
-  karenLines.forEach((l, i) => txt(l, W / 2, 112 + i * 17, 6, COL.white, false));
-
-  // Metric roasts
-  const roastY = 168;
-  t.metricRoast.slice(0, 3).forEach((r, i) => {
-    rect(100, roastY + i * 28, W - 200, 22, 'rgba(0,0,0,0.3)', 4);
-    txt(`• ${r}`, W / 2, roastY + 11 + i * 28, 5, COL.dim, false);
-  });
-
-  let infoY = roastY + t.metricRoast.slice(0, 3).length * 28 + 10;
-  if (voiceCalibrationLine) {
-    if (Array.isArray(voiceCalibrationLine)) {
-      // GP-1: Character Interaction display with dynamic portrait switching
-      voiceCalibrationLine.forEach((lineObj, i) => {
-        const text = `${lineObj.who}: "${lineObj.line}"`;
-        const speakPort = getPortrait(lineObj.who);
-        const portX = (i % 2 === 0) ? 85 : W - 85;
-        
-        // Miniature speaker portrait
-        if (speakPort.complete && speakPort.naturalWidth) {
-          rect(portX - 25, infoY + i * 32, 50, 50, 'rgba(0,0,0,0.5)', 4, i % 2 === 0 ? COL.cyan : COL.gold, 1);
-          X.drawImage(speakPort, portX - 22, infoY + i * 32 + 3, 44, 44);
-        }
-
-        const boxX = (i % 2 === 0) ? 140 : 100;
-        const boxW = W - 240;
-        const alignX = (i % 2 === 0) ? 145 : W - 145;
-
-        rect(boxX, infoY + i * 32, boxW, 28, 'rgba(0,0,0,0.4)', 4, i % 2 === 0 ? COL.cyan : COL.gold, 1);
-        txt(text, i % 2 === 0 ? boxX + 10 : boxX + boxW - 10, infoY + i * 32 + 14, 4.5, i % 2 === 0 ? '#9fe7ff' : '#d1f4ff', false, i % 2 === 0 ? 'left' : 'right');
-      });
-      infoY += voiceCalibrationLine.length * 36 + 10;
-    } else {
-      rect(100, infoY, W - 200, 24, 'rgba(10,30,50,0.35)', 4, COL.cyan, 1);
-      txt(voiceCalibrationLine, W / 2, infoY + 12, 4.5, '#9fe7ff', false);
-      infoY += 34;
-    }
-  }
-
-  if (debtLine) {
-    const debtLines = wrapLines(debtLine, 58).slice(0, 3);
-    const debtH = 18 + debtLines.length * 12;
-    rect(100, infoY, W - 200, debtH, 'rgba(60,35,0,0.35)', 4, COL.ora, 1);
-    debtLines.forEach((l, i) => txt(l, W / 2, infoY + 10 + i * 12, 4.5, '#ffd7a1', false));
-    infoY += debtH + 8;
-  }
-
-  // Vulnerability beat (italic-ish via colour)
-  const vulnY = infoY + 4;
-  if (t.vulnerabilityBeat) {
-    txt(t.vulnerabilityBeat, W / 2, vulnY, 5, COL.cyan, false);
-  }
-
-  // Grade bar
-  const grade = st.reputation > 80 ? 'EXCEPTIONAL' : st.reputation > 50 ? 'ACCEPTABLE' : 'CONCERNING';
-  const gradeCol = grade === 'EXCEPTIONAL' ? COL.grn : grade === 'CONCERNING' ? COL.red : COL.yel;
-  const statsY = t.vulnerabilityBeat ? vulnY + 22 : vulnY;
-
-  rect(100, statsY, W - 200, 22, 'rgba(0,0,0,0.3)', 4);
-  txt(`Q${st.quarter} GRADE: ${grade}`, W / 2, statsY + 11, 7, gradeCol, true);
-
-  // Live stat strip
-  const stripY = statsY + 32;
-  const cols = [
-    { l: 'REP',  v: `${Math.round(st.reputation)}%` },
-    { l: 'HYPE', v: `${Math.round(st.hype)}%` },
-    { l: 'COMP', v: `${Math.round(st.compliance)}%` },
-    { l: 'CASH', v: `$${Math.floor(st.money / 1000)}k` },
-  ];
-  cols.forEach((c, i) => {
-    const sx = 110 + i * 136;
-    rect(sx, stripY, 120, 28, 'rgba(0,0,0,0.35)', 4, COL.dim, 1);
-    txt(c.l, sx + 60, stripY + 8,  5, COL.cyan, false);
-    txt(c.v, sx + 60, stripY + 20, 6, COL.yel,  false);
-  });
-
-  drawButton(W / 2 - 90, H - 72, 180, 36, 'CONTINUE SPRINT ▶', true, COL.gold, true);
-  txt('ESC or ENTER to continue', W / 2, H - 26, 5, '#555', false);
-}
-
-function clickReview(mx, my) {
-  // Hit the button or anywhere in the lower quarter of the screen
-  if (my > H - 80) {
-    onQuarterlyResolved();
-  }
-}

@@ -1,7 +1,6 @@
 // SkyDisorder — The Architect's Marginalia.
 
 // ── ARCHITECT FOOTNOTES ──────────────────────────────────────────────────────
-const ARCHITECT_FOOTNOTE_DISPLAY_TIME = 8.5;
 
 const ARCHITECT_FOOTNOTES = [
   { id: 1, trigger: "hole1", text: "1. The Architect notes your first swing. He notes everything. He has noted, for instance, that nobody reads footnotes until one begins to sound like a threat." },
@@ -85,14 +84,14 @@ function architectTriggerMet(trigger, s) {
     case 'hole1': return s.totalStrokes >= 1 || s.totalHolesCleared >= 1;
     case 'shot2': return s.totalStrokes >= 2;
     case 'world1_jobfair': return s.screen === SCREEN.JOBFAIR || s.jobOffers.length > 0 || architectRosterCount(s) >= 1;
-    case 'hazard_water1': return s.strikes >= 1;
+    case 'hazard_water1': return s.waterHits >= 1;
     case 'caddy1': return s.totalHolesCleared >= 1 || s.totalStrokes >= 3;
     case 'hire1': return architectRosterCount(s) >= 1;
     case 'hole3': return s.totalHolesCleared >= 3;
     case 'world2': return s.currentWorld >= 2 || s.worldsUnlocked.includes(2);
     case 'bureaucracy1': return !!s.currentBureaucracyEvent || architectStoryMentionCount(s, /^\[Bureaucracy\]/) >= 1;
     case 'quarter1': return s.quarter >= 1 && s.totalHolesCleared >= 2;
-    case 'bunker1': return s.strikes >= 2;
+    case 'bunker1': return s.sandHits >= 1;
     case 'pitch1': return !!s.currentPitch || s.totalHolesCleared >= 4;
     case 'bench1': return s.screen === SCREEN.BENCH || (s.bench?.length || 0) >= 1;
     case 'birdie1': return s.totalHolesCleared >= 4;
@@ -105,7 +104,7 @@ function architectTriggerMet(trigger, s) {
     case 'quarter2': return s.quarter >= 2;
     case 'pitch2': return (!!s.currentPitch && s.quarter >= 2) || s.totalHolesCleared >= 8;
     case 'map3': return s.screen === SCREEN.WORLD_MAP || s.currentWorld >= 3 || s.worldsUnlocked.length >= 3;
-    case 'sand2': return s.strikes >= 3;
+    case 'sand2': return s.sandHits >= 2;
     case 'hire2': return architectRosterCount(s) >= 2;
     case 'review2': return (!!s.currentReviewTemplate && s.quarter >= 2) || s.totalHolesCleared >= 8;
     case 'pivot1': return (s.pivotHistory?.length || 0) >= 1;
@@ -146,24 +145,19 @@ function architectTriggerMet(trigger, s) {
   }
 }
 
+const noteText = (note) => note.text.replace(/^\d+\.\s*/, '');
+function unlockFootnote(note) { st.footnoteState.unlocked.push(note.id); st.footnoteState.unread.push(note.id); }
+const nextFootnote = () => ARCHITECT_FOOTNOTES.find(f => !st.footnoteState.unlocked.includes(f.id) && architectTriggerMet(f.trigger, st));
+
+/** He speaks beside the hole's card only, never while somebody aims or swings, and not too often. */
 function updateArchitectFootnote(dt) {
-  if (st.footnoteTimer > 0) {
-    st.footnoteTimer -= dt;
-    if (st.footnoteTimer <= 0) st.currentFootnote = null;
-    return;
-  }
-  const unlocked = Array.isArray(st.footnoteState?.unlocked) ? st.footnoteState.unlocked : [];
-  const unread = Array.isArray(st.footnoteState?.unread) ? st.footnoteState.unread : [];
-  const nextFootnote = ARCHITECT_FOOTNOTES.find(f => !unlocked.includes(f.id) && architectTriggerMet(f.trigger, st));
-  if (!nextFootnote) return;
-  st.currentFootnote = nextFootnote;
-  st.footnoteTimer = ARCHITECT_FOOTNOTE_DISPLAY_TIME;
-  unlocked.push(nextFootnote.id);
-  if (!unread.includes(nextFootnote.id)) unread.push(nextFootnote.id);
-  st.footnoteState.unlocked = unlocked;
-  st.footnoteState.unread = unread;
-  saveRun();
+  if (st.footnoteTimer > 0) { st.footnoteTimer -= dt; return; }
+  if (!st.runActive || st.screen !== 'playing' || Golf.stage !== 'card' || BAND.now || BAND.queue.length) return;
+  const note = nextFootnote(); if (!note) return;
+  unlockFootnote(note); st.footnoteTimer = 25; sayLine(`The Architect notes: ${noteText(note)}`, COL.cyan, { life: 12 }); saveRun();
 }
+/** At the end of a run whatever he has left goes into the ledger unsaid. */
+function fileFootnotes() { for (let note; (note = nextFootnote());) unlockFootnote(note); }
 
 function getUnlockedArchitectFootnotes() {
   const unlockedIds = Array.isArray(st.footnoteState?.unlocked) ? st.footnoteState.unlocked : [];
@@ -174,33 +168,9 @@ function getUnreadArchitectFootnoteIds() {
   return Array.isArray(st.footnoteState?.unread) ? st.footnoteState.unread : [];
 }
 
-function hasUnreadArchitectFootnotes() {
-  return getUnreadArchitectFootnoteIds().length > 0;
-}
-
-function isArchitectFootnoteUnread(id) {
-  return id != null && getUnreadArchitectFootnoteIds().includes(id);
-}
-
-function markArchitectFootnotesRead() {
-  if (!Array.isArray(st.footnoteState?.unread) || st.footnoteState.unread.length === 0) return;
-  st.footnoteState.unread = [];
-  saveRun();
-}
-
 function markArchitectFootnoteRead(id) {
   if (!Array.isArray(st.footnoteState?.unread) || id == null) return false;
   const nextUnread = st.footnoteState.unread.filter(unreadId => unreadId !== id);
-  if (nextUnread.length === st.footnoteState.unread.length) return false;
-  st.footnoteState.unread = nextUnread;
-  saveRun();
-  return true;
-}
-
-function markArchitectFootnotesReadByIds(ids) {
-  if (!Array.isArray(ids) || !ids.length || !Array.isArray(st.footnoteState?.unread) || st.footnoteState.unread.length === 0) return false;
-  const idSet = new Set(ids);
-  const nextUnread = st.footnoteState.unread.filter(unreadId => !idSet.has(unreadId));
   if (nextUnread.length === st.footnoteState.unread.length) return false;
   st.footnoteState.unread = nextUnread;
   saveRun();
@@ -225,311 +195,37 @@ function getRelevantArchitectFootnote() {
   return getLatestUnreadArchitectFootnote() || getLatestUnlockedArchitectFootnote();
 }
 
-function getFootnoteLedgerScrollForId(targetId, align = 'center') {
-  const metrics = getFootnoteLedgerMetrics();
-  const { footnotes, viewH, maxScroll, entryGap } = metrics;
-  let offset = 0;
-
-  for (let i = 0; i < footnotes.length; i++) {
-    const footnote = footnotes[i];
-    const lines = wrapLines(footnote.text, 62);
-    const entryH = 28 + Math.max(1, lines.length) * 14 + 14;
-    if (footnote.id === targetId) {
-      if (align === 'start') return clamp(offset, 0, maxScroll);
-      if (align === 'end') return clamp(offset - Math.max(0, viewH - entryH), 0, maxScroll);
-      return clamp(offset - Math.max(0, (viewH - entryH) * 0.5), 0, maxScroll);
-    }
-    offset += entryH + (i < footnotes.length - 1 ? entryGap : 0);
-  }
-
-  return null;
+// ── the page with all of them ────────────────────────────────────────────────────────────
+const NOTES = { x: 34, y: 86, w: 682, h: 406, px: 20, step: 19 };
+/** Where every note stands on the long page. → { list: [{ note, lines, y, h }], most: how far it scrolls } */
+function footnotePage() {
+  let y = 8;
+  const list = getUnlockedArchitectFootnotes().map(note => { const lines = wrapLines(noteText(note), Math.floor((NOTES.w - 74) / (NOTES.px * readWide))), at = { note, lines, y, h: 40 + lines.length * NOTES.step }; y += at.h + 8; return at; });
+  return { list, most: Math.max(0, y - NOTES.h) };
 }
-
-function jumpFootnoteLedgerToId(targetId, align = 'center') {
-  const scroll = getFootnoteLedgerScrollForId(targetId, align);
-  if (scroll == null) return false;
-  st.footnoteLedgerScroll = scroll;
-  st.footnoteLedgerFocusId = targetId;
-  return true;
+function scrollFootnotes(by) { st.footnoteLedgerScroll = clamp((st.footnoteLedgerScroll || 0) + by, 0, footnotePage().most); }
+/** Bring a note to the middle of the page and mark it. */
+function showFootnote(id) {
+  const { list, most } = footnotePage(), at = list.find(a => a.note.id === id); if (!at) return;
+  st.footnoteLedgerScroll = clamp(at.y - (NOTES.h - at.h) / 2, 0, most); st.footnoteLedgerFocusId = id;
 }
-
-function clearFootnoteLedgerFocus() {
-  st.footnoteLedgerFocusId = null;
-}
-
-function focusLatestUnreadArchitectFootnote() {
-  const unreadIds = new Set(getUnreadArchitectFootnoteIds());
-  const footnotes = getUnlockedArchitectFootnotes();
-  for (let i = footnotes.length - 1; i >= 0; i--) {
-    if (unreadIds.has(footnotes[i].id)) {
-      return jumpFootnoteLedgerToId(footnotes[i].id, 'center');
-    }
-  }
-  return false;
-}
-
-function focusLatestArchitectFootnote() {
-  const latest = getLatestUnlockedArchitectFootnote();
-  if (!latest) return false;
-  return jumpFootnoteLedgerToId(latest.id, 'end');
-}
-
-function getFootnoteLedgerMetrics() {
-  const PX = 62, PY = 42, PW = W - 124, PH = H - 84;
-  // USER-PLAYTEST-FIX — headerH must clear the title block AND the
-  // "currently open / latest entry" desk preview (which ends at PY+152).
-  // It was 72, which drew the scrolling entries underneath the preview box.
-  const headerH = 162;
-  const footerH = 52;
-  const viewY = PY + headerH;
-  const viewH = PH - headerH - footerH;
-  const entryGap = 14;
-  const footnotes = getUnlockedArchitectFootnotes();
-  let contentH = 0;
-
-  footnotes.forEach((footnote, index) => {
-    const lines = wrapLines(footnote.text, 62);
-    const entryH = 28 + Math.max(1, lines.length) * 14 + 14;
-    contentH += entryH;
-    if (index < footnotes.length - 1) contentH += entryGap;
-  });
-
-  return {
-    PX, PY, PW, PH,
-    headerH,
-    footerH,
-    viewX: PX + 18,
-    viewY,
-    viewW: PW - 36,
-    viewH,
-    contentH,
-    maxScroll: Math.max(0, contentH - viewH),
-    entryGap,
-    footnotes,
-  };
-}
-
-function clampFootnoteLedgerScroll() {
-  const metrics = getFootnoteLedgerMetrics();
-  st.footnoteLedgerScroll = clamp(st.footnoteLedgerScroll || 0, 0, metrics.maxScroll);
-  return metrics;
-}
-
-function scrollFootnoteLedger(delta) {
-  const metrics = clampFootnoteLedgerScroll();
-  if (metrics.maxScroll <= 0) {
-    st.footnoteLedgerScroll = 0;
-    clearFootnoteLedgerFocus();
-    return;
-  }
-  st.footnoteLedgerScroll = clamp((st.footnoteLedgerScroll || 0) + delta, 0, metrics.maxScroll);
-  clearFootnoteLedgerFocus();
-}
+function showLatestFootnote() { const note = getRelevantArchitectFootnote(); st.footnoteLedgerFocusId = null; if (note) showFootnote(note.id); }
+/** A click on a note, or ENTER on the marked one: it is read, and the next new one comes up. */
+function readFootnote(id) { const fresh = markArchitectFootnoteRead(id), next = fresh && getLatestUnreadArchitectFootnote(); if (next) showFootnote(next.id); else st.footnoteLedgerFocusId = id; playClick(); }
 
 function drawFootnoteLedger() {
-  rect(0, 0, W, H, 'rgba(6,8,14,0.95)');
-  const metrics = clampFootnoteLedgerScroll();
-  const { PX, PY, PW, PH, viewX, viewY, viewW, viewH, footnotes, contentH, maxScroll, entryGap } = metrics;
-  const latestFootnote = getLatestUnlockedArchitectFootnote();
-  const latestUnreadFootnote = getLatestUnreadArchitectFootnote();
-  const previewFootnote = latestUnreadFootnote || latestFootnote;
-  const focusedFootnote = footnotes.find(footnote => footnote.id === st.footnoteLedgerFocusId) || null;
-  const unreadCount = getUnreadArchitectFootnoteIds().length;
-  const focusedFootnoteIsUnread = focusedFootnote ? isArchitectFootnoteUnread(focusedFootnote.id) : false;
-
-  const panelGrad = X.createLinearGradient(PX, PY, PX, PY + PH);
-  panelGrad.addColorStop(0, '#17110b');
-  panelGrad.addColorStop(0.45, '#100b06');
-  panelGrad.addColorStop(1, '#0b0804');
-  roundRectPath(X, PX, PY, PW, PH, 10);
-  X.fillStyle = panelGrad;
-  X.fill();
-  X.strokeStyle = '#c8a84b';
-  X.lineWidth = 2;
-  X.stroke();
-
-  X.strokeStyle = 'rgba(200,168,75,0.22)';
-  X.lineWidth = 1;
-  roundRectPath(X, PX + 6, PY + 6, PW - 12, PH - 12, 8);
-  X.stroke();
-
-  txt('ARCHITECT FOOTNOTE LEDGER', W / 2, PY + 22, 11, '#c8a84b', false);
-  txt('Unlocked marginalia, preserved as a scrollable civic record.', W / 2, PY + 42, 5, '#8a6e2a', false);
-  txt(`${footnotes.length} / ${ARCHITECT_FOOTNOTES.length} UNLOCKED`, PX + 22, PY + 62, 5, COL.cyan, false, 'left');
-  txt(unreadCount > 0 ? `${unreadCount} NEW` : 'ALL READ', PX + PW / 2, PY + 62, 5, unreadCount > 0 ? COL.gold : COL.dim, false);
-  txt('Mouse wheel / ↑↓ to scroll', PX + PW - 22, PY + 62, 5, '#b8a374', false, 'right');
-
-  const latestPreviewText = previewFootnote
-    ? previewFootnote.text.replace(/^\d+\.\s*/, '')
-    : 'No recovered marginalia yet. Continue the round and the archive will begin answering back.';
-  const focusedPreviewText = focusedFootnote ? focusedFootnote.text.replace(/^\d+\.\s*/, '') : latestPreviewText;
-  const deskH = 74;
-  rect(PX + 18, PY + 78, PW - 36, deskH, 'rgba(200,168,75,0.08)', 8, unreadCount > 0 ? 'rgba(255,215,0,0.3)' : 'rgba(200,168,75,0.18)', unreadCount > 0 ? 2 : 1);
-  txt(focusedFootnote ? 'CURRENTLY OPEN' : unreadCount > 0 ? 'LATEST UNREAD ENTRY' : 'LATEST FILED ENTRY', PX + 32, PY + 92, 4.5, focusedFootnote ? COL.cyan : unreadCount > 0 ? COL.gold : '#b8a374', false, 'left');
-  txt((focusedFootnote || previewFootnote) ? `#${(focusedFootnote || previewFootnote).id.toString().padStart(2, '0')}` : 'ARCHIVE IDLE', PX + PW - 32, PY + 92, 4.5, (focusedFootnote || previewFootnote) ? COL.cyan : COL.dim, false, 'right');
-  txt(wrapLines(focusedPreviewText, 70)[0] || '', PX + 32, PY + 108, 4.5, '#d4d8dd', false, 'left');
-  if (focusedFootnote) {
-    txt(focusedFootnoteIsUnread ? 'OPEN NOW • CLICK AGAIN OR PRESS ENTER TO FILE THIS ENTRY' : 'OPEN FILE • PRESS L TO JUMP TO THE MOST RELEVANT ENTRY', PX + 32, PY + 122, 4.5, focusedFootnoteIsUnread ? COL.gold : '#b8a374', false, 'left');
-    txt(focusedFootnoteIsUnread ? 'Unread state remains until you deliberately file it.' : 'This file is already cleared from the unread stack.', PX + 32, PY + 136, 4.5, focusedFootnoteIsUnread ? '#d4c27e' : '#8c9298', false, 'left');
-  } else {
-    txt(unreadCount > 0 ? 'Select a file once to open it. Select it again to file it.' : 'Newest filed material is staged here for review.', PX + 32, PY + 122, 4.5, '#b8a374', false, 'left');
-    txt(unreadCount > 0 ? 'Unread material stays marked until you deliberately clear each entry.' : 'Press LATEST to jump to the newest recovered note.', PX + 32, PY + 136, 4.5, '#8c9298', false, 'left');
+  const { list, most } = footnotePage(), unread = getUnreadArchitectFootnoteIds(), { x, y, w, h, px, step } = NOTES, by = st.footnoteLedgerScroll = clamp(st.footnoteLedgerScroll || 0, 0, most);
+  page("THE ARCHITECT'S FOOTNOTES", '#e6c766', `${list.length} of ${ARCHITECT_FOOTNOTES.length} found`, unread.length ? `${unread.length} new` : 'all read');
+  small('What he writes in the margins of a run. A click files a new one as read.', W / 2, 64, 19, '#c4b083', 'center'); plate(x, y, w, h, '#c8a84b', 'rgba(24,17,8,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
+  for (const at of list) {
+    const top = y + at.y - by, { id } = at.note, fresh = unread.includes(id), marked = st.footnoteLedgerFocusId === id; if (top + at.h < y || top > y + h) continue;
+    rect(x + 10, top, w - 40, at.h, marked ? 'rgba(200,168,75,.2)' : 'rgba(255,255,255,.045)', 6, marked ? '#e6c766' : fresh ? 'rgba(230,199,102,.55)' : 'rgba(255,255,255,.1)', 1.5);
+    small(`No. ${id}`, x + 24, top + 15, 20, '#e6c766'); if (fresh) small('NEW', x + w - 44, top + 15, 20, COL.cyan, 'right'); at.lines.forEach((line, i) => small(line, x + 24, top + 37 + i * step, px, '#e9e0cc'));
+    const from = Math.max(top, y), to = Math.min(top + at.h, y + h); UI.area(x + 10, from, w - 40, to - from, () => readFootnote(id));
   }
-
-  rect(viewX, viewY, viewW, viewH, 'rgba(0,0,0,0.38)', 8, 'rgba(200,168,75,0.14)', 1);
-
-  X.save();
-  X.beginPath();
-  X.rect(viewX, viewY, viewW, viewH);
-  X.clip();
-
-  const baseY = viewY + 14 - (st.footnoteLedgerScroll || 0);
-  if (!footnotes.length) {
-    txt('No unlocked footnotes yet.', W / 2, viewY + viewH / 2 - 8, 7, COL.dim, false);
-    txt('Keep playing, and the margins will begin speaking.', W / 2, viewY + viewH / 2 + 16, 5, '#8c9298', false);
-  } else {
-    const unreadIds = new Set(getUnreadArchitectFootnoteIds());
-    let y = baseY;
-    footnotes.forEach((footnote, index) => {
-      const lines = wrapLines(footnote.text, 62);
-      const actionHintLines = [];
-      const isUnread = unreadIds.has(footnote.id);
-      const isFocused = st.footnoteLedgerFocusId === footnote.id;
-      if (isFocused && isUnread) actionHintLines.push('OPEN NOW — CLICK AGAIN OR PRESS ENTER TO FILE');
-      else if (isFocused) actionHintLines.push('OPEN FILE — ALREADY FILED');
-      else if (isUnread) actionHintLines.push('CLICK TO OPEN');
-      const entryH = 28 + Math.max(1, lines.length) * 14 + 14 + (actionHintLines.length ? 16 : 0);
-      const entryY = y;
-      const visible = entryY + entryH >= viewY && entryY <= viewY + viewH;
-
-      if (visible) {
-        rect(viewX + 10, entryY, viewW - 32, entryH, isFocused ? 'rgba(79,195,247,0.08)' : index % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.02)', 6, isFocused ? 'rgba(79,195,247,0.48)' : isUnread ? 'rgba(255,215,0,0.28)' : 'rgba(79,195,247,0.08)', isFocused ? 2 : isUnread ? 2 : 1);
-        txt(`#${footnote.id.toString().padStart(2, '0')}`, viewX + 26, entryY + 14, 6, COL.gold, false, 'left');
-        if (isUnread) txt('NEW', viewX + viewW - 136, entryY + 14, 5, COL.gold, false, 'right');
-        if (isFocused) txt('OPEN', viewX + viewW - 88, entryY + 14, 5, COL.cyan, false, 'right');
-        txt('ARCHITECT', viewX + viewW - 48, entryY + 14, 5, COL.cyan, false, 'right');
-        lines.forEach((line, lineIndex) => {
-          txt(line, viewX + 26, entryY + 34 + lineIndex * 14, 5, '#d4d8dd', false, 'left');
-        });
-        if (actionHintLines.length) {
-          txt(actionHintLines[0], viewX + 26, entryY + entryH - 12, 4.25, isFocused && isUnread ? COL.gold : isFocused ? '#8c9298' : '#b8a374', false, 'left');
-        }
-      }
-
-      y += entryH + entryGap;
-    });
-  }
-  X.restore();
-
-  if (maxScroll > 0) {
-    const trackX = PX + PW - 18;
-    const trackY = viewY + 10;
-    const trackH = viewH - 20;
-    const thumbH = Math.max(26, trackH * (viewH / Math.max(viewH, contentH)));
-    const thumbY = trackY + ((trackH - thumbH) * ((st.footnoteLedgerScroll || 0) / maxScroll));
-    rect(trackX, trackY, 6, trackH, 'rgba(255,255,255,0.08)', 3);
-    rect(trackX, thumbY, 6, thumbH, 'rgba(255,215,0,0.8)', 3);
-  }
-
-  // USER-PLAYTEST-FIX — buttons raised clear of the panel edge; the ESC hint sits
-  // in its own strip below them in a readable gold instead of near-black.
-  const btnY = PY + PH - 44;
-  drawButton(PX + 18, btnY, 132, 24, '↑  SCROLL', true, COL.cyan);
-  drawButton(PX + 160, btnY, 132, 24, '↓  SCROLL', true, COL.cyan);
-  drawButton(PX + 302, btnY, 132, 24, 'LATEST', true, unreadCount > 0 ? COL.gold : '#b8a374');
-  drawButton(PX + PW - 126, btnY, 108, 24, 'BACK', true, '#8a6e2a');
-  txt(unreadCount > 0 ? 'ESC returns • OPEN ONCE, FILE ON SECOND CLICK / ENTER' : 'ESC returns • LATEST jumps to newest file', W / 2, PY + PH - 10, 4.5, '#c8a84b', false);
+  X.restore(); if (!list.length) { small('The margins are empty.', W / 2, 270, 26, COL.pale, 'center'); small('Play a hole, and he will begin.', W / 2, 298, 20, COL.mute, 'center'); }
+  if (most > 0) { const long = Math.max(30, h * h / (most + h)); rect(x + w - 20, y + 8, 7, h - 16, 'rgba(255,255,255,.1)', 3); rect(x + w - 20, y + 8 + (h - 16 - long) * by / most, 7, long, '#e6c766', 3); }
+  UI.button(34, 502, 90, 32, 'UP', () => { scrollFootnotes(-220); playClick(); }, { px: 21, off: by <= 0, color: COL.cyan }); UI.button(132, 502, 90, 32, 'DOWN', () => { scrollFootnotes(220); playClick(); }, { px: 21, off: by >= most, color: COL.cyan });
+  UI.button(566, 502, 150, 32, unread.length ? 'NEXT NEW ONE' : 'NEWEST', () => { showLatestFootnote(); playClick(); }, { px: 21, off: !list.length, color: '#e6c766', key: 'l' }); if (st.footnoteLedgerFocusId != null) UI.hot(' |Enter', () => readFootnote(st.footnoteLedgerFocusId)); backButton();
 }
 
-function clickFootnoteLedger(mx, my) {
-  const metrics = clampFootnoteLedgerScroll();
-  const { PX, PY, PW, PH, viewX, viewY, viewW, viewH, footnotes, entryGap } = metrics;
-  const btnY = PY + PH - 44; // USER-PLAYTEST-FIX — matches raised button row
-
-  if (mx > PX + 18 && mx < PX + 150 && my > btnY && my < btnY + 24) {
-    scrollFootnoteLedger(-110);
-    playClick();
-    return true;
-  }
-  if (mx > PX + 160 && mx < PX + 292 && my > btnY && my < btnY + 24) {
-    scrollFootnoteLedger(110);
-    playClick();
-    return true;
-  }
-  if (mx > PX + 302 && mx < PX + 434 && my > btnY && my < btnY + 24) {
-    const focused = focusLatestUnreadArchitectFootnote() || focusLatestArchitectFootnote();
-    if (focused) playClick();
-    return true;
-  }
-  if (mx > PX + PW - 126 && mx < PX + PW - 18 && my > btnY && my < btnY + 24) {
-    transitionTo('menu');
-    playClick();
-    return true;
-  }
-  if (mx < PX || mx > PX + PW || my < PY || my > PY + PH) {
-    transitionTo('menu');
-    playClick();
-    return true;
-  }
-
-  if (mx >= viewX && mx <= viewX + viewW && my >= viewY && my <= viewY + viewH) {
-    let y = viewY + 14 - (st.footnoteLedgerScroll || 0);
-    const unreadIds = new Set(getUnreadArchitectFootnoteIds());
-    for (let i = 0; i < footnotes.length; i++) {
-      const footnote = footnotes[i];
-      const lines = wrapLines(footnote.text, 62);
-      const isUnread = unreadIds.has(footnote.id);
-      const isFocused = st.footnoteLedgerFocusId === footnote.id;
-      const entryH = 28 + Math.max(1, lines.length) * 14 + 14 + ((isFocused || isUnread) ? 16 : 0);
-      const entryY = y;
-      const entryX = viewX + 10;
-      const entryW = viewW - 32;
-      if (mx >= entryX && mx <= entryX + entryW && my >= entryY && my <= entryY + entryH) {
-        if (isFocused) {
-          const didMarkRead = markArchitectFootnoteRead(footnote.id);
-          clearFootnoteLedgerFocus();
-          const focused = focusLatestUnreadArchitectFootnote() || focusLatestArchitectFootnote();
-          if (didMarkRead || focused) playClick();
-        } else {
-          const focused = jumpFootnoteLedgerToId(footnote.id, 'center');
-          if (focused) playClick();
-        }
-        return true;
-      }
-      y += entryH + (i < footnotes.length - 1 ? entryGap : 0);
-    }
-  }
-
-  return true;
-}
-
-// CS-10 PERF: hoisted the terminal-screen suppression set so drawArchitectFootnote
-// (called every frame from drawScreen) no longer rebuilds an 8-element array + runs
-// a linear .includes() each frame. Same screens suppressed as before.
-const FOOTNOTE_SUPPRESS_SCREENS = new Set([
-  'boot', SCREEN.FOOTNOTES, SCREEN.MAIN_MENU, SCREEN.EPILOGUE, SCREEN.IPO,
-  'spoon_ceremony', 'credits', 'gameover'
-]);
-
-function drawArchitectFootnote() {
-  if (!st.currentFootnote || FOOTNOTE_SUPPRESS_SCREENS.has(st.screen)) return;
-  const life = Math.min(1.0, st.footnoteTimer, ARCHITECT_FOOTNOTE_DISPLAY_TIME - st.footnoteTimer);
-  const alpha = clamp(life * 2, 0, 1);
-  const lines = wrapLines(st.currentFootnote.text, 90).slice(0, 6);
-  const boxW = W - 40;
-  const boxH = 22 + lines.length * 12;
-  const boxX = 20;
-  const boxY = H - boxH - 10;
-
-  X.save();
-  X.globalAlpha = alpha * 0.92;
-  rect(boxX, boxY, boxW, boxH, 'rgba(0,0,0,0.82)', 6, 'rgba(255,215,0,0.18)', 1);
-  txt(`ARCHITECT FOOTNOTE #${st.currentFootnote.id}`, W / 2, boxY + 10, 5.5, COL.cyan, false);
-  lines.forEach((line, idx) => txt(line, W / 2, boxY + 24 + idx * 12, 5, COL.dim, false));
-  X.restore();
-}
-
-function getArchitectDeskCardRect() {
-  // USER-PLAYTEST-FIX — slightly smaller and pushed right so it never brushes the menu grid
-  return { x: W - 172, y: 190, w: 156, h: 146 };
-}

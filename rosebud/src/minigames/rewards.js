@@ -53,69 +53,30 @@ const VARIANT_STANDING_REWARDS = {
 // Which pivot_roulette narratives read as hype/contrarian vs grounded.
 const PIVOT_ROULETTE_HYPE_IDS = new Set(['rock', 'paper']); // AI DIRT, CRYPTO
 
-// SAAS ('scissors') = grounded/locally-coherent.
-// GP-8-EXT / FINAL: short themed Ledger notes so the variant's faction
-// consequence is visible in the Ledger overlay, not just the field popup.
+// What the Ledger remembers about it.
 const VARIANT_LEDGER_NOTES = {
   rise: 'The Ledger warms to thy rebrand.',
   fall: 'The Ledger frowns; thy rebrand is duly noted.'
 };
 
+/** The three reskins move the factions: once a game, and once a hole however often they are played. */
 function applyVariantFactionReward(mini, won) {
-  if (!mini || mini._variantRewardApplied) return;
-  const variant = mini.variant;
-  const cfg = VARIANT_STANDING_REWARDS[variant];
-  if (!cfg) return; // base game — no variant consequence
+  const cfg = mini && VARIANT_STANDING_REWARDS[mini.variant];
+  if (!cfg || mini._variantRewardApplied) return;
+  mini._variantRewardApplied = true;
+  if (!firstThisHole(`variant:${mini.variant}`)) return;
 
-  let branch;
-  // GP-8-EXT / POLISH: track whether the branch reads as a "positive" outcome so
-  // the popup color matches the actual branch (pivot_roulette keys off narrative,
-  // not win/loss, so we can't just reuse `won` for the color).
-  let positive = won;
-  if (variant === 'pivot_roulette') {
-    const hype = mini._lastPivotChoiceId ? PIVOT_ROULETTE_HYPE_IDS.has(mini._lastPivotChoiceId) : won;
-    branch = hype ? cfg.hype : cfg.grounded;
-    positive = hype; // hype pivots pop gold-green; grounded reads as the softer path
-  } else {
-    branch = won ? cfg.win : cfg.loss;
-  }
-  if (!branch) return;
-
-  mini._variantRewardApplied = true; // idempotent: never double-apply
-
-  let primaryKey = null, primaryDelta = 0;
-  if (branch.standings) {
-    for (const key in branch.standings) {
-      const d = branch.standings[key];
-      adjustStanding(key, d);
-      if (Math.abs(d) > Math.abs(primaryDelta)) { primaryKey = key; primaryDelta = d; } // GP-8-EXT / FINAL: track biggest swing
-    }
-  }
-  if (branch.stats) {
-    for (const key in branch.stats) applyStatChange(key, branch.stats[key]);
-  }
-  if (branch.popup) addPopup(branch.popup, W / 2, 214, positive ? COL.grn : COL.ora, 6, 4.2); // GP-8-EXT / POLISH: color by actual branch
-  // GP-8-EXT / FINAL: surface the biggest standing swing in the Ledger overlay queue.
-  if (primaryKey && Array.isArray(st.ledgerPopups)) {
-    st.ledgerPopups.push({
-      faction: primaryKey,
-      delta: primaryDelta,
-      flavor: primaryDelta > 0 ? VARIANT_LEDGER_NOTES.rise : VARIANT_LEDGER_NOTES.fall,
-      life: 3.5, maxLife: 3.5
-    });
-  }
+  // The pivot goes by the story that was told, the other two by how the game went.
+  const hype = mini._lastPivotChoiceId ? PIVOT_ROULETTE_HYPE_IDS.has(mini._lastPivotChoiceId) : won, good = mini.variant === 'pivot_roulette' ? hype : won;
+  const branch = mini.variant === 'pivot_roulette' ? (hype ? cfg.hype : cfg.grounded) : won ? cfg.win : cfg.loss;
+  let most = ''; for (const key in branch.standings) { adjustStanding(key, branch.standings[key]); if (!most || Math.abs(branch.standings[key]) > Math.abs(branch.standings[most])) most = key; }
+  for (const key in branch.stats) applyStatChange(key, branch.stats[key]);
+  if (most) { const delta = branch.standings[most]; st.ledgerNotes[most] = { delta, text: delta > 0 ? VARIANT_LEDGER_NOTES.rise : VARIANT_LEDGER_NOTES.fall }; st.ledgerLast = most; }
+  sayLine(branch.popup, good ? COL.grn : COL.ora);
 }
 
-// Fix: endChaos — getPerformance() returns object, extract scalar score
+/** The score, 0 … 100, back out of a performance: the exact way back from scoreToPerformance(). */
 function perfToScalar(perf) {
   if (typeof perf === 'number') return clamp(perf, 0, 100);
-  if (perf && typeof perf === 'object') {
-    // Reverse-engineer a 0-100 score from the performance contract
-    // angleDeviation near 0 = good, powerBoost > 0 = good, chaosFactor near 0 = good
-    const aimScore = clamp(100 - Math.abs(perf.angleDeviation || 0) * 4, 0, 100);
-    const powerScore = clamp(50 + (perf.powerBoost || 0) * 166, 0, 100);
-    const chaosScore = clamp(100 - (perf.chaosFactor || 0) * 100, 0, 100);
-    return (aimScore * 0.35 + powerScore * 0.35 + chaosScore * 0.30);
-  }
-  return 50;
+  return perf && typeof perf.chaosFactor === 'number' ? clamp(100 - perf.chaosFactor * 100, 0, 100) : 50;
 }

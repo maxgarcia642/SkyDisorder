@@ -1,371 +1,184 @@
-// SkyDisorder — The team: job fair, bench, training.
+// SkyDisorder — The team: the job fair, the bench, the training camp.
+
+const TEAM_MOST = 4, BENCH_MOST = 6;
 
 function initTeam() {
   st.roster = ['bentonville_chad', 'fayetteville_fran', 'burnout_becky'];
   st.bench = [];
   st.teamStats = {};
-  for (const id of st.roster) {
-    st.teamStats[id] = { stamina: 100, morale: 75, loyalty: 50 };
-  }
+  for (const id of st.roster) st.teamStats[id] = { stamina: 100, morale: 75, loyalty: 50 };
 }
 
 function adjustTeamMorale(delta) {
   for (const id of [...st.roster, ...st.bench]) {
-    if (!st.teamStats[id]) continue;
-    st.teamStats[id].morale = clamp(st.teamStats[id].morale + delta, 0, 100);
+    const t = st.teamStats[id]; if (t) t.morale = clamp(t.morale + delta, 0, 100);
   }
 }
 
+// ── hiring, benching, letting go ─────────────────────────────────────────────────────────
+/** Nine people who are looking for work. Those who came out of the player's own uploads stand in front, four at most. */
 function refreshJobOffers() {
-  const allIds = Object.keys(ARCHETYPE_STATS);
-  const taken = new Set([...st.roster, ...st.bench, ...st.discovered.hires.map(h => h.id)]);
-  const pool = allIds.filter(id => !taken.has(id));
-  pool.sort(() => Math.random() - 0.5);
-  // USER-PLAYTEST-FIX — 9 offers fill the full 3×3 fair (scrollable), and the
-  // voice line is cached per offer: it was re-randomized EVERY FRAME, which is
-  // what made the grey text "glitch out" unreadably.
-  st.jobOffers = pool.slice(0, 9).map(id => ({
+  const taken = new Set([...st.roster, ...st.bench]), own = new Set(st.discovered.hires.map(h => h.id));
+  const pool = Object.keys(ARCHETYPE_STATS).filter(id => !taken.has(id)).sort(() => Math.random() - 0.5);
+  st.jobOffers = [...pool.filter(id => own.has(id)).slice(0, 4), ...pool.filter(id => !own.has(id))].slice(0, 9).map(id => ({
     id,
     cost: ARCHETYPE_STATS[id].hireCost,
     signingBonus: Math.random() < 0.3 ? 200 + Math.floor(Math.random() * 350) : 0,
     line: getJobOfferLine(id),
   }));
-  st.jobFairScroll = 0;
-}
-
-// USER-PLAYTEST-FIX — scroll support so the third fair row is reachable
-function clampJobFairScroll() {
-  const rows = Math.ceil(st.jobOffers.length / 3);
-  const contentH = rows * 180;
-  const viewH = 412; // cards visible between y≈88 and y≈500
-  const maxScroll = Math.max(0, contentH - viewH);
-  st.jobFairScroll = clamp(st.jobFairScroll || 0, 0, maxScroll);
-  return { maxScroll, contentH, viewH };
 }
 
 function hireCharacter(id, cost, signingBonus = 0) {
-  if (st.money < cost) {
-    addPopup('CAN\'T AFFORD', W / 2, H / 2, COL.red, 12);
-    playFail();
-    return;
-  }
-  if (st.roster.length >= 4 && st.bench.length >= 6) {
-    addPopup('TEAM FULL', W / 2, H / 2, COL.red, 12);
-    playFail();
-    return;
-  }
-  st.money -= cost;
-  st.money += signingBonus;
-  if (st.roster.length < 4) st.roster.push(id);
-  else st.bench.push(id);
+  const who = ARCHETYPE_STATS[id], waits = st.roster.length >= TEAM_MOST;
+  const no = !who ? 'Nobody by that name' : st.money <= cost ? `Not enough cash for ${who.name}` : waits && st.bench.length >= BENCH_MOST ? 'The team is full. Let somebody go at the bench first' : '';
+  if (no) { sayLine(no, COL.red); playFail(); return; }
+  st.money += signingBonus - cost;
+  (waits ? st.bench : st.roster).push(id);
   st.teamStats[id] = { stamina: 100, morale: 75, loyalty: 55 };
-  addPopup(`HIRED: ${ARCHETYPE_STATS[id].name}`, W / 2, H / 2 - 20, COL.grn, 13);
-  addPopup(getArchetypeVoiceLine(id, 'brag'), W / 2, H / 2 + 10, COL.cyan, 8, 4.2);
-  if (signingBonus > 0) addPopup(`+$${signingBonus} signing bonus`, W / 2, H / 2 + 34, COL.gold, 10);
-  addBurst(W / 2, H / 2 + 20, COL.grn, 14);
-  playSuccess();
-  refreshJobOffers();
-  saveRun();
+  st.jobOffers = st.jobOffers.filter(o => o.id !== id);
+  sayLine(`${who.name} joins${waits ? ' and waits on the bench' : ''}. "${getArchetypeVoiceLine(id, 'brag')}"`, COL.grn);
+  playSuccess(); saveRun();
 }
 
+/** The first of the team swings. */
+function letSwing(index) {
+  if (index < 1 || index >= st.roster.length) return;
+  st.roster.unshift(st.roster.splice(index, 1)[0]);
+  sayLine(`${ARCHETYPE_STATS[st.roster[0]].name} takes the club`, COL.yel); playClick(); saveRun();
+}
 function moveRosterToBench(index) {
-  if (index < 0 || index >= st.roster.length || st.bench.length >= 6) return;
-  const id = st.roster.splice(index, 1)[0];
-  st.bench.push(id);
-  addPopup(`${ARCHETYPE_STATS[id].name} benched`, W / 2, 170, COL.ora, 10);
-  playClick();
-  saveRun();
+  if (index < 0 || index >= st.roster.length || st.bench.length >= BENCH_MOST) return;
+  if (st.roster.length === 1) { sayLine('Somebody has to swing. Activate another first', COL.red); playFail(); return; }
+  const id = st.roster.splice(index, 1)[0]; st.bench.push(id);
+  sayLine(`${ARCHETYPE_STATS[id].name} sits down`, COL.ora); playClick(); saveRun();
 }
-
 function moveBenchToRoster(index) {
-  if (index < 0 || index >= st.bench.length || st.roster.length >= 4) return;
-  const id = st.bench.splice(index, 1)[0];
-  st.roster.push(id);
-  addPopup(`${ARCHETYPE_STATS[id].name} activated`, W / 2, 170, COL.grn, 10);
-  playClick();
-  saveRun();
+  if (index < 0 || index >= st.bench.length || st.roster.length >= TEAM_MOST) return;
+  const id = st.bench.splice(index, 1)[0]; st.roster.push(id);
+  sayLine(`${ARCHETYPE_STATS[id].name} is back on the team`, COL.grn); playClick(); saveRun();
 }
-
 function fireBenchCharacter(index) {
   if (index < 0 || index >= st.bench.length) return;
-  const id = st.bench.splice(index, 1)[0];
-  delete st.teamStats[id];
-  addPopup(`🔥 ${ARCHETYPE_STATS[id].name} fired`, W / 2, 170, COL.red, 11);
+  const id = st.bench.splice(index, 1)[0], { name } = ARCHETYPE_STATS[id]; delete st.teamStats[id];
   if (Math.random() < 0.25) {
-    const damages = 400 + Math.floor(Math.random() * 1400);
-    st.money -= damages;
-    addPopup(`⚖️ lawsuit: -$${damages}`, W / 2, 196, COL.ora, 10);
-    playFail();
-  } else {
-    playClick();
-  }
+    const damages = Math.round((400 + Math.random() * 1400) * purseScale() / 10) * 10; st.money -= damages;
+    sayLine(`${name} is let go, and sues. The settlement: ${dollars(-damages)}`, COL.red); playFail();
+  } else { sayLine(`${name} is let go, with a handshake and a tote bag`, COL.ora); playClick(); }
   saveRun();
 }
 
+/** After a hole: the one who swung is tired, everybody else has rested. */
 function updateTeamAfterHole(result) {
-  const active = st.roster[0];
-  if (!active || !st.teamStats[active]) return;
-  const t = st.teamStats[active];
-  const moraleDelta = result === 'great' ? 7 : result === 'good' ? 3 : result === 'bad' ? -7 : -12;
-  const staminaDelta = result === 'great' ? -6 : result === 'good' ? -9 : result === 'bad' ? -14 : -18;
-  t.morale = clamp(t.morale + moraleDelta, 0, 100);
-  t.stamina = clamp(t.stamina + staminaDelta, 0, 100);
+  const active = st.roster[0], t = active && st.teamStats[active]; if (!t) return;
+  const shoes = st.equipment.some(e => e.id === 'shoes' && e.equipped), who = ARCHETYPE_STATS;
+  t.morale = clamp(t.morale + { great: 7, good: 3, bad: -4, terrible: -8 }[result], 0, 100);
+  t.stamina = clamp(t.stamina - { great: 6, good: 8, bad: 11, terrible: 14 }[result] * (shoes ? 0.6 : 1), 0, 100);
+  const rest = (ids, by) => { for (const id of ids) { const r = st.teamStats[id]; if (r) { r.stamina = clamp(r.stamina + by * (shoes ? 1.5 : 1), 0, 100); r.morale = clamp(r.morale + 2, 0, 100); } } };
+  rest(st.roster.slice(1), 12); rest(st.bench, 24);
 
-  for (const id of st.bench) {
-    const bt = st.teamStats[id];
-    if (!bt) continue;
-    bt.stamina = clamp(bt.stamina + 24, 0, 100);
-    bt.morale = clamp(bt.morale + 2, 0, 100);
+  if (t.stamina <= 10) {                                                       // the freshest of the others takes over
+    const strength = (id) => st.teamStats[id]?.stamina || 0, fresh = [...st.roster.slice(1), ...st.bench].filter(id => strength(id) > 30).sort((a, b) => strength(b) - strength(a))[0];
+    if (fresh) {
+      const i = st.roster.indexOf(fresh); if (i > 0) st.roster[i] = active; else st.bench[st.bench.indexOf(fresh)] = active;
+      st.roster[0] = fresh; sayLine(`${who[active].name} is worn out. ${who[fresh].name} takes the club`, COL.cyan);
+    }
   }
-
-  if (t.stamina <= 0 && st.bench.length > 0) {
-    const reserve = st.bench.shift();
-    st.bench.push(active);
-    st.roster[0] = reserve;
-    addPopup(`${ARCHETYPE_STATS[reserve].name} subbed in`, W / 2, 160, COL.cyan, 10);
-  }
-
-  if (t.morale < 18 && Math.random() < (18 - t.morale) / 45) {
-    const quitType = ['rage', 'silent', 'linkedin'][Math.floor(Math.random() * 3)];
-    const quitMsg = quitType === 'rage' ? 'rage quit' : quitType === 'silent' ? 'ghosted the org chart' : 'took a better LinkedIn offer';
-    const idx = st.roster.indexOf(active);
-    if (idx >= 0) st.roster.splice(idx, 1);
-    delete st.teamStats[active];
-    addPopup(`${ARCHETYPE_STATS[active].name} ${quitMsg}!`, W / 2, 145, COL.red, 11);
-    if (st.bench.length > 0) st.roster.push(st.bench.shift());
+  if (t.morale < 18 && st.roster.length + st.bench.length > 1 && Math.random() < (18 - t.morale) / 45) {
+    st.roster = st.roster.filter(id => id !== active); st.bench = st.bench.filter(id => id !== active); delete st.teamStats[active];
+    if (!st.roster.length) st.roster.push(st.bench.shift());
+    sayLine(`${who[active].name} ${pickRandom(['rage quit', 'ghosted the org chart', 'took a better offer'])}!`, COL.red);
   }
 }
 
-function drawTeamMiniHud() {
-  if (!st.runActive || st.roster.length === 0) return;
-  const active = st.roster[0];
-  const t = st.teamStats[active];
-  if (!t) return;
-  rect(560, 458, 176, 44, 'rgba(0,0,0,0.65)', 6, COL.teal, 1);
-  txt(ARCHETYPE_STATS[active].name.split(' ')[0], 650, 472, 6, COL.grn, false);
-  txt(ARCHETYPE_STATS[active].role, 650, 486, 5, COL.dim, false);
-  rect(570, 492, 70, 6, '#333', 3);
-  rect(570, 492, 70 * (t.stamina / 100), 6, t.stamina > 50 ? COL.grn : t.stamina > 20 ? COL.ora : COL.red, 3);
-  rect(650, 492, 70, 6, '#333', 3);
-  rect(650, 492, 70 * (t.morale / 100), 6, t.morale > 50 ? COL.cyan : t.morale > 20 ? COL.ora : COL.red, 3);
+// ── the job fair ─────────────────────────────────────────────────────────────────────────
+/** A picture, or the first letter for somebody who has none. */
+function drawFaceOf(id, x, y, s, edge) {
+  const who = ARCHETYPE_STATS[id], img = faceOf(id); GolfHud.face(img, x, y, s, edge || who.accent);
+  if (!img) { rect(x + 2, y + 2, s - 4, s - 4, who.color, 4); small(who.name[0], x + s / 2, y + s / 2, s * 0.9, who.accent, 'center'); }
 }
-
 function drawJobFair() {
-  rect(0, 0, W, H, 'rgba(0,0,0,0.94)');
-  panel(30, 20, W - 60, H - 40, '🎪 JOB FAIR');
-  txt(`Cash $${Math.floor(st.money).toLocaleString()}`, W - 46, 52, 6, COL.grn, false, 'right'); // USER-PLAYTEST-FIX — right-aligned
-  txt('Hire the Ozark Ambition Corridor\'s finest archetypes.', 46, 54, 5.5, '#a8b4c0', false, 'left'); // canon-safe region name
-  if (st.jobOffers.length === 0) refreshJobOffers();
-  const { maxScroll } = clampJobFairScroll();
-  const scroll = st.jobFairScroll || 0;
-
-  X.save();
-  X.beginPath();
-  X.rect(34, 66, W - 68, 438);
-  X.clip();
-  for (let i = 0; i < st.jobOffers.length; i++) {
-    const offer = st.jobOffers[i];
-    const card = ARCHETYPE_STATS[offer.id];
-    const x = 42 + (i % 3) * 225;
-    const y = 88 + Math.floor(i / 3) * 180 - scroll; // USER-PLAYTEST-FIX — scrollable rows
-    if (y + 150 < 66 || y > 504) continue;
-    rect(x, y, 205, 150, 'rgba(0,0,0,0.52)', 8, card.accent, 2);
-    rect(x + 12, y + 14, 48, 48, card.color, 8, card.accent, 2);
-    txt(card.name.split(' ')[0], x + 36, y + 38, 7, '#111', false);
-    txt(card.name, x + 112, y + 20, 6, COL.yel, false);
-    txt(`${card.role} • Base ${card.base}`, x + 112, y + 38, 5, COL.cyan, false);
-    // USER-PLAYTEST-FIX — stable cached line (was re-rolled every frame = "glitching")
-    wrapLines(offer.line || ARCHETYPE_STATS[offer.id].quote, 26).slice(0, 2).forEach((line, idx) => txt(line, x + 102, y + 66 + idx * 13, 4.4, '#b9c6d2', false));
-    txt(`Hire $${offer.cost}`, x + 72, y + 116, 7, COL.gold, false);
-    if (offer.signingBonus > 0) txt(`+$${offer.signingBonus} bonus`, x + 72, y + 132, 5, COL.grn, false);
-    drawButton(x + 118, y + 105, 70, 30, 'HIRE', st.money >= offer.cost, st.money >= offer.cost ? COL.grn : '#666');
-  }
-  X.restore();
-
-  if (maxScroll > 0) {
-    const trackY = 74, trackH = 424;
-    const thumbH = Math.max(30, trackH * (424 / (424 + maxScroll)));
-    const thumbY = trackY + (trackH - thumbH) * (scroll / maxScroll);
-    rect(W - 40, trackY, 6, trackH, 'rgba(255,255,255,0.08)', 3);
-    rect(W - 40, thumbY, 6, thumbH, 'rgba(255,215,0,0.75)', 3);
-    txt('Mouse wheel / ↑↓ to scroll', W / 2, 512, 4.5, '#8ea2b8', false);
-  }
-
-  drawButton(44, H - 46, 160, 28, 'REFRESH $500', st.money >= 500, COL.ora);
-  drawButton(W / 2 - 70, H - 46, 140, 28, '← BACK', true, '#888');
+  if (firstThisHole('fair') || !st.jobOffers.length) refreshJobOffers();                                              // new faces after every hole
+  page('JOB FAIR', COL.gold, `team ${st.roster.length} of ${TEAM_MOST}, bench ${st.bench.length} of ${BENCH_MOST}`, dollars(st.money));
+  st.jobOffers.forEach((offer, i) => {
+    const who = ARCHETYPE_STATS[offer.id], x = 34 + (i % 3) * 229, y = 62 + Math.floor(i / 3) * 145, can = st.money > offer.cost;
+    rect(x, y, 222, 138, 'rgba(255,255,255,.05)', 8, who.accent, 1.5); drawFaceOf(offer.id, x + 8, y + 8, 50);
+    small(who.name, x + 66, y + 17, 19, COL.yel); small(who.role, x + 66, y + 34, 16, COL.cyan);
+    small('skill', x + 66, y + 51, 15, COL.mute); GolfHud.bar(x + 100, y + 48, 84, who.base / 100, GolfHud.health(who.base)); small(String(who.base), x + 214, y + 51, 17, '#fff', 'right');
+    const quote = offer.line || who.quote, long = wrapLines(quote, Math.floor(204 / (16 * readWide))).length > 3; smallWrap(quote, x + 10, y + (long ? 68 : 72), long ? 15 : 16, 206, COL.pale, 'left', long ? 4 : 3, long ? 12.5 : 14.5);
+    small(dollars(offer.cost), x + 10, y + 121, 21, can ? COL.gold : COL.red); if (offer.signingBonus) small(`brings ${dollars(offer.signingBonus)}`, x + 64, y + 122, 15, COL.grn);
+    UI.button(x + 140, y + 111, 74, 23, 'HIRE', () => hireCharacter(offer.id, offer.cost, offer.signingBonus), { px: 20, on: can, off: !can, color: COL.grn, key: String(i + 1) });
+  });
+  if (!st.jobOffers.length) small('Everybody in Quillhaven already works here.', W / 2, 260, 24, COL.pale, 'center');
+  UI.button(34, 502, 190, 32, 'OTHERS, FOR $500', () => { if (st.money <= 500) { playFail(); return; } st.money -= 500; refreshJobOffers(); playClick(); saveRun(); }, { px: 20, off: st.money <= 500, color: COL.ora, key: 'r' });
+  small('skill widens the green zone', W - 38, 518, 18, COL.mute, 'right'); backButton();
 }
 
+// ── the bench ────────────────────────────────────────────────────────────────────────────
+const TALK = { id: '', text: '', until: 0 };
+/** One of them says something, and somebody else a few seconds later. */
+function benchTalk() {
+  const all = [...st.roster, ...st.bench]; if (!all.length) return '';
+  if (st.time > TALK.until || !all.includes(TALK.id)) Object.assign(TALK, { id: pickRandom(all), until: st.time + 7 }), TALK.text = `${ARCHETYPE_STATS[TALK.id].name}: "${getBenchVoiceLine(TALK.id)}"`;
+  return TALK.text;
+}
 function drawBench() {
-  rect(0, 0, W, H, 'rgba(0,0,0,0.94)');
-  panel(26, 18, W - 52, H - 36, '🔄 TEAM BENCH');
-  txt('Roster takes the heat. Bench recovers stamina each cleared hole.', W / 2, 52, 6, '#a8b4c0', false);
-
-  txt('ACTIVE ROSTER', 132, 82, 7, COL.grn, false);
-  for (let i = 0; i < 4; i++) {
-    const id = st.roster[i];
-    const x = 40 + i * 176;
-    const y = 98;
-    rect(x, y, 162, 142, id ? 'rgba(74,222,128,0.08)' : 'rgba(0,0,0,0.4)', 8, id ? COL.grn : '#333', 1);
-    if (!id) {
-      txt('EMPTY SLOT', x + 81, y + 70, 7, '#555', false);
-      continue;
-    }
-    const card = ARCHETYPE_STATS[id];
-    const t = st.teamStats[id] || { stamina: 50, morale: 50 };
-    rect(x + 14, y + 16, 46, 46, card.color, 7, card.accent, 2);
-    txt(card.name.split(' ')[0], x + 37, y + 39, 6, '#111', false);
-    txt(card.name, x + 106, y + 20, 6, COL.yel, false);
-    txt(card.role, x + 106, y + 37, 5, COL.cyan, false);
-    txt(`STA ${Math.round(t.stamina)}%`, x + 106, y + 58, 5, t.stamina > 50 ? COL.grn : t.stamina > 20 ? COL.ora : COL.red, false);
-    txt(`MOR ${Math.round(t.morale)}%`, x + 106, y + 74, 5, t.morale > 50 ? COL.cyan : t.morale > 20 ? COL.ora : COL.red, false);
-    rect(x + 76, y + 86, 68, 6, '#333', 3);
-    rect(x + 76, y + 86, 68 * t.stamina / 100, 6, t.stamina > 50 ? COL.grn : t.stamina > 20 ? COL.ora : COL.red, 3);
-    rect(x + 76, y + 102, 68, 6, '#333', 3);
-    rect(x + 76, y + 102, 68 * t.morale / 100, 6, t.morale > 50 ? COL.cyan : t.morale > 20 ? COL.ora : COL.red, 3);
-    drawButton(x + 28, y + 116, 106, 20, 'TO BENCH', st.bench.length < 6, COL.ora);
+  page('THE BENCH', COL.cyan, 'the first of the team swings', dollars(st.money));
+  const bars = (t, x, y, wide) => {
+    small('strength', x, y, 15, COL.mute); GolfHud.bar(x + 52, y - 3, wide - 52, t.stamina / 100, GolfHud.health(t.stamina));
+    small('morale', x, y + 17, 15, COL.mute); GolfHud.bar(x + 52, y + 14, wide - 52, t.morale / 100, COL.cyan);
+  };
+  for (let i = 0; i < TEAM_MOST; i++) {
+    const id = st.roster[i], who = id && ARCHETYPE_STATS[id], x = 34 + i * 172, y = 60;
+    rect(x, y, 165, 188, id ? 'rgba(74,222,128,.07)' : 'rgba(255,255,255,.03)', 8, !id ? COL.line : i ? COL.grn : COL.yel, 1.5);
+    if (!id) { small('nobody', x + 82, y + 94, 19, '#7d7396', 'center'); continue; }
+    small(who.name, x + 82, y + 15, 19, i ? '#fff' : COL.yel, 'center'); drawFaceOf(id, x + 8, y + 28, 52);
+    small(who.role, x + 68, y + 38, 17, COL.cyan); small(`skill ${who.base}`, x + 68, y + 56, 17, COL.pale); small(dollars(who.hireCost), x + 68, y + 73, 15, COL.mute); bars(st.teamStats[id], x + 9, y + 95, 146);
+    if (i) UI.button(x + 8, y + 126, 149, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel }); else small('SWINGS NEXT', x + 82, y + 139, 21, COL.yel, 'center');
+    UI.button(x + 8, y + 156, 149, 25, 'TO THE BENCH', () => moveRosterToBench(i), { px: 19, color: COL.ora, off: st.roster.length < 2 || st.bench.length >= BENCH_MOST });
   }
-
-  txt('BENCH', 74, 272, 7, COL.ora, false, 'left');
-  for (let i = 0; i < 6; i++) {
-    const id = st.bench[i];
-    const x = 40 + (i % 3) * 224;
-    const y = 288 + Math.floor(i / 3) * 108;
-    rect(x, y, 204, 90, id ? 'rgba(255,152,0,0.08)' : 'rgba(0,0,0,0.35)', 8, id ? COL.ora : '#333', 1);
-    if (!id) {
-      txt('EMPTY BENCH SLOT', x + 102, y + 44, 6, '#444', false);
-      continue;
-    }
-    const card = ARCHETYPE_STATS[id];
-    const t = st.teamStats[id] || { stamina: 50, morale: 50 };
-    txt(card.name, x + 102, y + 18, 6, COL.yel, false);
-    txt(`${card.role} • Base ${card.base}`, x + 102, y + 34, 5, COL.cyan, false);
-    txt(`STA ${Math.round(t.stamina)}% • MOR ${Math.round(t.morale)}%`, x + 102, y + 50, 5, '#a8b4c0', false);
-    wrapLines(getBenchVoiceLine(id, t), 28).slice(0, 2).forEach((line, idx) => txt(line, x + 102, y + 64 + idx * 10, 3, '#9fb1c1', false));
-    drawButton(x + 18, y + 62, 80, 20, 'ACTIVATE', st.roster.length < 4, COL.grn);
-    drawButton(x + 108, y + 62, 80, 20, 'FIRE', true, COL.red);
+  small('ON THE BENCH, WHERE THEY REST TWICE AS FAST', 38, 262, 17, COL.ora);
+  for (let i = 0; i < BENCH_MOST; i++) {
+    const id = st.bench[i], who = id && ARCHETYPE_STATS[id], x = 34 + (i % 3) * 229, y = 276 + Math.floor(i / 3) * 98;
+    rect(x, y, 222, 92, id ? 'rgba(255,152,0,.07)' : 'rgba(255,255,255,.03)', 8, id ? COL.ora : COL.line, 1.5);
+    if (!id) { small('empty', x + 111, y + 46, 18, '#7d7396', 'center'); continue; }
+    drawFaceOf(id, x + 8, y + 8, 46); small(who.name, x + 62, y + 15, 18, '#fff'); bars(st.teamStats[id], x + 62, y + 34, 150);
+    UI.button(x + 8, y + 62, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST }); UI.button(x + 114, y + 62, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red });
   }
-  drawButton(W / 2 - 70, H - 42, 140, 28, '← BACK', true, '#888');
+  smallWrap(benchTalk(), W / 2, 478, 17, 670, COL.gold, 'center', 2); backButton();
 }
 
-function drawTraining() {
-  rect(0, 0, W, H, 'rgba(0,0,0,0.94)');
-  panel(28, 18, W - 56, H - 36, '🏋️ TRAINING CAMP');
-  if (!st.trainingMini) {
-    txt('Pick a drill to sharpen your chaos golf fundamentals.', W / 2, 52, 6, '#a8b4c0', false);
-    for (let i = 0; i < TRAINING_DRILLS.length; i++) {
-      const d = TRAINING_DRILLS[i];
-      const x = 80;
-      const y = 84 + i * 72;
-      const best = st.trainingBest[d.id] || 0;
-      rect(x, y, W - 160, 64, 'rgba(0,0,0,0.45)', 8, COL.cyan, 1);
-      txt(d.name, W / 2, y + 16, 7, COL.yel, false);
-      txt(d.desc, W / 2, y + 32, 5, '#a8b4c0', false);
-      txt(`Best ${best}`, W / 2, y + 48, 5, COL.gold, false);
-    }
-  } else {
-    txt(st.trainingDrill.name, W / 2, 52, 9, COL.yel, true);
-    txt(`Time ${Math.ceil(st.trainingTimer)}s • Score ${st.trainingScore}`, W / 2, 74, 6, COL.cyan, false);
-    drawMiniWindow(MINI_WINDOW_STANDARD, miniDisplayLabel(st.trainingMini, 'TRAINING'), st.trainingMini); // GP-8-EXT / FINAL: ★ cue on reskins
-    drawButton(W / 2 - 56, H - 44, 112, 28, 'QUIT DRILL', true, COL.red);
-  }
-  if (!st.trainingMini) drawButton(W / 2 - 70, H - 42, 140, 28, '← ARCADE', true, '#888'); // USER-PLAYTEST-FIX — camp nests under the arcade
+// ── the training camp ────────────────────────────────────────────────────────────────────
+function startDrill(index) {
+  st.trainingDrill = TRAINING_DRILLS[index]; st.trainingMini = createMinigameInstance(st.trainingDrill.mini);
+  playClick();
 }
-
+/** counts: false when it was broken off. The camp pays once a hole for each drill, and by how well it went. */
+function endDrill(counts = true) {
+  const mini = st.trainingMini, drill = st.trainingDrill; st.trainingMini = null; if (!mini) return;
+  if (counts) {
+    const end = onMinigameResolve(mini), score = mini.getScore(), who = st.teamStats[st.roster[0]]; let text = `${drill.name}: ${score} points`;
+    st.trainingBest[drill.id] = Math.max(st.trainingBest[drill.id] || 0, score);
+    if (firstThisHole(`drill:${drill.id}`)) {
+      const pay = Math.round(end.score * 2.4 * purseScale() / 10) * 10; st.money += pay; if (pay) text += `, +${dollars(pay)}`;
+      if (end.won && who) { who.morale = clamp(who.morale + 5, 0, 100); text += ' and morale +5'; }
+    }
+    sayLine(text, end.won ? COL.grn : COL.ora); if (end.line) sayLine(end.line, COL.cyan); if (end.won) playSuccess(); else playFail(); saveMeta(); saveRun();
+  } else playClick();
+}
 function updateTraining(dt) {
-  if (!st.trainingMini) return;
-  st.trainingTimer -= dt;
-  st.trainingMini.update(dt);
-  st.trainingScore = st.trainingMini.getScore();
-  if (st.trainingTimer <= 0 || st.trainingMini.isDone()) {
-    const perf = st.trainingMini.getPerformance();
-    const reward = 120 + Math.floor(st.trainingScore * 0.4);
-    st.money += reward;
-    st.trainingBest[st.trainingDrill.id] = Math.max(st.trainingBest[st.trainingDrill.id] || 0, st.trainingScore);
-    const won = perfToScalar(perf) >= 50;
-    const flavor = pickFlavor(st.trainingMini.variant || st.trainingMini.id, won);
-    applyVariantFactionReward(st.trainingMini, won); // GP-8-EXT / NEXT-STEP-FACTION-REWARDS
-    cleanupMini(st.trainingMini);
-    st.trainingMini = null;
-    addPopup(`Training complete +$${reward}`, W / 2, 170, COL.grn, 12);
-    if (flavor) addPopup(flavor, W / 2, 196, won ? COL.cyan : COL.ora, 7);
-    saveMeta();
-    saveRun();
-  }
+  const mini = st.trainingMini; if (!mini) return;
+  mini.update(dt); if (mini.isDone()) endDrill();
 }
-
-function clickJobFair(mx, my) {
-  const scroll = st.jobFairScroll || 0; // USER-PLAYTEST-FIX — hitboxes track the scrolled cards
-  for (let i = 0; i < st.jobOffers.length; i++) {
-    const x = 42 + (i % 3) * 225;
-    const y = 88 + Math.floor(i / 3) * 180 - scroll;
-    if (y + 150 < 66 || y > 504) continue;
-    if (mx > x + 118 && mx < x + 188 && my > y + 105 && my < y + 135) {
-      const offer = st.jobOffers[i];
-      hireCharacter(offer.id, offer.cost, offer.signingBonus);
-      return;
-    }
+function drawTraining() {
+  if (st.trainingMini) {
+    drawShotGame(st.trainingMini, st.trainingDrill.name.toUpperCase(), 'The better the drill, the more the camp pays and the happier the team.');
+    UI.button(W / 2 - 90, 482, 180, 34, 'STOP THE DRILL', () => endDrill(false), { px: 21, key: 'Escape', color: COL.red }); return;
   }
-  if (mx > 44 && mx < 204 && my > H - 46 && my < H - 18) {
-    if (st.money >= 500) {
-      st.money -= 500;
-      refreshJobOffers();
-      playClick();
-      saveRun();
-    } else {
-      playFail();
-    }
-    return;
-  }
-  if (mx > W / 2 - 70 && mx < W / 2 + 70 && my > H - 46 && my < H - 18) transitionTo('menu');
-}
-
-function clickBench(mx, my) {
-  for (let i = 0; i < 4; i++) {
-    const x = 40 + i * 176;
-    const y = 98;
-    if (mx > x + 28 && mx < x + 134 && my > y + 116 && my < y + 136) {
-      moveRosterToBench(i);
-      return;
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const x = 40 + (i % 3) * 224;
-    const y = 288 + Math.floor(i / 3) * 108;
-    if (mx > x + 18 && mx < x + 98 && my > y + 62 && my < y + 82) {
-      moveBenchToRoster(i);
-      return;
-    }
-    if (mx > x + 108 && mx < x + 188 && my > y + 62 && my < y + 82) {
-      fireBenchCharacter(i);
-      return;
-    }
-  }
-  if (mx > W / 2 - 70 && mx < W / 2 + 70 && my > H - 42 && my < H - 14) transitionTo('menu');
-}
-
-function clickTraining(mx, my) {
-  if (!st.trainingMini) {
-    // USER-PLAYTEST-FIX — camp is nested under the arcade now; BACK returns there
-    if (mx > W / 2 - 70 && mx < W / 2 + 70 && my > H - 42 && my < H - 14) { transitionTo('arcade'); return; }
-    for (let i = 0; i < TRAINING_DRILLS.length; i++) {
-      const y = 84 + i * 72;
-      if (mx > 80 && mx < W - 80 && my > y && my < y + 64) {
-        st.trainingDrill = TRAINING_DRILLS[i];
-        st.trainingMini = createMinigameInstance(st.trainingDrill.mini);
-        st.trainingTimer = 40;
-        st.trainingScore = 0;
-        playClick();
-        return;
-      }
-    }
-  } else {
-    const win = MINI_WINDOW_STANDARD;
-    if (mx > W / 2 - 56 && mx < W / 2 + 56 && my > H - 44 && my < H - 16) {
-      cleanupMini(st.trainingMini);
-      st.trainingMini = null;
-      playClick();
-      return;
-    }
-    forwardMiniMouse(st.trainingMini, 'click', mx, my, win);
-  }
+  page('TRAINING CAMP', COL.ora, 'six drills, one pay a hole', st.runActive ? dollars(st.money) : '');
+  TRAINING_DRILLS.forEach((d, i) => {
+    const x = 34 + (i % 2) * 344, y = 64 + (i >> 1) * 142, hover = st.mouseX > x && st.mouseX < x + 338 && st.mouseY > y && st.mouseY < y + 132, paid = st.runActive && st.oncePerHole[`drill:${d.id}`] === st.totalHolesCleared;
+    rect(x, y, 338, 132, hover ? 'rgba(255,152,0,.2)' : 'rgba(255,255,255,.05)', 8, hover ? '#fff' : COL.ora, 1.5); small(`${i + 1}  ${d.name}`, x + 16, y + 24, 26, COL.yel); smallWrap(d.desc, x + 16, y + 52, 19, 306, COL.pale, 'left', 2);
+    small(`best ${st.trainingBest[d.id] || 0}`, x + 16, y + 112, 20, COL.gold); if (st.runActive) small(paid ? 'paid for this hole' : `pays up to ${dollars(Math.round(24 * purseScale()) * 10)}`, x + 322, y + 112, 18, paid ? COL.mute : COL.grn, 'right'); UI.area(x, y, 338, 132, () => startDrill(i), String(i + 1));
+  });
+  backButton(() => { playClick(); transitionTo('arcade'); }, 'TO THE ARCADE');
 }

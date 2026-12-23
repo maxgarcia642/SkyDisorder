@@ -68,7 +68,7 @@ const CEREMONIAL_SPOONS = [
     flavor: "It has holes in it, much like your financial statements.",
     check: s => s.auditRisk > 80 },
   { id: 'spoon_22', name: 'The Grapefruit Spoon of Market Disruption', unlock: 'Audit Risk < 10, Quarter > 3',
-    flavor: "You have somehow avoided the IRS. The Committee is taking notes.",
+    flavor: "You have somehow avoided the tax office. The Committee is taking notes.",
     check: s => s.auditRisk < 10 && s.quarter > 3 },
   { id: 'spoon_23', name: 'The Soup Spoon of Complete Capitulation', unlock: 'Equity < 20',
     flavor: "You own nothing, but you get to hold this spoon. Congratulations.",
@@ -152,84 +152,20 @@ function checkSpoonAwards() {
   return null;
 }
 
-function triggerSpoonCeremony(spoon) {
-  st.currentSpoon = spoon;
-  st.prevScreen = st.screen;
-  st.screen = 'spoon_ceremony';
-  playSuccess(); // small triumph sound
-}
+function triggerSpoonCeremony(spoon) { st.currentSpoon = spoon; st.screen = 'spoon_ceremony'; playSuccess(); }
 
 function drawSpoonCeremony() {
-  rect(0, 0, W, H, 'rgba(10,25,20,0.96)');
-  panel(80, 56, W - 160, H - 112, '🥄 CEREMONIAL AWARD');
-  const spoon = st.currentSpoon;
-  if (!spoon) { onSpoonCeremonyResolved(); return; }
-  const ceremony = getSpoonCeremonyCopy(spoon);
-  const accent = getRarityColor(ceremony.rarity);
-
-  txt('THE COMMITTEE FOR UNNECESSARY SYNERGY', W / 2, 92, 6, COL.gold, true);
-  txt(ceremony.label, W / 2, 112, 5, accent, false);
-
-  // Spoon Icon
-  const spoonIcon = loadSprite('assets/icon_ceremonial_spoon.webp');
-  if (spoonIcon.complete && spoonIcon.naturalWidth) {
-    X.drawImage(spoonIcon, W / 2 - 26, 120, 52, 52);
-  }
-
-  // Spoon Name
-  const nameLines = wrapLines(spoon.name.toUpperCase(), 34).slice(0, 2);
-  nameLines.forEach((l, i) => txt(l, W / 2, 186 + i * 22, 10, COL.yel, true));
-
-  const introLines = wrapLines(ceremony.intro, 56).slice(0, 3);
-  const decreeLines = wrapLines(ceremony.decree, 56).slice(0, 4);
-  const flavorLines = wrapLines(spoon.flavor, 56).slice(0, 3);
-  const closingLines = wrapLines(ceremony.closing, 56).slice(0, 2);
-
-  rect(104, 228, W - 208, 152, 'rgba(0,0,0,0.42)', 6, accent, 1);
-  introLines.forEach((l, i) => txt(l, W / 2, 246 + i * 14, 5.5, '#d7e2ea', false));
-  decreeLines.forEach((l, i) => txt(l, W / 2, 288 + i * 14, 5.5, COL.white, false));
-  flavorLines.forEach((l, i) => txt(l, W / 2, 344 + i * 14, 5.5, '#b8d6c9', false));
-
-  txt(`Awarded for: ${spoon.unlock}`, W / 2, 394, 5, '#88aacc', false);
-  closingLines.forEach((l, i) => txt(l, W / 2, 412 + i * 13, 5, '#c6a86b', false));
-  txt(ceremony.toast.toUpperCase(), W / 2, 446, 5, accent, false);
-
-  drawButton(W / 2 - 90, H - 86, 180, 32, 'ACCEPT SPOON ▶', true, accent, true);
-  txt('click or ENTER to continue', W / 2, H - 40, 5, '#555', false);
-}
-
-function clickSpoonCeremony(mx, my) {
-  if (my > H - 120) {
-    onSpoonCeremonyResolved();
-  }
+  const spoon = st.currentSpoon; if (!spoon) { backToCourse(); return; }
+  const c = getSpoonCeremonyCopy(spoon), tint = getRarityColor(c.rarity), icon = loadSprite('assets/icon_ceremonial_spoon.webp'); let y = 238;
+  sheet('CEREMONIAL AWARD', COL.gold); small(c.label, W / 2, 80, 20, tint, 'center'); if (icon.complete && icon.naturalWidth) X.drawImage(icon, W / 2 - 34, 92, 68, 68);
+  small(spoon.name, W / 2, 180, Math.min(33, 620 / (spoon.name.length * readWide)), COL.yel, 'center'); small(`for: ${spoon.unlock}`, W / 2, 206, Math.min(20, 620 / ((spoon.unlock.length + 5) * readWide)), COL.cyan, 'center');
+  for (const [text, color] of [[c.intro, COL.pale], [c.decree, '#fff'], [spoon.flavor, COL.gold], [c.closing, COL.mute]]) y += smallWrap(text, W / 2, y, 20, 610, color, 'center', 4) * 18.4 + 8;
+  UI.button(W / 2 - 110, 474, 220, 40, 'ACCEPT THE SPOON', onSpoonCeremonyResolved, { on: true, color: COL.gold, px: 24, key: ' |Enter|Escape' });
 }
 
 function onSpoonCeremonyResolved() {
-  const spoon = st.currentSpoon;
-  if (st.previewOverlay === 'spoon') {
-    st.currentSpoon = null;
-    st.previewOverlay = null;
-    transitionTo('menu');
-    playClick();
-    return;
-  }
-  if (spoon) {
-    if (!st.spoonState) st.spoonState = { awarded: [], count: 0 };
-    st.spoonState.awarded.push(spoon.id);
-    st.spoonState.count++;
-    logStory(`[Ceremony] Awarded ${spoon.name}.`);
-    playHit();
-  }
-
-  st.currentSpoon = null;
-  st.screen = 'playing';
-
-  // Only reset the ball if it hasn't already been reset
-  if (st.swingPhase === 'ready' && !st.ballFlying) {
-    // idle, ok
-  } else {
-    resetBall();
-  }
-
-  saveRun();
+  playClick(); if (st.previewOverlay) { st.previewOverlay = null; transitionTo('menu'); return; }         // only looked at from the menu
+  const spoon = st.currentSpoon; st.currentSpoon = null;
+  if (spoon) { st.spoonState.awarded.push(spoon.id); st.spoonState.count++; logStory(`[Ceremony] Awarded ${spoon.name}.`); }
+  backToCourse();
 }

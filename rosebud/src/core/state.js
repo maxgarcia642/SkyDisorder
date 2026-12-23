@@ -8,6 +8,10 @@ function cloneEquipment() {
   return EQUIPMENT.map(item => ({ ...item }));
 }
 
+function defaultSettings() {
+  const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return { music: true, sfx: true, steady: false, calm };
+}
 function getMetaDefaults() {
   return {
     unlockedWorlds: [1],
@@ -15,7 +19,7 @@ function getMetaDefaults() {
     trainingBest: {},
     arcadeBest: {},
     wealth: 0,
-    settings: { music: true, sfx: true },
+    settings: defaultSettings(),
     uploadedRepos: [],
     discovered: { sponsors: [], competitors: [], hires: [] },
     touchOnboardingShown: false,
@@ -31,12 +35,9 @@ function getFreshState() {
     time: 0,
     lastTime: 0,
     shake: 0,
-    autosaveTimer: 0,
     popups: [],
     particles: [],
-    marqueeIndex: 0,
     runActive: false,
-    continueAvailable: false,
 
     money: 5000,
     score: 0,
@@ -76,62 +77,35 @@ function getFreshState() {
     bench: [],
     teamStats: {},
     jobOffers: [],
-    jobFairScroll: 0, // USER-PLAYTEST-FIX — job fair scroll offset
-    selectedBench: null,
 
     powerups: clonePowerups(),
     equipment: cloneEquipment(),
 
-    swingPhase: 'ready',
-    power: 0,
-    acc: 50,
-    dir: 1,
-    windX: 0,
-    club: 'Iron',
-    swingAnim: 0,
 
-    ballX: 150,
-    ballY: 350,
-    ballZ: 0,
-    ballVX: 0,
-    ballVY: 0,
-    ballVZ: 0,
-    ballFlying: false,
-    ballSpin: 0,
+    // the golf: the hole being played (see golf/play.js), holes left behind in other worlds, and the run's card
+    golf: null,
+    parked: {},
+    toPar: 0,
+    card: [],
+    waterHits: 0,
+    sandHits: 0,
 
-    oppX: 150,
-    oppY: 360,
-    oppZ: 0,
-    oppVX: 0,
-    oppVY: 0,
-    oppVZ: 0,
-    oppFlying: false,
-    oppSpin: 0,
-    oppStrokes: 0,
-    oppTimer: 2.0 + Math.random(),
-    oppFinished: false,
-    oppFinalStrokes: 0,
-
-    camX: 0,
-    camY: 0,
-
-    prevScreen: null,
-
-    pregateActive: false,
+    // the two games around a shot
     pregateMini: null,
-    pregateModifier: null,
-    pregateTimer: 0,
-    pregateWindow: { ...MINI_WINDOW_STANDARD },
+    chaosMini: null,
+
+    strategyAt: -1,         // the hole count at which the board last chose a strategy
+    oncePerHole: {},        // see firstThisHole()
+    wentPublic: false,
+    returnTo: null,         // where a page that was opened from the course goes back to
+    menuSure: 0,            // until when a second click on NEW RUN counts as sure
+    pivotPick: 0,
+    lastPitch: null,
+    lastLetter: null,
 
     ipoIndex: 0,
     ipoFactions: [],
     ipoComplete: false,
-
-    chaosActive: false,
-    chaosMini: null,
-    chaosTimer: 0,
-    chaosLandingMod: { x: 0, y: 0 },
-    chaosWindow: { ...MINI_WINDOW_CHAOS },
 
     boardMessage: '',
     boardOpen: false,
@@ -149,27 +123,23 @@ function getFreshState() {
     milestones: {},
     storyLog: ['The founders promised disciplined growth and immediately bought fog machines for the launch deck.'],
 
-    trainingSelection: 0,
     trainingMini: null,
     trainingDrill: null,
-    trainingTimer: 0,
-    trainingScore: 0,
     trainingBest: {},
 
     arcadeSelection: 0,
     arcadePhase: 'select',
     arcadeGameId: null,
     arcadeMini: null,
-    arcadeTimer: 0,
     arcadeScore: 0,
+    arcadeEnd: null,
     arcadeBest: {},
 
     watch: null,
 
-    repoStatus: '',
     shopTab: 'powerups',
 
-    settings: { music: true, sfx: true },
+    settings: defaultSettings(),
     leaderboard: [],
     wealth: 0,
     // CS-4 FROZEN KEYS — must match FACTIONS object exactly
@@ -180,7 +150,8 @@ function getFreshState() {
       NativeHollows: 10, // player starts with a little goodwill from the locals
       CommitteeUnnecessarySynergy: 0
     },
-    ledgerPopups: [],
+    ledgerNotes: {},        // what moved each standing last: { delta, text }
+    ledgerLast: '',
     ledgerOverlayOpen: false,
     // CS-6 crisis tracking: set of faction keys currently in Blood Feud territory.
     // Prevents re-firing the crisis popup on every subsequent adjustStanding call.
@@ -201,12 +172,9 @@ function getFreshState() {
     currentReviewVoiceLine: null,
     currentReviewDebtLine: null,
     currentBureaucracyEvent: null, // GP-2: active choice-based bureaucracy event
-    lastQuarterDebtEvent: null,
-    lastQuarterDebtEventQuarter: null,
     // CS-8 v4 locked sub-objects — initialised empty for new runs
     footnoteState: { unlocked: [], unread: [] }, // GP-1: Architect footnote IDs unlocked this run
-    currentFootnote: null,                        // GP-1: Active Architect footnote object
-    footnoteTimer: 0,                             // GP-1: Time remaining for current footnote display
+    footnoteTimer: 0,                             // seconds until the Architect may speak again
     footnoteLedgerScroll: 0,                      // Narrative UI: scroll offset for the footnote ledger
     footnoteLedgerFocusId: null,                  // Narrative UI: focused ledger entry for deliberate reading
     spoonState:    { awarded: [], count: 0 }, // GP-5: Ceremonial Spoon award tracking
@@ -229,7 +197,7 @@ function loadMeta() {
   if (!Array.isArray(merged.leaderboard)) merged.leaderboard = [];
   if (!merged.trainingBest) merged.trainingBest = {};
   if (!merged.arcadeBest) merged.arcadeBest = {};
-  if (!merged.settings) merged.settings = { music: true, sfx: true };
+  merged.settings = { ...defaultSettings(), ...(merged.settings || {}) };
   if (!merged.discovered) merged.discovered = { sponsors: [], competitors: [], hires: [] };
   if (!Array.isArray(merged.uploadedRepos)) merged.uploadedRepos = [];
   merged.touchOnboardingShown = !!merged.touchOnboardingShown;
@@ -266,6 +234,7 @@ function applyMetaToState() {
     competitors: meta.discovered.competitors.map(v => ({ ...v })),
     hires: meta.discovered.hires.map(v => ({ ...v })),
   };
+  registerRepoHires(st.discovered.hires);
   st.touchOnboardingShown = !!meta.touchOnboardingShown;
   st.sponsors.push(...st.discovered.sponsors);
   st.competitors.push(...st.discovered.competitors);
@@ -274,4 +243,4 @@ function applyMetaToState() {
 let meta = loadMeta();
 let st = getFreshState();
 applyMetaToState();
-refreshMenuContinueState();
+loadRun();

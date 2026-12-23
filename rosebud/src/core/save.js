@@ -1,322 +1,108 @@
-// SkyDisorder — Saving and loading. Keys are never renamed; old saves are brought up to date here.
+// SkyDisorder — Saving and loading a run.
 
 function safeSet(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (err) {}
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* private window or full: the game goes on unsaved */ }
 }
-
 function safeGet(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch (err) {
-    return null;
-  }
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (err) { return null; }
 }
 
-// ── CS-8: SAVE FORMAT v4 ──────────────────────────────────────────────────────
-// Internal version history (stored in save.version):
-//   v1 — original Phase 1/2 shape (pre-Phase 4)
-//   v2 — added ledger, Phase 4 overlay state (CS-1/2/3)
-//   v3 — added bureaucracyTimer, ledgerCrisisActive (CS-5/6)
-//   v4 — LOCKED SHAPE: adds footnoteState, spoonState, pivotState sub-objects
-//          footnoteState: { unlocked: [] }        — GP-1 Architect footnote tracking
-//          spoonState:    { awarded: [], count: 0 } — GP-5 Ceremonial Spoon tracking
-//          pivotState:    { history: [], lastId: null, totalCount: 0 }
-//                                                   — CS-3 pivot history (replaces raw array)
-// Migration ladder in loadRun() fills any missing field with a safe default,
-// so ALL older saves (v1–v3) reload cleanly into the v4 shape.
-// ── END VERSION HISTORY ───────────────────────────────────────────────────────
+// 1 first shape, 2 ledger and visitors, 3 timers, 4 footnotes, spoons and pivots as objects, 5 the real golf and the run's history.
+// Keys are only ever added. An old save is read field by field, and whatever is missing or of another type starts fresh.
+const SAVE_VERSION = 5;
+const RUN_FIELDS = [
+  'money', 'score', 'strikes', 'maxStrikes', 'streak', 'burnRate', 'runway', 'valuation', 'equity', 'funding', 'ventureDebt',
+  'totalHolesCleared', 'currentWorld', 'worldsUnlocked', 'worldProgress', 'holeInWorld', 'roster', 'bench', 'teamStats',
+  'sponsors', 'competitors', 'wealth', 'quarter', 'quarterProgress', 'quarterGoal', 'reputation', 'hype', 'compliance', 'auditRisk',
+  'strategyOffers', 'activeInitiatives', 'milestones', 'ledger', 'currentReviewVoiceLine', 'currentReviewDebtLine',
+  'pitchShownForHole', 'quarterlyShownForHole', 'consecutiveLosses', 'consecutiveDeclines', 'pivotCrisisLatched',
+  'bureaucracyTimer', 'ledgerCrisisActive',
+  // since 5
+  'golf', 'parked', 'toPar', 'card', 'waterHits', 'sandHits', 'storyLog', 'totalStrokes', 'totalMoneyEarned', 'totalScoreEarned',
+  'everTookDebt', 'strategyAt', 'oncePerHole', 'wentPublic', 'lastPitch', 'lastLetter',
+];
+/** The faction names of saves before the eleven keys were frozen. */
+const OLD_FACTIONS = {
+  vastcart: 'Vastcart', forgeharvest: 'Forgeharvest', mechanicalCrows: 'MechanicalCrow', coastalShadow: 'CoastalShadow',
+  solemnOrderFractions: 'FarmableFractions', ordinancedMinistry: 'PredictiveCompliance', bespokeApothecary: 'AlgorithmicApprovals',
+  foundersRow: 'CursorSpectacles', trustFundDevotional: 'MigratoryFounders', nativeHollows: 'NativeHollows', lossHarvesting: 'CommitteeUnnecessarySynergy',
+};
+
 function saveRun() {
   if (!st.runActive) return;
-
-  // CS-8: build the three locked sub-objects from live state
-  const footnoteUnlocked = Array.isArray(st.footnoteState?.unlocked)
-    ? st.footnoteState.unlocked
-    : Array.isArray(st.footnoteState?.seen)
-      ? st.footnoteState.seen
-      : [];
-  const footnoteUnread = Array.isArray(st.footnoteState?.unread)
-    ? st.footnoteState.unread
-    : [];
-  const footnoteState = {
-    unlocked: footnoteUnlocked.slice(),
-    unread: footnoteUnread.filter(id => footnoteUnlocked.includes(id)).slice()
-  };
-
-  const spoonState = st.spoonState
-    ? {
-        awarded:  Array.isArray(st.spoonState.awarded) ? st.spoonState.awarded.slice() : [],
-        count:    typeof st.spoonState.count === 'number' ? st.spoonState.count : 0
-      }
-    : { awarded: [], count: 0 };
-
-  // pivotState absorbs the old flat pivotHistory array
-  const pivotState = {
-    history:    Array.isArray(st.pivotHistory) ? st.pivotHistory.slice(-20) : [],
-    lastId:     st.pivotHistory?.length ? st.pivotHistory[st.pivotHistory.length - 1]?.id ?? null : null,
-    totalCount: Array.isArray(st.pivotHistory) ? st.pivotHistory.length : 0
-  };
-
-  safeSet(SAVE_KEY, {
-    version: 4,                         // CS-8: locked v4 shape
-    money: st.money,
-    score: st.score,
-    strikes: st.strikes,
-    maxStrikes: st.maxStrikes,
-    streak: st.streak,
-    burnRate: st.burnRate,
-    runway: st.runway,
-    valuation: st.valuation,
-    equity: st.equity,
-    funding: st.funding,
-    ventureDebt: st.ventureDebt,
-    totalHolesCleared: st.totalHolesCleared,
-    currentWorld: st.currentWorld,
-    worldsUnlocked: st.worldsUnlocked,
-    worldProgress: st.worldProgress,
-    holeInWorld: st.holeInWorld,
-    roster: st.roster,
-    bench: st.bench,
-    teamStats: st.teamStats,
-    sponsors: st.sponsors,
-    competitors: st.competitors,
+  const save = { version: SAVE_VERSION };
+  for (const key of RUN_FIELDS) save[key] = st[key];
+  const owned = (items) => items.map(({ id, owned, equipped }) => ({ id, owned: !!owned, equipped: !!equipped }));
+  const { unlocked, unread } = st.footnoteState, history = st.pivotHistory.slice(-20);
+  safeSet(SAVE_KEY, Object.assign(save, {
     caddyIndex: CADDIES.findIndex(c => c.name === st.caddy.name),
-    powerups: st.powerups,
-    equipment: st.equipment,
-    wealth: st.wealth,
-    quarter: st.quarter,
-    quarterProgress: st.quarterProgress,
-    quarterGoal: st.quarterGoal,
-    reputation: st.reputation,
-    hype: st.hype,
-    compliance: st.compliance,
-    auditRisk: st.auditRisk,
-    strategyOffers: st.strategyOffers,
-    activeInitiatives: st.activeInitiatives,
-    milestones: st.milestones,
-    ballSpin: st.ballSpin,
-    oppX: st.oppX,
-    oppY: st.oppY,
-    oppZ: st.oppZ,
-    oppVX: st.oppVX,
-    oppVY: st.oppVY,
-    oppVZ: st.oppVZ,
-    oppFlying: st.oppFlying,
-    oppSpin: st.oppSpin,
-    oppStrokes: st.oppStrokes,
-    prevScreen: st.prevScreen,
-    ledger: st.ledger,
-    // Phase 4 overlay idempotency guards
-    currentPitchId:           st.currentPitch ? st.currentPitch.title : null,
-    currentReviewTemplateId:  st.currentReviewTemplate ? st.currentReviewTemplate.id : null,
-    currentReviewVoiceLine:   st.currentReviewVoiceLine,
-    currentReviewDebtLine:    st.currentReviewDebtLine,
-    currentBureaucracyEventId: st.currentBureaucracyEvent ? st.currentBureaucracyEvent.id : null,
-    pitchShownForHole:        st.pitchShownForHole,
-    quarterlyShownForHole:    st.quarterlyShownForHole,
-    consecutiveLosses:        st.consecutiveLosses,
-    consecutiveDeclines:      st.consecutiveDeclines,
-    pivotCrisisLatched:       st.pivotCrisisLatched,
-    // CS-3 (now via pivotState): keep raw array for backward compat reads
-    pivotHistory:             pivotState.history,
-    // CS-6 Phase 4 timers
-    bureaucracyTimer:         st.bureaucracyTimer || 0,
-    ledgerCrisisActive:       st.ledgerCrisisActive || {},
-    // CS-8 v4 locked sub-objects
-    footnoteState,
-    spoonState,
-    pivotState,
-  });
-  refreshMenuContinueState();
+    powerups: owned(st.powerups), equipment: owned(st.equipment),
+    currentPitchId: st.currentPitch ? pitchKey(st.currentPitch) : null,
+    currentReviewTemplateId: st.currentReviewTemplate ? st.currentReviewTemplate.id : null,
+    currentBureaucracyEventId: st.currentBureaucracyEvent ? letterKey(st.currentBureaucracyEvent) : null,
+    footnoteState: { unlocked, unread: unread.filter(id => unlocked.includes(id)) },
+    spoonState: st.spoonState, pivotHistory: history,
+    pivotState: { history, lastId: history.length ? history[history.length - 1].id : null, totalCount: history.length },
+  }));
 }
 
+/** The saved run, moved over from the older key when that is all there is. */
+function readRun() {
+  const save = safeGet(SAVE_KEY);
+  if (save) return save;
+  const old = safeGet(SAVE_KEY_LEGACY_V4);
+  if (old) { safeSet(SAVE_KEY, old); try { localStorage.removeItem(SAVE_KEY_LEGACY_V4); } catch (err) { /* harmless */ } }
+  return old;
+}
+
+/** Put the saved run back into the state. The screen stays as it is. → true when there was one */
 function loadRun() {
-  let save = safeGet(SAVE_KEY);
+  const save = readRun();
+  if (!save || typeof save !== 'object' || Array.isArray(save)) return false;
+  const fresh = getFreshState(), list = (v) => (Array.isArray(v) ? v : []);
+  const same = (a, b) => b === null || (a !== null && typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && !Number.isNaN(a));
+  for (const key of RUN_FIELDS) if (key !== 'ledger' && key !== 'ledgerCrisisActive' && save[key] !== undefined && same(save[key], fresh[key])) st[key] = save[key];
+  st.wealth = Math.max(meta.wealth || 0, save.wealth || 0);
 
-  // ── Legacy key migration: old skydisorder_v4_run → current key ──────────────
-  if (!save) {
-    const legacy = safeGet(SAVE_KEY_LEGACY_V4);
-    if (legacy) {
-      console.log('[save] CS-8: migrating legacy key save → current key');
-      save = { ...legacy }; // version field inside will drive the ladder below
-      safeSet(SAVE_KEY, save);
-      try { localStorage.removeItem(SAVE_KEY_LEGACY_V4); } catch (e) {}
-    }
-  }
-  if (!save) return false;
-
-  const ver = save.version ?? 1;
-  if (ver < 4) console.log(`[save] CS-8: migrating save v${ver} → v4`);
-
-  // ── Core fields (present in all versions) ───────────────────────────────────
-  st.runActive          = true;
-  st.money              = save.money              ?? 5000;
-  st.score              = save.score              ?? 0;
-  st.strikes            = save.strikes            ?? 0;
-  st.maxStrikes         = save.maxStrikes         ?? 3;
-  st.streak             = save.streak             ?? 0;
-  st.burnRate           = save.burnRate           ?? 500;
-  st.runway             = save.runway             ?? 24;
-  st.valuation          = save.valuation          ?? 10000;
-  st.equity             = save.equity             ?? 100;
-  st.funding            = save.funding            ?? 0;
-  st.ventureDebt        = {
-    active: !!save.ventureDebt?.active,
-    principal: save.ventureDebt?.principal ?? 0,
-    rate: save.ventureDebt?.rate ?? 0,
-    originationQuarter: save.ventureDebt?.originationQuarter ?? null,
-    dueQuarter: save.ventureDebt?.dueQuarter ?? null
-  };
-  st.totalHolesCleared  = save.totalHolesCleared  ?? 0;
-  st.currentWorld       = save.currentWorld       ?? 1;
-  st.worldsUnlocked     = save.worldsUnlocked     || st.worldsUnlocked;
-  st.worldProgress      = save.worldProgress      || {};
-  st.holeInWorld        = save.holeInWorld        || 1;
-  st.roster             = save.roster             || [];
-  st.bench              = save.bench              || [];
-  st.teamStats          = save.teamStats          || {};
-  st.sponsors           = (save.sponsors    || DEFAULT_SPONSORS).map(v => ({ ...v }));
-  st.competitors        = (save.competitors || DEFAULT_COMPETITORS).map(v => ({ ...v }));
-  st.caddy              = CADDIES[Math.max(0, save.caddyIndex || 0)] || CADDIES[0];
-  // USER-PLAYTEST-FIX — merge saved powerups with the current catalog so saves
-  // made before new powerups existed still see the full shop roster.
-  const savedPowerups = (save.powerups || []).map(v => ({ ...v }));
-  st.powerups           = clonePowerups().map(def => savedPowerups.find(p => p.id === def.id) || def);
-  st.equipment          = (save.equipment  || cloneEquipment()).map(v => ({ ...v }));
-  st.wealth             = save.wealth             || st.wealth;
-  st.quarter            = save.quarter            ?? 1;
-  st.quarterProgress    = save.quarterProgress    ?? 0;
-  st.quarterGoal        = save.quarterGoal        ?? 3;
-  st.reputation         = save.reputation         ?? 52;
-  st.hype               = save.hype               ?? 46;
-  st.compliance         = save.compliance         ?? 58;
-  st.auditRisk          = save.auditRisk          ?? 12;
-  st.strategyOffers     = Array.isArray(save.strategyOffers)    ? save.strategyOffers.map(v => ({ ...v }))    : [];
-  st.activeInitiatives  = Array.isArray(save.activeInitiatives) ? save.activeInitiatives.map(v => ({ ...v })) : [];
-  st.milestones         = save.milestones         || {};
-  st.storyLog           = Array.isArray(save.storyLog) && save.storyLog.length
-                            ? save.storyLog.slice(0, 18) : st.storyLog;
-  st.oppX               = save.oppX               ?? 150;
-  st.oppY               = save.oppY               ?? 360;
-  st.oppZ               = save.oppZ               ?? 0;
-  st.oppVX              = save.oppVX              ?? 0;
-  st.oppVY              = save.oppVY              ?? 0;
-  st.oppVZ              = save.oppVZ              ?? 0;
-  st.oppFlying          = save.oppFlying          ?? false;
-  st.oppSpin            = save.oppSpin            ?? 0;
-  st.oppStrokes         = save.oppStrokes         ?? 0;
-  st.prevScreen         = save.prevScreen         ?? null;
-
-  // ── Ledger: migrate old camelCase keys → frozen PascalCase (CS-4) ───────────
-  const rawLedger = save.ledger || {};
-  const oldToNew = {
-    vastcart: 'Vastcart', forgeharvest: 'Forgeharvest', mechanicalCrows: 'MechanicalCrow',
-    coastalShadow: 'CoastalShadow', solemnOrderFractions: 'FarmableFractions',
-    ordinancedMinistry: 'PredictiveCompliance', bespokeApothecary: 'AlgorithmicApprovals',
-    foundersRow: 'CursorSpectacles', trustFundDevotional: 'MigratoryFounders',
-    nativeHollows: 'NativeHollows', lossHarvesting: 'CommitteeUnnecessarySynergy'
-  };
-  const migratedLedger = {};
-  for (const frozen of Object.keys(FACTIONS)) {
-    migratedLedger[frozen] = rawLedger[frozen]
-      ?? rawLedger[Object.keys(oldToNew).find(k => oldToNew[k] === frozen)]
-      ?? 0;
-  }
-  // NativeHollows starts at +10 for new saves only
-  if (migratedLedger.NativeHollows === 0 && !rawLedger.NativeHollows && !rawLedger.nativeHollows) {
-    migratedLedger.NativeHollows = 10;
-  }
-  st.ledger = migratedLedger;
-
-  // ── v2+ fields: Phase 4 overlay state (CS-1/2/3) ────────────────────────────
-  st.pitchShownForHole     = save.pitchShownForHole     || {};
-  st.quarterlyShownForHole = save.quarterlyShownForHole || {};
-  st.consecutiveLosses     = save.consecutiveLosses     ?? 0;
-  st.consecutiveDeclines   = save.consecutiveDeclines   ?? 0;
-  st.pivotCrisisLatched    = save.pivotCrisisLatched    ?? false;
-
-  st.currentPitch = save.currentPitchId
-    ? (PITCH_DECK.find(p => p.title === save.currentPitchId) || null)
-    : null;
-  if (save.prevScreen === 'pitch' || save.screen === 'pitch') st.currentPitch = null;
-
-  st.currentReviewTemplate = save.currentReviewTemplateId
-    ? (QUARTERLY_TEMPLATES.find(t => t.id === save.currentReviewTemplateId) || null)
-    : null;
-  st.currentReviewVoiceLine = save.currentReviewVoiceLine ?? null;
-  st.currentReviewDebtLine = save.currentReviewDebtLine ?? null;
-  if (save.prevScreen === 'review' || save.screen === 'review') {
-    st.currentReviewTemplate = null;
-    st.currentReviewVoiceLine = null;
-    st.currentReviewDebtLine = null;
+  const kept = save.ledger || {};
+  st.ledger = {}; st.ledgerCrisisActive = {};
+  for (const key of Object.keys(FACTIONS)) {
+    const was = Object.keys(OLD_FACTIONS).find(k => OLD_FACTIONS[k] === key);
+    st.ledger[key] = clamp(+(kept[key] ?? kept[was] ?? fresh.ledger[key]) || 0, -100, 100);
+    if (st.ledger[key] <= COLLAPSE_THRESHOLD) st.ledgerCrisisActive[key] = true;
   }
 
-  st.currentBureaucracyEvent = save.currentBureaucracyEventId
-    ? (BUREAUCRACY_EVENTS.find(e => e.id === save.currentBureaucracyEventId) || null)
-    : null;
-  if (save.prevScreen === 'bureaucracy' || save.screen === 'bureaucracy') st.currentBureaucracyEvent = null;
+  const own = (defs, had) => defs.map(def => {
+    const h = list(had).find(v => v && v.id === def.id);
+    if (h) { def.owned = !!h.owned; if ('equipped' in def) def.equipped = !!h.equipped; }
+    return def;
+  });
+  st.powerups = own(clonePowerups(), save.powerups); st.equipment = own(cloneEquipment(), save.equipment);
+  st.caddy = CADDIES[save.caddyIndex] || CADDIES[0];
 
-  st.pivotSource = null; // never resume mid-pivot-open
+  const notes = save.footnoteState || {}, unlocked = list(notes.unlocked || notes.seen), spoons = save.spoonState || {};
+  st.footnoteState = { unlocked, unread: list(notes.unread).filter(id => unlocked.includes(id)) };
+  st.spoonState = { awarded: list(spoons.awarded), count: +spoons.count || list(spoons.awarded).length };
+  st.pivotHistory = list((save.pivotState || {}).history || save.pivotHistory).slice(-20);
 
-  // ── v3+ fields: CS-5/6 timers ───────────────────────────────────────────────
-  st.bureaucracyTimer = save.bureaucracyTimer ?? 0;
-  // ledgerCrisisActive is always reconstructed from ledger (never trust the save)
-  st.ledgerCrisisActive = {};
-  for (const [key, val] of Object.entries(st.ledger)) {
-    if (val <= COLLAPSE_THRESHOLD) st.ledgerCrisisActive[key] = true;
-  }
-
-  // ── v4 locked sub-objects (CS-8) ─────────────────────────────────────────────
-  // footnoteState — safe default if absent, with migration from older { seen: [] } saves
-  const rawFootnote = save.footnoteState;
-  const migratedFootnotes = Array.isArray(rawFootnote?.unlocked)
-    ? rawFootnote.unlocked
-    : Array.isArray(rawFootnote?.seen)
-      ? rawFootnote.seen
-      : [];
-  const migratedUnread = Array.isArray(rawFootnote?.unread)
-    ? rawFootnote.unread.filter(id => migratedFootnotes.includes(id))
-    : [];
-  st.footnoteState = {
-    unlocked: migratedFootnotes.slice(),
-    unread: migratedUnread.slice()
-  };
-  st.footnoteLedgerScroll = 0;
-
-  // spoonState — safe default if absent
-  const rawSpoon = save.spoonState;
-  st.spoonState = {
-    awarded: Array.isArray(rawSpoon?.awarded) ? rawSpoon.awarded.slice() : [],
-    count:   typeof rawSpoon?.count === 'number' ? rawSpoon.count : 0
-  };
-
-  // pivotState — prefer the structured sub-object; fall back to flat pivotHistory array
-  const rawPivot = save.pivotState;
-  if (rawPivot && Array.isArray(rawPivot.history)) {
-    st.pivotHistory = rawPivot.history.slice(-20);
+  if ((save.version || 1) < 5) {                          // a strike used to mean something else; visitors of the old game do not come back
+    st.strikes = 0; st.holeInWorld = (st.worldProgress[st.currentWorld] || 0) + 1;
   } else {
-    // v2/v3 saves stored a flat pivotHistory array at the top level
-    st.pivotHistory = Array.isArray(save.pivotHistory) ? save.pivotHistory.slice(-20) : [];
+    st.currentPitch = PITCH_DECK.find(p => pitchKey(p) === save.currentPitchId) || null;
+    st.currentReviewTemplate = QUARTERLY_TEMPLATES.find(t => t.id === save.currentReviewTemplateId) || null;
+    st.currentBureaucracyEvent = BUREAUCRACY_EVENTS.find(e => letterKey(e) === save.currentBureaucracyEventId) || null;
   }
 
-  // ── Final setup ──────────────────────────────────────────────────────────────
+  const known = (id) => !!ARCHETYPE_STATS[id];
+  st.roster = st.roster.filter(known); st.bench = st.bench.filter(known);
+  if (!st.roster.length) { if (st.bench.length) st.roster.push(st.bench.shift()); else initTeam(); }
+  for (const id of [...st.roster, ...st.bench]) st.teamStats[id] ||= { stamina: 100, morale: 75, loyalty: 50 };
+  if (!WORLDS.some(w => w.id === st.currentWorld)) st.currentWorld = 1;
   if (!st.strategyOffers.length) refreshStrategyOffers();
-  st.screen = 'playing';
-  resetBall();
-  refreshMenuContinueState();
+  st.runActive = true;
   return true;
 }
 
 function clearRun() {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-    localStorage.removeItem(SAVE_KEY_LEGACY_V4);
-  } catch (err) {}
-  refreshMenuContinueState();
-}
-
-function refreshMenuContinueState() {
-  st.continueAvailable = !!(safeGet(SAVE_KEY) || safeGet(SAVE_KEY_LEGACY_V4));
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_LEGACY_V4); } catch (err) { /* nothing to clear */ }
 }

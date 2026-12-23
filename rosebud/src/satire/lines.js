@@ -56,7 +56,7 @@ const QUIPS = {
     "He has thrown 'rock' at every board meeting since 2019. Adapt." // HUMOR-SHARPEN
   ],
   tetris: [
-    "Reorg incoming! Stack those fractional assets tight or it's an SEC violation.",
+    "Reorg incoming! Stack those fractional assets tight or it's a securities violation.",
     "Look at that L-block synergy drop right into Logistics. Clean cut, beautiful!",
     "Leave one gap and that gap becomes a whole department. With a director." // HUMOR-SHARPEN
   ],
@@ -72,7 +72,7 @@ const QUIPS = {
   ],
   tax_shelter_tetris: [
     "Sir Wastrel: 'Look at those gorgeous losses. If we hit the bottom, the taxman can't touch us!'",
-    "Every block is a potential deduction. Don't let the IRS see the synergy!",
+    "Every block is a potential deduction. Don't let the tax office see the synergy!",
     "Sir Wastrel: 'Profit? In THIS economy? Stack faster.'" // HUMOR-SHARPEN
   ],
   stealth_mode: [
@@ -102,198 +102,191 @@ const MISS_STINGERS = [
   'Investor update draft: "strategic exploration of adjacent turf."'
 ];
 
+/** After a cabinet was passed. What it changes is said elsewhere, in numbers that are true. */
 const WIN_FLAVOR = {
   twentyforty: [
-    'You consolidated the synergies. PowerBoost +12% on next swing.',
-    'Tokens merged, Brother Tillage pleased. Velocity unlocked. Angle deviation reduced 15%.',
-    'Tickets merged, the Apothecary is pleased. PowerBoost +18% for the back nine.',
-    'You hit 2048 and a Series A on the same day. ChaosFactor minimized.',
-    'The committee ran under five minutes for once. Bonus accuracy granted.'
+    'You consolidated the synergies. Nobody can say which ones.',
+    'Tokens merged, Brother Tillage pleased. Velocity unlocked.',
+    'Tickets merged, and the Apothecary is pleased.',
+    'You merged the dirt and a Series A on the same day.',
+    'The committee ran under five minutes for once.'
   ],
   tax_shelter_tetris: [
     "The audit was successfully deferred. Sir Wastrel awards you a commemorative lead spoon.",
-    "Losses stacked, liabilities flattened. You are legally a nonprofit today. Accuracy +20%.",
-    "Sir Wastrel is weeping with joy. Your structural incompetence is a work of art. Power +15%."
+    "Losses stacked, liabilities flattened. You are legally a nonprofit today.",
+    "Sir Wastrel is weeping with joy. Your structural incompetence is a work of art."
   ],
   stealth_mode: [
-    "You appeared perfectly occupied. The board is impressed by your 'deep focus'. Power +12%.",
-    "Stealth maintained. The VCs think you're working on a 'stealth unicorn'. Accuracy +15%.",
-    "Matched the vibes, missed the work. Brother Idleworth is proud. ChaosFactor reduced."
+    "You appeared perfectly occupied. The board is impressed by your 'deep focus'.",
+    "Stealth maintained. The VCs think you're working on a 'stealth unicorn'.",
+    "Matched the vibes, missed the work. Brother Idleworth is proud."
   ],
   pivot_roulette: [
-    "You landed on 'AI-Powered Napkins.' Valuation up 400%! Power +20%.",
-    "The pivot succeeded. The board has already forgotten what you were doing yesterday. Accuracy +18%.",
-    "Successful category jump. You are now a leader in 'Bespoke Spoon Logistics'. ChaosFactor minimized."
+    "You landed on 'AI-Powered Napkins.' Valuation up 400%!",
+    "The pivot succeeded. The board has already forgotten what you were doing yesterday.",
+    "Successful category jump. You are now a leader in 'Bespoke Spoon Logistics'."
   ],
   breakout: [
-    'All metrics shattered. Sir Wastrel approves. PowerBoost +20%, hold the applause.',
-    'You broke through the glass ceiling AND the compliance wall. PowerBoost stacked.',
-    'Algorithmic alignment achieved. Angle deviation locked tight as your NDA.',
-    'Performance review: exceeds expectations. ChaosFactor eliminated this hole.',
-    'Brick by brick, you dismantled the roadmap. Confidence interval +25%.'
+    'All metrics shattered. Sir Wastrel approves. Hold the applause.',
+    'You broke through the glass ceiling AND the compliance wall.',
+    'Algorithmic alignment achieved. It is as tight as your NDA.',
+    'Performance review: exceeds expectations. The expectations have been raised.',
+    'Brick by brick, you dismantled the roadmap.'
   ],
   catch: [
-    'Throughput survived. Forgeharvest wrote a recommendation. PowerBoost +15%.',
-    'Every yield caught, zero dropped. Logistics queue cleared. Accuracy boost active.',
-    "You caught 'em like Vastcart catches vendor margins. ChaosFactor reduced.",
-    'Six dollars an hour and Olympic reflexes. PowerBoost stacked, dignity bartered.',
-    'Throughput Employee of the Month. Angle deviation halved.'
+    'Throughput survived. Forgeharvest wrote a recommendation.',
+    'The yield is caught, the logistics queue is clear.',
+    "You caught 'em like Vastcart catches vendor margins.",
+    'Olympic reflexes. The executive lounge calls it synergy and takes the credit.',
+    'Throughput Employee of the Month. The prize is more throughput.'
   ],
   flappy: [
-    'Observation complete! Buzzwick rated you five stars. PowerBoost +15%.',
-    'Quillhaven airspace conquered. No pre-violations logged. Accuracy locked in.',
-    'You flapped past three power lines and a Forgeharvest plant. ChaosFactor minimized.',
-    'Mechanical crow of the hour. Tip: $2.13. Modifier: power +10%.',
-    'Successful surveillance drop. The lens approved your form. Angle deviation halved.'
+    'Observation complete! Buzzwick rated you five stars.',
+    'Quillhaven airspace conquered. No pre-violations logged.',
+    'You flapped past three power lines and a Forgeharvest plant.',
+    'Mechanical crow of the hour. Tip: $2.13.',
+    'Successful surveillance drop. The lens approved your form.'
   ],
   memory: [
-    'All encrypted wires matched on first try. Coastal Shadow shocked. Accuracy boost locked in.',
-    'Magistrate Ledger satisfied, audit defeated, soul partially intact. PowerBoost +12%.',
-    "You remembered your stealth narrative before the rotation. ChaosFactor reduced.",
-    'Ledger finally unlocked, sanity restored. Angle deviation tightened 18%.',
-    'Bespoke algorithm actually worked today. Miracle modifier: PowerBoost +20%.'
+    'All encrypted wires matched. Coastal Shadow is shocked.',
+    'Magistrate Ledger satisfied, audit defeated, soul partially intact.',
+    "You remembered your stealth narrative before the rotation.",
+    'Ledger finally unlocked, sanity restored.',
+    'The bespoke algorithm actually worked today. The board suspects a miracle.'
   ],
   pong: [
-    'The grievance has been escalated to the Apothecary. PowerBoost +15%.',
-    'Chargeback denied with a smile. Hype up two points. Accuracy boost granted.',
-    'You held the supply chain at 47 minutes. Vastcart rage-quit. ChaosFactor reduced.',
-    "Audit result: 'helpful and respectful.' Lies, but PowerBoost stacked anyway.",
-    'Liability deflected to a subsidiary shell company. Bonus angle precision unlocked.'
+    'The grievance has been escalated to the Apothecary.',
+    'Chargeback denied with a smile.',
+    'You held the supply chain at 47 minutes. Vastcart rage-quit.',
+    "Audit result: 'helpful and respectful.' Lies, but they are filed.",
+    'Liability deflected to a subsidiary shell company.'
   ],
   rps: [
-    'Term sheet signed. 2x liquidation preference. PowerBoost +20%, dignity -50%.',
-    'You out-negotiated Coastal Shadow Holdings. Accuracy boosted, valuation halved.',
-    'Anti-dilution clause crushed. ChaosFactor minimized for the next funding round.',
-    'Down round avoided. Cap table unbloodied. Modifier: angle deviation -22%.',
-    'The Confraternity blinked first. Shocking. PowerBoost +18%.'
+    'Term sheet signed. 2x liquidation preference. Dignity -50%.',
+    'You out-negotiated Coastal Shadow Holdings. They call it a learning round.',
+    'Anti-dilution clause crushed. The lawyers are billing for the silence.',
+    'Down round avoided. Cap table unbloodied.',
+    'The Confraternity blinked first. Shocking.'
   ],
   tetris: [
-    'Flawless synergy. Three layers flattened, no wrongful termination suits. PowerBoost +15%.',
-    'Middle management vaporized cleanly. ChaosFactor reduced. RIF complete.',
-    'L-block dropped on the native hollows — perfect fit. Angle deviation tightened nicely.',
-    'Org chart now resembles a pyramid scheme. PowerBoost +20%, ethics -infinity.',
-    'T-shaped reorg complete. Synergy unlocked. Bonus accuracy on next swing.'
+    'Flawless synergy. Three layers flattened, no wrongful termination suits.',
+    'Middle management vaporized cleanly. The reorg is complete.',
+    'L-block dropped on the org chart: perfect fit.',
+    'Org chart now resembles a pyramid scheme. Ethics -infinity.',
+    'T-shaped reorg complete. Synergy unlocked.'
   ],
   ttt: [
-    'Three in a row before they finished the pitch. Funded. PowerBoost +18%.',
-    'You inverted the binary tree AND the stealth deck. Accuracy locked.',
-    'Whiteboard wiped, ego intact, founder cried. ChaosFactor minimized.',
-    'Big O of one, charisma of nine. Angle deviation reduced 20%.',
-    'Stealth phase passed, hype secured. Modifier: +15% power, +1 vesting cliff.'
+    'Three in a row before they finished the pitch. Funded.',
+    'You inverted the binary tree AND the stealth deck.',
+    'Whiteboard wiped, ego intact, founder cried.',
+    'Big O of one, charisma of nine.',
+    'Stealth phase passed, hype secured. Plus one vesting cliff.'
   ]
 };
 
 const LOSS_FLAVOR = {
   twentyforty: [
-    'Fractional token failed retro. Velocity decreased 8%. Try again next quarter.',
-    'Tokens blocked by the committee again. Standup ran 90 minutes. Accuracy -10%.',
-    "Brother Tillage flagged you 'low engagement.' ChaosFactor +12%, snack budget revoked.",
-    'Backlog grew faster than your stack trace. PowerBoost reduced 15%.',
-    'The algorithm crashed mid-merge. Synergies lost forever. Angle deviation +15%.'
+    'Fractional token failed retro. Try again next quarter.',
+    'Tokens blocked by the committee again. Standup ran 90 minutes.',
+    "Brother Tillage flagged you 'low engagement.' Snack budget revoked.",
+    'Backlog grew faster than your stack trace.',
+    'The algorithm crashed mid-merge. Synergies lost forever.'
   ],
   breakout: [
-    'Pre-violation issued. KPIs unmet. PowerBoost -12%, severance already printed.',
-    'Algorithmic alignment failed. Brick wall intact, you are not. Accuracy -15%.',
-    'Ledger scorecard: deep red. Performance bonus revoked. ChaosFactor +18%.',
-    'Emergency session requested by Sir Wastrel. Brace yourself. Angle deviation +20%.',
-    'Quarterly review tanked. The Devotional unfollowed you. Power penalty applied.'
+    'Pre-violation issued. KPIs unmet. Severance already printed.',
+    'Algorithmic alignment failed. Brick wall intact, you are not.',
+    'Ledger scorecard: deep red. Performance bonus revoked.',
+    'Emergency session requested by Sir Wastrel. Brace yourself.',
+    'Quarterly review tanked. The Devotional unfollowed you.'
   ],
   catch: [
-    'Yield scattered like unvested stock options. Forgeharvest docked your pay. PowerBoost -10%.',
-    'Vastcart livid. Chargeback pending. ChaosFactor +18%, margins wasted.',
-    "The Noble Order called you 'logistically developmental.' Accuracy -15%.",
-    'Supply chain backed up to the hollows. Angle deviation +20%, manager screaming.',
-    'Compliance inspector watching, product on floor. Modifier: shame +25%.'
+    'Yield scattered like unvested stock options.',
+    'Vastcart livid. Chargeback pending, margins wasted.',
+    "The Noble Order called you 'logistically developmental.'",
+    'Supply chain backed up to the hollows. Three vice presidents are screaming.',
+    'Compliance inspector watching, product on floor. Shame +25%.'
   ],
   flappy: [
-    'Drone clipped a Forgeharvest silo. Insurance claim filed. PowerBoost -15%.',
-    'Predictive complaint logged. The committee is furious. ChaosFactor +20%.',
-    'Crashed into a Vastcart fulfillment sign. Angle deviation +18%.',
-    'Surveillance data: smashed. Trust: zero. Accuracy -12%.',
-    "Drone now property of Goodwife Henrietta's tea room. Modifier: PowerBoost -20%."
+    'Drone clipped a Forgeharvest silo. Insurance claim filed.',
+    'Predictive complaint logged. The committee is furious.',
+    'Crashed into a Vastcart fulfillment sign.',
+    'Surveillance data: smashed. Trust: zero.',
+    "Drone now property of Goodwife Henrietta's tea room."
   ],
   memory: [
-    'Ledger locked. Ministry queue: 312 audits ahead of you. Accuracy -15%.',
-    'You typed your encrypted wire four times. The Baron laughs. PowerBoost -12%.',
-    'Token expired mid-merge. Soul partially escaped. ChaosFactor +20%.',
-    'Denial sent to a deactivated email. Angle deviation +18%, morale frozen.',
-    "Password 'Quillhaven1!' was already taken. Twice. Modifier: dignity -25%."
+    'Ledger locked. Ministry queue: 312 audits ahead of you.',
+    'You typed your encrypted wire four times. The Baron laughs.',
+    'Token expired mid-merge. Soul partially escaped.',
+    'Denial sent to a deactivated email. Morale frozen.',
+    "Password 'Quillhaven1!' was already taken. Twice."
   ],
   pong: [
-    'Vastcart left a 1-star vendor review. Your margins tank. PowerBoost -15%.',
-    'Liability escalated to corporate, then to the Magistrate. ChaosFactor +25%.',
-    'Refund granted under duress. Hype in freefall. Accuracy -18%.',
-    'The buyer knows the CEO\'s name AND yours now. Angle deviation +20%.',
-    'Complaint went viral in the Confraternity chat. Modifier: dignity -30%.'
+    'Vastcart left a 1-star vendor review. Your margins tank.',
+    'Liability escalated to corporate, then to the Magistrate.',
+    'Refund granted under duress. Hype in freefall.',
+    'The buyer knows the CEO\'s name AND yours now.',
+    'Complaint went viral in the Confraternity chat. Dignity -30%.'
   ],
   rps: [
-    'Down round at half valuation. 3x participating preferred. PowerBoost -22%.',
-    'Coastal Shadow ghosted you mid-pitch. Runway eight weeks. ChaosFactor +25%.',
-    'You signed the side letter unread. Cap table compromised. Accuracy -20%.',
-    'Anti-dilution triggered. Founders\' shares minced. Angle deviation +22%.',
-    'Pro-rata rights surrendered. Future you is furious. Modifier: regret +infinity.'
+    'Down round at half valuation. 3x participating preferred.',
+    'Coastal Shadow ghosted you mid-pitch. The fog machine kept running.',
+    'You signed the side letter unread. Cap table compromised.',
+    'Anti-dilution triggered. Founders\' shares minced.',
+    'Pro-rata rights surrendered. Future you is furious. Regret +infinity.'
   ],
   tetris: [
-    'Synergy leaked to the newsletter before the all-hands. PowerBoost -15%.',
-    'Wrongful termination suit filed. Legal billables stacking. ChaosFactor +25%.',
-    'Flat structure inverted itself. You now report to your intern. Accuracy -18%.',
-    'Severance packages exceeded the remaining runway. Angle deviation +20%.',
-    'Hype rating dropped to 1.9. The Devotional laughing. Modifier: hiring -30%.'
+    'Synergy leaked to the newsletter before the all-hands.',
+    'Wrongful termination suit filed. Legal billables stacking.',
+    'Flat structure inverted itself. You now report to your intern.',
+    'Severance packages exceeded the remaining runway.',
+    'Newsletter rating dropped to 1.9. The Devotional is laughing.'
   ],
   ttt: [
-    "Couldn't reverse a linked list. The Apothecary pretending to take notes. PowerBoost -15%.",
-    "You said 'I'd just ask the algorithm' out loud. ChaosFactor +20%.",
-    'Whiteboard marker dried up mid-recursion. Accuracy -18%, panic visible.',
-    'Interviewer asked about gaps. You mentioned the Contrarian Baron. Angle deviation +22%.',
-    'Take-home offered. Six hours unpaid. Modifier: dignity -25%, hope -90%.'
+    "Couldn't reverse a linked list. The Apothecary is pretending to take notes.",
+    "You said 'I'd just ask the algorithm' out loud.",
+    'Whiteboard marker dried up mid-recursion. Panic visible.',
+    'Interviewer asked about gaps. You mentioned the Contrarian Baron.',
+    'Take-home offered. Six hours unpaid. Hope -90%.'
   ],
   tax_shelter_tetris: [
-    "The spreadsheet balanced. Sir Wastrel is devastated. Audit risk +25%.",
-    "A clean audit trail was detected. Sir Wastrel calls your lack of imagination 'quaint'. Power -12%.",
-    "You made a profit. The Committee is launching an emergency investigation. ChaosFactor +20%."
+    "The spreadsheet balanced. Sir Wastrel is devastated.",
+    "A clean audit trail was detected. Sir Wastrel calls your lack of imagination 'quaint'.",
+    "You made a profit. The Committee is launching an emergency investigation."
   ],
   stealth_mode: [
-    "You were caught having a thought. Stealth mode compromised. Reputation -10%.",
-    "Management noticed you were actually working. The mystery is gone. Hype -15%.",
-    "Too much productivity. You've been assigned to a 'Special Committee for Alignment'. Accuracy -12%."
+    "You were caught having a thought. Stealth mode compromised.",
+    "Management noticed you were actually working. The mystery is gone.",
+    "Too much productivity. You've been assigned to a 'Special Committee for Alignment'."
   ],
   pivot_roulette: [
-    "You landed on 'Physical Goods.' The shame is unbearable. Hype -20%.",
-    "The category crashed before you could even update your LinkedIn. Power -15%.",
-    "Venture debt triggered. You now report to a mechanical crow. ChaosFactor +25%."
+    "You landed on 'Physical Goods.' The shame is unbearable.",
+    "The category crashed before you could even update your profile page.",
+    "The lenders are circling. You now report to a mechanical crow."
   ]
 };
-
-const TOUCH_TOOLTIPS = [
-  'Swipe up for power, tap for accuracy',
-  'Hold to charge your shot, release to swing',
-  'Drag back like a slingshot, let go to drive',
-  'Two fingers to aim, one finger to commit',
-  'Tap and hold for backspin, swipe for slice'
-];
 
 const BOARDROOM_LINES_V2 = [
   { who:'VC Bro',             line:"Your burn rate is concerning. Have you considered firing your customer support team?" },
   { who:'VC Bro',             line:"We're not investors, we're partners. Now sign this 4x liquidation preference real quick." },
   { who:'VC Bro',             line:"Pivot to AI. Pivot to crypto. Pivot to AI crypto. Just pivot before the wire clears." },
   { who:'CFO Karen',          line:"I ran the numbers. The numbers are crying. The numbers want to go home." },
-  { who:'CFO Karen',          line:"We can't afford the Christmas party, but we're flying execs to Aspen for 'strategy.'" },
-  { who:'CFO Karen',          line:"Cut twenty percent of headcount or twenty percent off my Aspen trip. Your call." },
-  { who:'Walmart Buyer',      line:"I'll take 47,000 units. Your margin is now eleven cents. Welcome to Bentonville, partner." },
-  { who:'Walmart Buyer',      line:"Be at the Home Office Monday at 7 AM sharp. Wear khakis. Bring receipts." },
-  { who:'Walmart Buyer',      line:"Your pricing's cute. Now cut it 30% and add a free unit. We'll consider you." },
-  { who:'Tyson Exec',         line:"Vertical integration means we own the chicken, the truck, the road, and your cousin." },
-  { who:'Tyson Exec',         line:"Springdale taught us one thing: nobody asks where the nuggets come from twice." },
-  { who:'Tyson Exec',         line:"We're not a chicken company. We're a logistics empire that occasionally murders chickens." },
-  { who:"Sam Walton's Ghost", line:"Son, in my day we just underpaid people. Why's it so complicated now?" },
-  { who:"Sam Walton's Ghost", line:"I drove a beat-up pickup. You drive a Cybertruck. Something's gone real wrong, partner." },
-  { who:"Sam Walton's Ghost", line:"Always low prices, always. The 'always low wages' part was supposed to be the quiet part." },
+  { who:'CFO Karen',          line:"We can't afford the Christmas party, but we're flying execs to the Western Sun-Coast lodges for 'strategy.'" },
+  { who:'CFO Karen',          line:"Cut twenty percent of headcount or twenty percent off my lodge retreat. Your call." },
+  { who:'Vastcart Buyer',     line:"I'll take 47,000 units. Your margin is now eleven cents. Welcome to Quillhaven, partner." },
+  { who:'Vastcart Buyer',     line:"Be at the Home Office Monday at 7 AM sharp. Wear khakis. Bring receipts." },
+  { who:'Vastcart Buyer',     line:"Your pricing's cute. Now cut it 30% and add a free unit. We'll consider you." },
+  { who:'Forgeharvest Exec',  line:"Vertical integration means we own the chicken, the truck, the road, and your cousin." },
+  { who:'Forgeharvest Exec',  line:"The Flats taught us one thing: nobody asks where the nuggets come from twice." },
+  { who:'Forgeharvest Exec',  line:"We're not a chicken company. We're a logistics empire that occasionally murders chickens." },
+  { who:'Old Man Vastcart',   line:"Son, in my day we just underpaid people. Why's it so complicated now?" },
+  { who:'Old Man Vastcart',   line:"I drove a beat-up pickup. You drive a touchscreen with a trunk. Something's gone real wrong, partner." },
+  { who:'Old Man Vastcart',   line:"Cheaper every day. The 'cheaper wages' part was supposed to be the quiet part." },
   { who:'Founder',            line:"I'm not in this for the money. I'm in it for the IPO money. Different thing entirely." },
-  { who:'Founder',            line:"We're disrupting Bentonville. Our office is in Bentonville. The synergy is intentional." },
+  { who:'Founder',            line:"We're disrupting Quillhaven. Our office is in Quillhaven. The synergy is intentional." },
   { who:'Founder',            line:"My therapist says I'm a sociopath. My VCs say I'm 'founder material.' Same thing apparently." },
   { who:'Marketing VP',       line:"We're rebranding 'mass layoff' as 'organizational rightsizing for stakeholder velocity acceleration.'" },
-  { who:'Marketing VP',       line:"The campaign tested well in Fayetteville focus groups. Mostly because we paid them in chicken." },
-  { who:'Marketing VP',       line:"We need a TikTok strategy, a podcast, and a Super Bowl ad. Budget? Aspirational." },
+  { who:'Marketing VP',       line:"The campaign tested well in Thistlebottom Crossing. Mostly because we paid them in chicken." },
+  { who:'Marketing VP',       line:"We need a short-video strategy, a podcast, and a halftime ad. Budget? Aspirational." },
   { who:'Tech Lead',          line:"The microservices are fine. The monolith is fine. The intern who pushed to main is not." },
   { who:'Tech Lead',          line:"We can ship it Friday or we can ship it correctly. Pick one. Spoiler: it's Friday." },
   { who:'Tech Lead',          line:"I told them the migration would take six months. They scheduled it for six days." },
@@ -318,18 +311,6 @@ function pickFlavor(id, won) {
       : 'Leadership called this a learning moment and cut the snack budget.';
   }
   return pool[Math.floor(Math.random() * pool.length)];
-}
-
-function buildModifierPopupText(perf) {
-  const parts = [];
-  if (perf.angleDeviation) parts.push((perf.angleDeviation > 0 ? '+' : '') + perf.angleDeviation.toFixed(0) + '° aim');
-  if (perf.powerBoost) parts.push((perf.powerBoost > 0 ? '+' : '') + (perf.powerBoost * 100).toFixed(0) + '% power');
-  if (perf.chaosFactor > 0.3) parts.push('chaos rising');
-  return parts.join(' · ');
-}
-
-function pickTouchTooltip() {
-  return TOUCH_TOOLTIPS[Math.floor(Math.random() * TOUCH_TOOLTIPS.length)];
 }
 
 function formatBoardroomLine(entry) {

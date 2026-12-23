@@ -13,12 +13,6 @@ const WORLDS = [
     difficulty: 1.0,
     sky: ['#ff7a18', '#ffd36e'],
     ground: '#486b19',
-    holeX: 610,
-    holeY: 195,
-    hazards: [
-      { x: 410, y: 250, rx: 52, ry: 24, type: 'sand' },
-      { x: 520, y: 190, rx: 58, ry: 26, type: 'water' },
-    ],
     pregate: ['catch', 'pong'],
     chaos: ['pong'],
   },
@@ -32,12 +26,6 @@ const WORLDS = [
     difficulty: 1.2,
     sky: ['#4a90e2', '#9bd8ff'],
     ground: '#1b5e20',
-    holeX: 650,
-    holeY: 185,
-    hazards: [
-      { x: 370, y: 250, rx: 45, ry: 20, type: 'sand' },
-      { x: 540, y: 225, rx: 60, ry: 28, type: 'water' },
-    ],
     pregate: ['memory', 'pong'],
     chaos: ['pong', 'catch'],
   },
@@ -51,12 +39,6 @@ const WORLDS = [
     difficulty: 1.35,
     sky: ['#667eea', '#9cbafc'],
     ground: '#1f4334',
-    holeX: 625,
-    holeY: 200,
-    hazards: [
-      { x: 330, y: 210, rx: 54, ry: 22, type: 'water' },
-      { x: 470, y: 285, rx: 46, ry: 20, type: 'sand' },
-    ],
     pregate: ['flappy', 'memory'],
     chaos: ['pong', 'catch'],
   },
@@ -70,12 +52,6 @@ const WORLDS = [
     difficulty: 1.6,
     sky: ['#f857a6', '#ffb7d5'],
     ground: '#29411d',
-    holeX: 640,
-    holeY: 190,
-    hazards: [
-      { x: 430, y: 210, rx: 58, ry: 24, type: 'water' },
-      { x: 570, y: 275, rx: 42, ry: 18, type: 'sand' },
-    ],
     pregate: ['twentyforty', 'tetris'],
     chaos: ['memory', 'flappy'],
   },
@@ -89,12 +65,6 @@ const WORLDS = [
     difficulty: 1.9,
     sky: ['#141e30', '#243b55'],
     ground: '#23321d',
-    holeX: 620,
-    holeY: 180,
-    hazards: [
-      { x: 350, y: 250, rx: 48, ry: 20, type: 'sand' },
-      { x: 520, y: 200, rx: 60, ry: 26, type: 'water' },
-    ],
     pregate: ['twentyforty', 'breakout', 'ttt'],
     chaos: ['pong', 'flappy'],
   },
@@ -108,13 +78,6 @@ const WORLDS = [
     difficulty: 2.1,
     sky: ['#66a6ff', '#89f7fe'],
     ground: '#164449',
-    holeX: 660,
-    holeY: 205,
-    hazards: [
-      { x: 310, y: 250, rx: 62, ry: 28, type: 'water' },
-      { x: 490, y: 215, rx: 42, ry: 20, type: 'sand' },
-      { x: 570, y: 285, rx: 45, ry: 18, type: 'sand' },
-    ],
     pregate: ['breakout', 'memory', 'rps'],
     chaos: ['breakout', 'memory'],
   },
@@ -128,12 +91,6 @@ const WORLDS = [
     difficulty: 2.35,
     sky: ['#f7971e', '#ffd200'],
     ground: '#2f3a12',
-    holeX: 650,
-    holeY: 175,
-    hazards: [
-      { x: 390, y: 230, rx: 58, ry: 24, type: 'water' },
-      { x: 540, y: 265, rx: 48, ry: 20, type: 'sand' },
-    ],
     pregate: ['rps', 'tetris', 'ttt'],
     chaos: ['flappy', 'rps'],
   },
@@ -147,13 +104,6 @@ const WORLDS = [
     difficulty: 2.65,
     sky: ['#4b134f', '#c94b4b'],
     ground: '#1a2a1c',
-    holeX: 680,
-    holeY: 185,
-    hazards: [
-      { x: 320, y: 215, rx: 50, ry: 22, type: 'sand' },
-      { x: 450, y: 250, rx: 60, ry: 26, type: 'water' },
-      { x: 580, y: 230, rx: 45, ry: 18, type: 'sand' },
-    ],
     pregate: ['rps', 'ttt', 'twentyforty'],
     chaos: ['rps', 'ttt'],
   }
@@ -174,10 +124,6 @@ function getWorld() {
   return WORLDS.find(w => w.id === st.currentWorld) || WORLDS[0];
 }
 
-function currentWorldProgress() {
-  return st.worldProgress[st.currentWorld] || 0;
-}
-
 function meetsWorldRequirement(id) {
   const req = WORLD_REQUIREMENTS[id] || WORLD_REQUIREMENTS[1];
   return st.reputation >= req.rep && st.hype >= req.hype && st.compliance >= req.compliance && st.quarter >= req.quarter;
@@ -195,47 +141,23 @@ function canEnterWorld(id) {
 
 function enterWorld(id) {
   if (!canEnterWorld(id)) {
-    const req = WORLD_REQUIREMENTS[id] || WORLD_REQUIREMENTS[1];
-    addPopup('WORLD LOCKED', W / 2, 170, COL.red, 14);
-    addPopup(`Need REP ${req.rep} • HYPE ${req.hype} • COMP ${req.compliance} • Q${req.quarter}`, W / 2, 196, COL.ora, 7);
-    playFail();
+    sayLine(`World ${id} is locked. Still needed: ${worldNeeds(id).filter(n => !n.ok).map(n => n.text).join(', ')}`, COL.red); playFail();
     return;
   }
-  if (!st.runActive) startNewRun(id);
-  st.currentWorld = id;
+  if (!st.runActive) startNewRun(id, true);
+  if (st.currentWorld !== id) {                                                // a hole left behind waits as it was
+    st.parked[st.currentWorld] = st.golf; st.golf = st.parked[id] || null; delete st.parked[id];
+    st.currentWorld = id; logStory(`Entered ${getWorld().name}. ${WORLD_REQUIREMENTS[id]?.note || ''}`);
+  }
   if (!st.worldsUnlocked.includes(id)) st.worldsUnlocked.push(id);
-  st.holeInWorld = (st.worldProgress[id] || 0) + 1;
-  st.screen = 'playing';
-  st.oppFinished = false;
-  resetBall();
-  maybeShowTouchOnboarding();
-  addPopup(`WORLD ${id}: ${getWorld().name.toUpperCase()}`, W / 2, 130, COL.gold, 12);
-  logStory(`Entered ${getWorld().name}. ${WORLD_REQUIREMENTS[id]?.note || 'Another terrible strategic decision.'}`);
-  playClick();
-  saveMeta();
-  saveRun();
+  st.holeInWorld = (st.worldProgress[id] || 0) + 1; st.returnTo = null;
+  playClick(); Golf.tee(); saveMeta(); saveRun();
 }
 
 function maybeUnlockWorld() {
-  const world = getWorld();
-  if ((st.worldProgress[st.currentWorld] || 0) >= world.holes) {
-    if (st.currentWorld < WORLDS.length) {
-      const next = st.currentWorld + 1;
-      if (!st.worldsUnlocked.includes(next) && st.funding >= WORLDS[next - 1].fundingReq && meetsWorldRequirement(next)) {
-        st.worldsUnlocked.push(next);
-        addPopup(`🌍 World ${next} unlocked!`, W / 2, 120, COL.gold, 13);
-        addPopup('Visit the world map to launch the next crisis.', W / 2, 144, COL.cyan, 9);
-        logStory(`World ${next} opened after leadership successfully packaged chaos as expansion.`);
-        playSuccess();
-        saveMeta();
-      }
-    } else {
-      st.wealth += Math.max(25000, st.score);
-      meta.wealth = st.wealth;
-      saveMeta();
-      triggerIPO();
-      return true;
-    }
-  }
-  return false;
+  const next = st.currentWorld + 1;
+  if (next > WORLDS.length || st.worldsUnlocked.includes(next) || !canEnterWorld(next)) return false;
+  st.worldsUnlocked.push(next); sayLine(`World ${next} is open: ${WORLDS[next - 1].name}`, COL.gold);
+  logStory(`World ${next} opened after leadership successfully packaged chaos as expansion.`);
+  return true;
 }

@@ -1,92 +1,38 @@
+// SkyDisorder — Forgeharvest Yield Sorting: catch what is good, let the rest fall.
+
 const CATCH_ITEMS_FLAVOR = [
-  { name:'Meat', pts:10, glyph:'🍖', rarity:0.55 },
-  { name:'Metal', pts:15, glyph:'🔩', rarity:0.25 },
-  { name:'Biomass', pts:5, glyph:'🌱', rarity:0.20 }
+  { name: 'Meat', pts: 5, glyph: '🍖' },
+  { name: 'Metal', pts: 6, glyph: '🔩' },
+  { name: 'Biomass', pts: 4, sprite: 'assets/forgeharvest_yield.webp', glyph: '🌱' }
 ];
+const CATCH_HAZARDS = [{ name: 'Hazard', glyph: '💀', bad: true }, { name: 'Hazard', glyph: '☢️', bad: true }];
 
-// 3. NUGGET CATCHER
 function buildCatch(ctx) {
-  const state = {
-    basketX: 150, items: [], spawn: 0,
-    caught: 0, missed: 0, basketW: 60,
-    droneSprite: loadSprite('assets/drone.webp'),
-    nuggetSprite: loadSprite('assets/forgeharvest_yield.webp')
-  };
-  const TIMER = 10000;
-  return {
-    id: 'catch', label: MINIGAME_LABELS.catch, timerMs: TIMER,
-    _elapsed: 0, _score: 0, _ended: false,
-    update(dt) {
-      this._elapsed += dt * 1000;
-      if (this._elapsed >= TIMER) this._ended = true;
-      if (this._ended) return;
-
-      state.spawn -= dt;
-      if (state.spawn <= 0) {
-        state.spawn = rand(0.3, 0.6);
-        const bad = Math.random() < 0.2;
-        const item = bad
-          ? { name:'Hazard', glyph: Math.random() < 0.5 ? '💀' : '☢️', bad:true }
-          : { ...CATCH_ITEMS_FLAVOR[Math.floor(Math.random() * CATCH_ITEMS_FLAVOR.length)], bad:false, sprite:'forgeharvest' };
-        state.items.push({ x: rand(24, 276), y: -8, vy: rand(60, 100), item, bad });
-      }
-
-      for (const n of state.items) {
-        n.y += n.vy * dt;
-        if (n.y > 168 && n.y < 188 && Math.abs(n.x - state.basketX) < (state.basketW / 2 + 10)) {
-          n.dead = true;
-          if (n.bad) {
-            state.missed += 2;
-            this._score = Math.max(0, this._score - 20);
-          } else {
-            state.caught += 1;
-            this._score = Math.min(100, this._score + n.item.pts);
-          }
-        } else if (n.y > 208) {
-          n.dead = true;
-          if (!n.bad) state.missed += 1;
+  return openCabinet(ctx, { id: 'catch', most: 24, par: (s) => s * 7 - 5, how: 'Catch the yield, dodge the hazards. Left and right, the mouse or a finger. Five in a row pay double.' }, (g) => {
+    const HALF = 32, DECK = 182, drone = loadSprite('assets/drone.webp'), yields = loadSprite(CATCH_ITEMS_FLAVOR[2].sprite); let at = 155, lean = 0, next = 0, caught = 0, row = 0, items = [];
+    const land = (n) => {
+      if (n.item.bad) { row = 0; g.add(-14, n.x, DECK - 14); g.spark(n.x, DECK, '#ff8f86', 14, 140); g.sound('bad'); g.shake(5); return; }
+      caught++; row++; g.add(n.item.pts * (row >= 5 ? 2 : 1), n.x, DECK - 14); g.spark(n.x, DECK, row >= 5 ? '#ffe066' : '#ffd0a8', 6); g.sound(row >= 5 ? 'good' : 'hit');
+    };
+    return {
+      status: () => (row >= 5 ? `${caught} caught, ${row} in a row` : `${caught} caught`),
+      step(dt) {
+        const keys = (g.held.right ? 1 : 0) - (g.held.left ? 1 : 0), was = at; if (keys) { at += keys * 290 * dt; g.aim = null; } else if (g.aim) at += clamp(g.aim.x - at, -1000 * dt, 1000 * dt);
+        at = clamp(at, HALF, CAB.W - HALF); lean += (clamp((at - was) / dt / 900, -0.35, 0.35) - lean) * Math.min(1, dt * 10);
+        if ((next -= dt) <= 0) { next = rand(0.42, 0.62) / g.pace; const bad = Math.random() < 0.24; items.push({ x: rand(22, CAB.W - 22), y: CAB.TOP - 8, v: rand(78, 122) * g.pace * (1 + (g.seconds - g.left) * 0.012), spin: rand(-2, 2), turn: 0, item: bad ? pickRandom(CATCH_HAZARDS) : pickRandom(CATCH_ITEMS_FLAVOR) }); }
+        items = items.filter(n => {
+          n.y += n.v * dt; n.turn += n.spin * dt; if (n.y > DECK - 10 && n.y < DECK + 8 && Math.abs(n.x - at) < HALF + 5) { land(n); return false; }
+          if (n.y > CAB.H + 10) { if (!n.item.bad) row = 0; return false; } return true;
+        });
+      },
+      draw() {
+        rect(0, 0, CAB.W, CAB.H, '#3b2413'); X.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 0; x < CAB.W; x += 62) X.fillRect(x, CAB.TOP, 31, CAB.H); rect(0, 200, CAB.W, 10, '#20130a');
+        for (const n of items) {
+          X.save(); X.translate(n.x, n.y); X.rotate(n.turn); if (n.item.bad) { X.fillStyle = 'rgba(255,80,70,.28)'; X.beginPath(); X.arc(0, 0, 14, 0, 7); X.fill(); }
+          if (n.item.sprite && cabPicture(yields, -13, -13, 26, 26)) { X.restore(); continue; } X.font = '20px sans-serif'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = '#fff'; X.fillText(n.item.glyph, 0, 1); X.restore();
         }
-      }
-      state.items = state.items.filter(n => !n.dead);
-      if (state.missed >= 5) this._ended = true;
-    },
-    render(ctx, x, y, w, h) {
-      rect(x, y, w, h, '#503319');
-      txt(this.label, x + w / 2, y + 16, 7, COL.yel, false);
-
-      for (const n of state.items) {
-        if (!n.bad && n.item.sprite === 'forgeharvest' && state.nuggetSprite.complete) {
-          ctx.drawImage(state.nuggetSprite, x + n.x - 12, y + n.y - 12, 24, 24);
-        } else {
-          txt(n.item.glyph, x + n.x, y + n.y, 14, COL.white, false);
-        }
-      }
-
-      if (state.droneSprite.complete) {
-        ctx.drawImage(state.droneSprite, x + state.basketX - state.basketW / 2, y + 168, state.basketW, 20);
-      } else {
-        rect(x + state.basketX - state.basketW / 2, y + 172, state.basketW, 14, '#9a3412', 4, '#fff', 1);
-        txt('🧺', x + state.basketX, y + 172, 10, COL.white, false);
-      }
-
-      txt(`${state.caught} caught / ${state.missed} missed`, x + w / 2, y + 196, 5, COL.cyan, false);
-      drawCorporateTimer(ctx, x, y, w, this._elapsed, this.timerMs);
-    },
-    handleInput(evt) {
-      if (this._ended) return;
-      if (evt.type === 'mousemove' || evt.type === 'mousedown') {
-        const p = getMiniPointer(evt);
-        if (!p) return;
-        state.basketX = clamp(p.x, 30, 270);
-      } else if (evt.type === 'keydown') {
-        if (evt.key === 'ArrowLeft') state.basketX -= 24;
-        if (evt.key === 'ArrowRight') state.basketX += 24;
-        state.basketX = clamp(state.basketX, 30, 270);
-      }
-    },
-    getPerformance() { return scoreToPerformance(this._score); },
-    getScore() { return this._score; },
-    isDone() { return this._ended; },
-    cleanup() {}
-  };
+        X.save(); X.translate(at, DECK + 4); X.rotate(lean); if (!cabPicture(drone, -HALF, -13, HALF * 2, 22)) rect(-HALF, -4, HALF * 2, 10, '#fb923c', 4); X.restore();
+      },
+    };
+  });
 }

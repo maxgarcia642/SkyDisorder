@@ -3,7 +3,7 @@
 // ── END BUREAUCRACY OVERLAY ──────────────────────────────────────────────────
 const PITCH_DECK = [
   { 
-    title: "Uber for Artisanal Dirt", 
+    title: "Ride-Hailing for Artisanal Dirt", 
     proposer: "Brother Tillage",
     pitch: "We tokenize the soil. Each shovelful is a unique digital asset on the FarmChain.",
     outcomes: {
@@ -35,7 +35,7 @@ const PITCH_DECK = [
   {
     title: "Vibe-Check Prior Auth",
     proposer: "The Bespoke Apothecary",
-    pitch: "An AI that denies medical claims based on the patient's LinkedIn activity.",
+    pitch: "An AI that denies medical claims based on the patient's professional-network activity.",
     outcomes: {
       invest: { text: "Profit margins are soaring! Ethics? Never heard of her.", effect: s => { s.money += 1500; s.reputation -= 20; adjustStanding('AlgorithmicApprovals', 15); } },
       decline: { text: "The Apothecary notes your 'unhelpful empathy.'", effect: s => { adjustStanding('AlgorithmicApprovals', -10); } },
@@ -345,125 +345,3 @@ const PITCH_DECK = [
   }
 ];
 
-function triggerPitchGauntlet() {
-  // Pick a pitch that wasn't the last one shown (simple anti-repeat)
-  let pick;
-  do { pick = PITCH_DECK[Math.floor(Math.random() * PITCH_DECK.length)]; }
-  while (PITCH_DECK.length > 1 && pick === st.currentPitch);
-  st.currentPitch = pick;
-  st.prevScreen = st.screen;
-  st.screen = 'pitch';
-  playClick();
-}
-
-function drawPitch() {
-  rect(0, 0, W, H, 'rgba(10,5,20,0.96)');
-  panel(80, 60, W - 160, H - 120, '💡 INVESTOR PITCH GAUNTLET');
-  const p = st.currentPitch;
-  // Guard: no pitch loaded — return to playing safely
-  if (!p) { onPitchResolved(null); return; }
-
-  // Header
-  const title = p.title || p.id.replace(/_/g, ' ');
-  const proposer = p.proposer || (p.founderArchetype && ARCHETYPE_STATS[p.founderArchetype] ? ARCHETYPE_STATS[p.founderArchetype].name : 'A Founder');
-  
-  // Proposer Portrait
-  const port = getPortrait(p.proposer || p.founderArchetype);
-  if (port.complete && port.naturalWidth) {
-    rect(90, 75, 60, 60, 'rgba(0,0,0,0.5)', 4, COL.gold, 1);
-    X.drawImage(port, 95, 80, 50, 50);
-  }
-
-  txt(title.toUpperCase(), W / 2 + 30, 108, 13, COL.gold, true);
-  txt(`Proposed by: ${proposer}`, W / 2 + 30, 130, 6, COL.cyan, false);
-
-  // Pitch body — capped at 3 lines so it never overflows the box
-  const pitchText = p.pitch || p.pitchLine || "";
-  const pitchLines = wrapLines(pitchText, 42).slice(0, 3);
-  rect(90, 148, W - 180, 76, 'rgba(0,0,0,0.4)', 8, COL.dim, 1);
-  pitchLines.forEach((l, i) => txt(l, W / 2, 168 + i * 22, 8, COL.white, false));
-
-  txt('CHOOSE THY RESPONSE:', W / 2, 242, 6, '#888', false);
-
-  // Action buttons
-  const bW = 168, bH = 40, gap = 18;
-  const startX = (W - (bW * 3 + gap * 2)) / 2;
-  
-  // GP-3 uses 'branches' with 'invest', 'decline', 'counter' instead of 'outcomes' with 'roast'
-  const branches = p.branches || p.outcomes;
-  const roastKey = branches.counter ? 'counter' : 'roast';
-
-  drawButton(startX,              258, bW, bH, '💰 INVEST',  true, COL.grn);
-  drawButton(startX + bW + gap,   258, bW, bH, '🚫 DECLINE', true, COL.ora);
-  drawButton(startX + (bW+gap)*2, 258, bW, bH, branches.counter ? '🔥 COUNTER' : '🔥 ROAST',   true, COL.red);
-
-  // Outcome previews
-  const previewY = 312;
-  const bLabels = [branches.invest, branches.decline, branches[roastKey]];
-  bLabels.forEach((o, i) => {
-    if (!o) return;
-    const lines = wrapLines(o.text, 22).slice(0, 2);
-    lines.forEach((l, j) =>
-      txt(l, startX + bW / 2 + i * (bW + gap), previewY + j * 16, 5, COL.dim, false)
-    );
-  });
-
-  // Escape hint
-  txt('ESC to defer until next qualifying hole', W / 2, H - 76, 5, '#555', false);
-}
-
-// CS-1: onPitchResolved — the single named exit point for the pitch overlay.
-// decision: 'invest' | 'decline' | 'roast' | null (null = deferred / no pitch loaded)
-// CS-5 (applyPitchOutcome) hooks into this function for standing changes.
-function onPitchResolved(decision) {
-  const p = st.currentPitch;
-
-  if (p && decision) {
-    if (decision === 'decline') st.consecutiveDeclines = (st.consecutiveDeclines || 0) + 1;
-    else st.consecutiveDeclines = 0;
-
-    const branches = p.branches || p.outcomes;
-    const actualDecision = (decision === 'roast' && branches.counter) ? 'counter' : decision;
-    const outcome = branches[actualDecision];
-    
-    if (outcome) {
-      if (outcome.effect) outcome.effect(st); // legacy
-      if (outcome.standingMap) { // GP-3 format
-        for (const [faction, delta] of Object.entries(outcome.standingMap)) {
-          adjustStanding(faction, delta);
-        }
-      }
-      addPopup(outcome.text, W / 2, H / 2 - 50, COL.gold, 11, 3.5);
-      const logTitle = p.title || p.id;
-      logStory(`[Pitch] ${logTitle} → ${actualDecision.toUpperCase()}: ${outcome.text}`);
-      playSuccess();
-    }
-  }
-
-  // Clean up overlay state
-  st.currentPitch = null;
-  st.screen = 'playing';
-
-  // Only reset the ball if it hasn't already been reset (guard against double-reset)
-  if (st.swingPhase === 'ready' && !st.ballFlying) {
-    // Ball was already reset by finishHole's early-return path; do nothing
-  } else {
-    resetBall();
-  }
-
-  checkPivotCrisis(); // pivot crisis check after standing changes
-  saveRun();
-}
-
-function clickPitch(mx, my) {
-  if (!st.currentPitch) { onPitchResolved(null); return; }
-
-  const bW = 168, bH = 40, gap = 18;
-  const startX = (W - (bW * 3 + gap * 2)) / 2;
-
-  if (my > 258 && my < 258 + bH) {
-    if      (mx > startX               && mx < startX + bW)               onPitchResolved('invest');
-    else if (mx > startX + bW + gap    && mx < startX + bW * 2 + gap)     onPitchResolved('decline');
-    else if (mx > startX + (bW+gap)*2  && mx < startX + bW * 3 + gap * 2) onPitchResolved('roast');
-  }
-}

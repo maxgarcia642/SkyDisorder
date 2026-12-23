@@ -1,17 +1,5 @@
 // SkyDisorder — Drawing helpers: text, panels, buttons, pictures.
 
-// Fix #14 — Sprite loader fallback
-const FALLBACK_SPRITE = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 1;
-  const x = c.getContext('2d'); x.fillStyle = '#f0f'; x.fillRect(0,0,1,1);
-  const img = new Image(); img.src = c.toDataURL(); return img;
-})();
-
-function drawSprite(img, x, y, w, h) {
-  const s = (img && img.complete && img.naturalWidth) ? img : FALLBACK_SPRITE;
-  X.drawImage(s, x, y, w, h);
-}
-
 function rand(min, max) {
   return Math.random() * (max - min) + min;
 }
@@ -56,6 +44,7 @@ function rect(x, y, w, h, color, radius = 0, stroke = null, line = 1) {
 
 function txt(text, x, y, size, color, outline = true, align = 'center') {
   X.save();
+  if (size <= 9.5) { small(text, x, y, Math.max(13.5, size * 2.45), color, align, outline); X.restore(); return; }          // the pixel font cannot be read that small
   X.font = `bold ${size}px "Press Start 2P","Courier New",monospace`;
   X.textAlign = align;
   X.textBaseline = 'middle';
@@ -105,31 +94,6 @@ function wrapLines(text, maxChars) {
   if (_wrapCache.size >= _WRAP_CACHE_LIMIT) _wrapCache.clear();
   _wrapCache.set(key, lines);
   return lines;
-}
-
-function panel(x, y, w, h, title = '') {
-  rect(x, y, w, h, 'rgba(10,20,16,0.92)', 8, COL.cyan, 2);
-  if (title) {
-    rect(x, y, w, 24, 'rgba(58,24,64,0.95)', 8);
-    txt(title, x + w / 2, y + 12, 8, COL.cyan, false);
-  }
-}
-
-function drawButton(x, y, w, h, label, active = false, color = COL.yel, pulse = false) {
-  const hovered = st.mouseX > x && st.mouseX < x + w && st.mouseY > y && st.mouseY < y + h;
-  const actualColor = hovered ? COL.white : color;
-  const fill = active ? actualColor : (hovered ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.65)');
-  const fg = active ? '#111' : actualColor;
-  const glow = pulse ? 8 + Math.sin(st.time * 7) * 4 : (hovered ? 6 : 0);
-  X.save();
-  if (glow > 0) {
-    X.shadowColor = actualColor;
-    X.shadowBlur = glow;
-  }
-  rect(x, y, w, h, fill, 5, active ? actualColor : (hovered ? COL.white : '#4a4a4a'), active || hovered ? 2 : 1);
-  X.restore();
-  const fontSize = clamp(Math.min(10, w / Math.max(5, label.length * 0.8)), 5, 10);
-  txt(label, x + w / 2, y + h / 2, fontSize, fg, false);
 }
 
 // Fix #11 — lerp helper

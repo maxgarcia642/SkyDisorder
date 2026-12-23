@@ -37,67 +37,24 @@ const FACTION_RECOVERY_LINES = {
   CommitteeUnnecessarySynergy: "The Committee hath voted to table the revocation. The spoon is under review."
 };
 
-// ── END CRISIS LINES ─────────────────────────────────────────────────────────
 // adjustStanding: the ONLY correct way to change a faction standing.
-// opts.noRipple = true means depth-1 (called from ripple loop) — never recurse further.
+// A change ripples once to whoever likes or hates that faction, and no further. Feuds are announced, whoever set them off.
 function adjustStanding(faction, delta, opts = {}) {
   if (!Object.prototype.hasOwnProperty.call(st.ledger, faction)) return;
+  const before = st.ledger[faction], now = st.ledger[faction] = clamp(before + delta, -100, 100), name = FACTIONS[faction]?.short || faction;
 
-  const prevVal = st.ledger[faction];
-  st.ledger[faction] = clamp(prevVal + delta, -100, 100);
-  const newVal = st.ledger[faction];
-
-  if (!opts.noRipple) {
-    const row = FACTION_CONFLICTS[faction] || {};
-    for (const [other, factor] of Object.entries(row)) {
-      if (Object.prototype.hasOwnProperty.call(st.ledger, other)) {
-        const rippleDelta = Math.round(delta * factor);
-        if (rippleDelta !== 0) {
-          // depth-1 only: noRipple guard prevents infinite recursion
-          adjustStanding(other, rippleDelta, { noRipple: true });
-        }
-      }
-    }
-    // queue a flavor line for primary faction only (ripple targets are noise)
-    queueLedgerFlavor(faction, delta);
-
-    // ── Crisis threshold crossing detection ─────────────────────────────────
-    if (!st.ledgerCrisisActive) st.ledgerCrisisActive = {};
-    const fname = FACTIONS[faction]?.short || faction;
-
-    if (prevVal > COLLAPSE_THRESHOLD && newVal <= COLLAPSE_THRESHOLD) {
-      // Crossed INTO Blood Feud territory — fire crisis popup
-      st.ledgerCrisisActive[faction] = true;
-      const line = FACTION_CRISIS_LINES[faction] || `${fname} hath formally declared a Blood Feud.`;
-      addPopup(`⚔ BLOOD FEUD: ${fname.toUpperCase()}`, W / 2, H / 2 - 55, COL.red, 12, 5.0, false);
-      addPopup(line, W / 2, H / 2 - 30, '#ff8888', 6, 5.5, false);
-      addPopup('[ L to open the Ledger ]', W / 2, H / 2 - 8, '#884444', 5, 4.5, false);
-      st.shake = Math.max(st.shake, 7);
-      playFail();
-
-    } else if (prevVal <= COLLAPSE_THRESHOLD && newVal > COLLAPSE_THRESHOLD) {
-      // Climbed BACK above threshold — fire recovery popup
-      st.ledgerCrisisActive[faction] = false;
-      const line = FACTION_RECOVERY_LINES[faction] || `${fname} hath lifted the Blood Feud. For now.`;
-      addPopup(`✦ FEUD COOLING: ${fname.toUpperCase()}`, W / 2, H / 2 - 45, COL.grn, 10, 4.5, false);
-      addPopup(line, W / 2, H / 2 - 22, '#88ffaa', 6, 4.5, false);
-      playSuccess();
-    }
-    // ── End crisis detection ─────────────────────────────────────────────────
+  if (before > COLLAPSE_THRESHOLD && now <= COLLAPSE_THRESHOLD) {
+    st.ledgerCrisisActive[faction] = true; st.shake = Math.max(st.shake, 7);
+    sayLine(`BLOOD FEUD with ${name}. ${FACTION_CRISIS_LINES[faction] || ''}`, COL.red); playFail();
+  } else if (before <= COLLAPSE_THRESHOLD && now > COLLAPSE_THRESHOLD) {
+    st.ledgerCrisisActive[faction] = false;
+    sayLine(`Feud over: ${name}. ${FACTION_RECOVERY_LINES[faction] || ''}`, COL.grn); playSuccess();
   }
-}
 
-// queueLedgerFlavor: push a flavor popup into the ledger popup queue
-function queueLedgerFlavor(faction, delta) {
-  const flavor = pickLedgerFlavor(faction, delta);
-  if (!flavor) return;
-  st.ledgerPopups.push({
-    faction,
-    delta,
-    flavor,
-    life: 3.5,
-    maxLife: 3.5
-  });
+  if (opts.because) { st.ledgerNotes[faction] = { delta, text: `They heard about ${opts.because}.` }; return; }
+  const row = FACTION_CONFLICTS[faction] || {};
+  for (const other in row) { const by = Math.round(delta * row[other]); if (by) adjustStanding(other, by, { because: name }); }
+  const text = pickLedgerFlavor(faction, delta); if (delta && text) { st.ledgerNotes[faction] = { delta, text }; st.ledgerLast = faction; }
 }
 
 function pickLedgerFlavor(faction, delta) {
@@ -129,9 +86,6 @@ function pickGatedDialogue(character, situation, factionRequirements = null) {
   return typeof picked === 'string' ? picked : picked.text;
 }
 
-// computeBand: legacy alias — use bandOf() for new code
-function computeBand(standing) { return bandOf(standing); }
-
 // Band display config: color by band name
 const BAND_COLORS = {
   'Blood Feud': '#ff3333',
@@ -141,173 +95,47 @@ const BAND_COLORS = {
   'Patron':     '#4ade80',
 };
 
-// CS-6: drawLedger — parchment panel showing all 11 faction standings.
-// Rendered as an overlay on top of drawPlaying() when st.ledgerOverlayOpen is true.
-// Dirty-flag: factions with a pending ledgerPopup get a pulsing bar outline.
-function drawLedger() {
-  // Panel geometry — centred, near-full height
-  const PW = 560, PH = 440;
-  const PX = (W - PW) / 2, PY = (H - PH) / 2;
+/** What a feud with each of them costs on the course (see computeCrisisDebuff). */
+const FEUD_COST = {
+  Vastcart: 'a faster meter', Forgeharvest: 'shorter shots', MechanicalCrow: 'a smaller green zone', PredictiveCompliance: 'a fine after every hole',
+  AlgorithmicApprovals: 'a faster meter', NativeHollows: 'a smaller green zone', CommitteeUnnecessarySynergy: 'shorter shots',
+};
 
-  // Backdrop scrim
-  X.save();
-  X.fillStyle = 'rgba(5,10,8,0.88)';
-  X.fillRect(0, 0, W, H);
-
-  // Parchment panel background
-  const panelGrad = X.createLinearGradient(PX, PY, PX, PY + PH);
-  panelGrad.addColorStop(0,   '#1a1208');
-  panelGrad.addColorStop(0.4, '#120e06');
-  panelGrad.addColorStop(1,   '#0d0a04');
-  roundRectPath(X, PX, PY, PW, PH, 10);
-  X.fillStyle = panelGrad;
-  X.fill();
-  X.strokeStyle = '#c8a84b';
-  X.lineWidth = 2;
-  X.stroke();
-
-  // Inner border (inset by 4px) — decorative double-line effect
-  X.strokeStyle = 'rgba(200,168,75,0.25)';
-  X.lineWidth = 1;
-  roundRectPath(X, PX + 6, PY + 6, PW - 12, PH - 12, 7);
-  X.stroke();
-
-  // Header
-  txt('THE LEDGER OF QUILLHAVEN', W / 2, PY + 22, 11, '#c8a84b', false);
-  txt('A REGISTER OF POLITICAL STANDING', W / 2, PY + 40, 5, '#8a6e2a', false);
-
-  // Separator rule
-  X.strokeStyle = 'rgba(200,168,75,0.4)';
-  X.lineWidth = 1;
-  X.beginPath(); X.moveTo(PX + 20, PY + 52); X.lineTo(PX + PW - 20, PY + 52); X.stroke();
-
-  // Pending dirty-flag set (factions that have unshown flavor popups = recently changed)
-  const dirtyFactions = new Set(st.ledgerPopups.map(p => p.faction));
-
-  // Row layout
-  const ROW_H = 32;
-  const ROW_X = PX + 16;
-  const ROW_W = PW - 32;
-  const ROWS_Y = PY + 60;
-  const BAR_X = ROW_X + 168;
-  const BAR_W = ROW_W - 168 - 72; // space for swatch+name left, value+band right
-  const BAR_H = 10;
-  const MIDPOINT = BAR_X + BAR_W / 2; // x-position of standing=0
-
-  const factionKeys = Object.keys(FACTIONS);
-
-  factionKeys.forEach((key, i) => {
-    const f = FACTIONS[key];
-    const val = st.ledger[key] ?? 0;
-    const band = bandOf(val);
-    const bandCol = BAND_COLORS[band] || COL.dim;
-    const dirty = dirtyFactions.has(key);
-    const ry = ROWS_Y + i * ROW_H;
-
-    // Row background (alternate stripes)
-    X.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.18)';
-    X.fillRect(ROW_X, ry + 2, ROW_W, ROW_H - 4);
-
-    // Faction color swatch
-    X.fillStyle = f.color;
-    roundRectPath(X, ROW_X + 2, ry + 9, 12, 14, 3);
-    X.fill();
-
-    // Short name — truncate if needed
-    const shortName = f.short.length > 18 ? f.short.slice(0, 17) + '…' : f.short;
-    txt(shortName, ROW_X + 22, ry + 16, 5.5, '#d4b87a', false, 'left');
-
-    // Bar track
-    rect(BAR_X, ry + 10, BAR_W, BAR_H, 'rgba(0,0,0,0.55)', 3);
-
-    // Zero line (midpoint tick)
-    X.strokeStyle = 'rgba(200,168,75,0.3)';
-    X.lineWidth = 1;
-    X.beginPath(); X.moveTo(MIDPOINT, ry + 8); X.lineTo(MIDPOINT, ry + 22); X.stroke();
-
-    // Filled bar segment
-    const clampedVal = clamp(val, -100, 100);
-    const filled = (clampedVal / 100) * (BAR_W / 2);
-    if (filled > 0) {
-      // Positive: midpoint → right
-      const barGrad = X.createLinearGradient(MIDPOINT, 0, MIDPOINT + filled, 0);
-      barGrad.addColorStop(0, 'rgba(74,222,128,0.7)');
-      barGrad.addColorStop(1, 'rgba(74,222,128,1)');
-      roundRectPath(X, MIDPOINT, ry + 10, filled, BAR_H, 2);
-      X.fillStyle = barGrad;
-      X.fill();
-    } else if (filled < 0) {
-      // Negative: left of midpoint
-      const neg = Math.abs(filled);
-      const barGrad = X.createLinearGradient(MIDPOINT - neg, 0, MIDPOINT, 0);
-      barGrad.addColorStop(0, clampedVal <= COLLAPSE_THRESHOLD ? 'rgba(255,30,30,1)' : 'rgba(255,80,80,0.7)');
-      barGrad.addColorStop(1, clampedVal <= COLLAPSE_THRESHOLD ? 'rgba(255,80,80,0.9)' : 'rgba(255,120,120,0.5)');
-      roundRectPath(X, MIDPOINT - neg, ry + 10, neg, BAR_H, 2);
-      X.fillStyle = barGrad;
-      X.fill();
-    }
-
-    // Dirty-flag: pulsing outline around bar track
-    if (dirty) {
-      const pulse = 0.55 + 0.45 * Math.sin(st.time * 8);
-      X.strokeStyle = `rgba(255,220,80,${pulse})`;
-      X.lineWidth = 1.5;
-      roundRectPath(X, BAR_X, ry + 10, BAR_W, BAR_H, 3);
-      X.stroke();
-    }
-
-    // Collapse threshold tick line
-    const collapseX = MIDPOINT + (COLLAPSE_THRESHOLD / 100) * (BAR_W / 2);
-    X.strokeStyle = 'rgba(255,50,50,0.5)';
-    X.lineWidth = 1;
-    X.beginPath(); X.moveTo(collapseX, ry + 7); X.lineTo(collapseX, ry + 23); X.stroke();
-
-    // Numeric value
-    const valStr = (val >= 0 ? '+' : '') + Math.round(val);
-    txt(valStr, BAR_X + BAR_W + 6, ry + 16, 5.5, val < 0 ? '#ff8888' : '#aaffaa', false, 'left');
-
-    // Band label
-    txt(band, BAR_X + BAR_W + 54, ry + 16, 5, bandCol, false, 'left');
+/** A standing as a bar: green to the right of the middle, red to the left. */
+function standingBar(v, mid, y, half, high = 10) {
+  rect(mid - half, y - high / 2, half * 2, high, 'rgba(0,0,0,.6)', 3);
+  const long = Math.abs(clamp(v, -100, 100)) / 100 * half;
+  if (long > 0.5) rect(v > 0 ? mid : mid - long, y - high / 2, long, high, v >= 60 ? '#4ade80' : v > 0 ? '#8fcfa4' : v <= COLLAPSE_THRESHOLD ? '#ff3030' : '#e08a8a', 2);
+  rect(mid - 0.75, y - high / 2 - 3, 1.5, high + 6, 'rgba(255,235,180,.6)');
+}
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}`;
+/** All eleven in a column, the best on top. */
+function drawStandings(ledger, x, y, wide, step) {
+  Object.entries(ledger).sort((a, b) => b[1] - a[1]).forEach(([key, v], i) => {
+    const at = y + i * step, name = FACTIONS[key]?.short || key; small(name, x, at, Math.min(19, wide * 0.54 / (name.length * readWide)), '#e6dcc0');
+    standingBar(v, x + wide * 0.72, at, wide * 0.15, 9); small(signed(v), x + wide, at, 19, v < 0 ? '#ff9a9a' : '#9ff0b4', 'right');
   });
-
-  // Footer separator
-  const footY = PY + PH - 42;
-  X.strokeStyle = 'rgba(200,168,75,0.3)';
-  X.lineWidth = 1;
-  X.beginPath(); X.moveTo(PX + 20, footY); X.lineTo(PX + PW - 20, footY); X.stroke();
-
-  // Legend row
-  txt('◆ BLOOD FEUD ≤ -60', PX + 32, footY + 14, 4.5, '#ff5555', false, 'left');
-  txt('◆ PATRON ≥ +60', PX + 200, footY + 14, 4.5, '#4ade80', false, 'left');
-
-  // Close hint
-  drawButton(PX + PW - 112, footY + 4, 100, 24, 'CLOSE  [L]', true, '#8a6e2a');
-  txt('L or ESC to close', W / 2, PY + PH - 10, 4.5, '#5a4a1a', false);
-
-  X.restore();
 }
 
-// CS-6: closeLedger — single exit point, mirrors the pattern of other overlays.
+// The page over the course: all eleven, and what moved the one under the pointer last.
+let ledgerPick = '';
+function drawLedger() {
+  UI.begin(); rect(0, 0, W, H, 'rgba(6,8,6,.82)'); plate(45, 18, 660, 524, '#c8a84b', 'rgba(24,17,8,.97)', 10);
+  txt('THE LEDGER OF QUILLHAVEN', W / 2, 44, 15, '#e6c766'); small('At −60 a faction declares a feud, and that costs thee on the course. Patrons stand at +60.', W / 2, 68, 17, '#c4b083', 'center');
+  const x = 60, wide = 630, high = 33.5; let told = FACTIONS[ledgerPick] ? ledgerPick : st.ledgerLast;
+  Object.keys(FACTIONS).forEach((key, i) => {
+    const f = FACTIONS[key], v = st.ledger[key] || 0, band = bandOf(v), y = 84 + i * high, mid = y + high / 2 - 0.5, over = st.mouseX > x && st.mouseX < x + wide && st.mouseY > y && st.mouseY < y + high; if (over) told = key;
+    rect(x, y + 1, wide, high - 3, over || ledgerPick === key ? 'rgba(200,168,75,.22)' : i % 2 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.045)', 5); rect(x + 8, mid - 7, 11, 15, f.color, 3);
+    small(f.short, x + 28, mid, Math.min(21, 200 / (f.short.length * readWide)), '#f0dfb0'); standingBar(v, x + 350, mid, 105); small(signed(v), x + 502, mid, 21, v < 0 ? '#ff9a9a' : '#9ff0b4', 'right'); small(band, x + wide - 10, mid, 20, BAND_COLORS[band] || COL.pale, 'right');
+    UI.area(x, y, wide, high, () => { ledgerPick = key; playClick(); });
+  });
+  if (!FACTIONS[told]) told = 'Vastcart'; const { name } = FACTIONS[told], note = st.ledgerNotes[told], cost = FEUD_COST[told] || 'a slightly faster meter', feud = st.ledger[told] <= COLLAPSE_THRESHOLD;
+  smallWrap(`${name}: ${note ? `${signed(note.delta)} last time. ${note.text}` : 'nothing between you yet.'} ${feud ? 'The feud costs' : 'A feud would cost'} thee ${cost}.`, W / 2, 466, 18, 624, feud ? '#ffb0a0' : '#e6dcc0', 'center', 2);
+  UI.button(W / 2 - 90, 502, 180, 32, 'CLOSE', closeLedger, { px: 23, key: 'l|Escape|Enter| ', color: '#e6c766' });
+}
+
 function closeLedger() {
   st.ledgerOverlayOpen = false;
   playClick();
 }
 
-// CS-6: clickLedger — handles clicks when the ledger overlay is open.
-// Returns true if the click was consumed by the ledger.
-function clickLedger(mx, my) {
-  const PW = 560, PH = 440;
-  const PX = (W - PW) / 2, PY = (H - PH) / 2;
-  // Close button hit test
-  const btnX = PX + PW - 112, btnY = PY + PH - 38;
-  if (mx > btnX && mx < btnX + 100 && my > btnY && my < btnY + 24) {
-    closeLedger();
-    return true;
-  }
-  // Click anywhere outside the panel also closes
-  if (mx < PX || mx > PX + PW || my < PY || my > PY + PH) {
-    closeLedger();
-    return true;
-  }
-  return true; // consume all clicks while open
-}

@@ -109,7 +109,7 @@ const FACTIONS = {
     color: "#3a8f8f",
     description: "Sir Wastrel's tax-shelter and loss-harvesting network. Also runs the spoon programme.",
     likes: "elaborate losses, K-1s, spoon ceremonies",
-    dislikes: "actual revenue, IRS attention, brevity"
+    dislikes: "actual revenue, tax office attention, brevity"
   }
 };
 
@@ -237,7 +237,7 @@ const DIALOGUE_POOLS = {
       "Young Master Reginald: \"I asked the developers if they could just code faster. They wept. I assume from gratitude!\"",
       "Young Master Reginald: \"We are pivoting to a four-day weekend! Uncle does not know yet!\"",
       "Young Master Reginald: \"My greatest synergy this week was combining the beanbags with the espresso machine.\"",
-      "Young Master Reginald: \"I read a book on leadership. Well, the summary. Well, a TikTok about the summary.\"",
+      "Young Master Reginald: \"I read a book on leadership. Well, the summary. Well, a nine-second video about the summary.\"",
       "Young Master Reginald: \"The lender brought pastries to the board meeting. Is that what due diligence means?\"",
       "Young Master Reginald: \"Uncle says bridge financing is normal. Why then did Karen sigh like a church organ?\"",
       "Young Master Reginald: \"I offered to repay the note with merch. Legal made a face I had not seen before.\"",
@@ -317,7 +317,7 @@ const DIALOGUE_POOLS = {
   },
   pivotAddict: {
     intro: [
-      "The Pivot Addict: \"Forget what we did yesterday. Today, we are the Uber of fractional artisanal goat leasing!\"",
+      "The Pivot Addict: \"Forget what we did yesterday. Today, we are the ride-hailing of fractional artisanal goat leasing!\"",
       "The Pivot Addict: \"We burned the old codebase. We rebuild in Rust every Tuesday.\"",
       "The Pivot Addict: \"We are no longer a B2B SaaS. We are a B2C hardware lifestyle cult.\"",
       "The Pivot Addict: \"Our roadmap is just a circle. It implies infinite momentum.\""
@@ -356,14 +356,14 @@ const DIALOGUE_POOLS = {
       "The Pivot Addict: \"Excuse me, I just had an idea involving drones and mayonnaise. The deck must be rewritten!\"",
       "The Pivot Addict: \"I must go. The board needs a new vision by lunch.\"",
       "The Pivot Addict: \"Farewell! I am pivoting to the parking lot.\"",
-      "The Pivot Addict: \"I must announce our re-re-re-brand on LinkedIn.\""
+      "The Pivot Addict: \"I must announce our re-re-re-brand to my entire professional network.\""
     ]
   },
   web3RePivoter: {
     intro: [
       "The Web3 Re-Pivoter: \"We are building an agentic AI that lives on the blockchain in the metaverse. It is completely decentralized. And centralized.\"",
       "The Web3 Re-Pivoter: \"Our smart contracts now hallucinate. It is a feature.\"",
-      "The Web3 Re-Pivoter: \"I sold apes, then I sold virtual land, now I sell neural networks. Same Discord server.\"",
+      "The Web3 Re-Pivoter: \"I sold apes, then I sold virtual land, now I sell neural networks. Same chat server.\"",
       "The Web3 Re-Pivoter: \"We are completely decentralized. Except for the cap table. That is very centralized.\""
     ],
     smalltalk: [
@@ -386,7 +386,7 @@ const DIALOGUE_POOLS = {
     vulnerability: [
       "The Web3 Re-Pivoter, wistfully: \"...I miss the days when we just sold JPEGs. It was so much easier to explain to my mother.\"",
       "The Web3 Re-Pivoter, rubbing eyes: \"...I don't know what a neural network actually is. I just import the library.\"",
-      "The Web3 Re-Pivoter, shuddering: \"...The Discord server is just people yelling 'wen token'. It haunts my dreams.\"",
+      "The Web3 Re-Pivoter, shuddering: \"...The chat server is just people yelling 'wen token'. It haunts my dreams.\"",
       "The Web3 Re-Pivoter, sighing: \"...If the crypto market crashes again, I will have to learn how to code.\""
     ],
     reactionToPlayerSuccess: [
@@ -396,7 +396,7 @@ const DIALOGUE_POOLS = {
       "The Web3 Re-Pivoter: \"I am generating a derivative NFT collection based on that shot.\""
     ],
     exitLines: [
-      "The Web3 Re-Pivoter: \"I must return to Discord. The community has realized we have no product.\"",
+      "The Web3 Re-Pivoter: \"I must return to the chat server. The community has realized we have no product.\"",
       "The Web3 Re-Pivoter: \"Farewell. I have a court date regarding an unregistered security.\"",
       "The Web3 Re-Pivoter: \"I go to prompt the void. And perhaps flee the jurisdiction.\"",
       "The Web3 Re-Pivoter: \"The token generation event awaits. Goodbye.\""
@@ -423,7 +423,7 @@ const LEDGER_FLAVOR_POOLS = {
     up: [
       "The Most Serene Company hath, by ledger, made a note.",
       "A buyer at the home office hath inscribed thy name.",
-      "Thy volume is pleasing unto the algorithms of Bentonville.",
+      "Thy volume is pleasing unto the algorithms of the Home Office.",
       "An impossible vendor term hath been slightly relaxed in thy favor.",
       "The grand spreadsheet acknowledges thy margin sacrifice.",
       "A regional vice-manager hath smiled upon thy pallet stacking.",
@@ -661,10 +661,8 @@ const DIALOGUE = {
     'THE SPOON IS NOT A METAPHOR. STOP ASKING.',
     'LOCALS 1, NARRATIVE 0 — FULL COVERAGE AT ELEVEN'
   ],
-  titleAttract: [
-    'Arcade golf meets civic capture, ceremonial bureaucracy, and startup collapse in Quillhaven.',
-    'A mock-medieval venture farce wherein thy backswing is audited, thy hype is priced, and thy spoon eligibility is always under review.'
-  ],
+  title: 'A mock-medieval venture farce wherein thy backswing is audited, thy hype is priced, and thy spoon eligibility is always under review.',
+  // what goes on in Quillhaven while the next hole is mown
   loading: [
     'Securing Series A from a man who introduces himself as pre-revenue but post-vibes...',
     'Goodwife Henrietta is steeping a tea that knows what you did...',
@@ -699,13 +697,13 @@ const DIALOGUE = {
     'Your burn rate is spiritually concerning.',
     'Have you considered adding AI to the putter?',
     'The board would like fewer bogeys and more EBITDA.',
-    'Someone from Bentonville called. They sounded disappointed.'
+    'Someone from the Home Office called. They sounded disappointed.'
   ],
   quarters: [
     'Q1 opened with a visionary town hall and no product roadmap.',
     'Q2 began after leadership described a birdie as a scalable adjacency.',
     'Q3 arrived with fresh synergies, fresh debt, and fresh branded vests.',
-    'Q4 closed under dramatic lighting while legal quietly muted Slack channels.'
+    'Q4 closed under dramatic lighting while legal quietly muted the chat channels.'
   ],
   audit: [
     'Audit committee wants receipts for the innovation yacht retreat.',
@@ -728,16 +726,4 @@ const DIALOGUE = {
   ]
 };
 
-Object.assign(DIALOGUE, {
-  boardroom_v2: BOARDROOM_LINES_V2,
-  boardroom_default: [{ who:'Narrator', line:"The boardroom is silent. Someone's phone vibrates. Nobody admits it's theirs." }],
-  minigame_intro: QUIPS,
-  minigame_win: WIN_FLAVOR,
-  minigame_loss: LOSS_FLAVOR,
-  touch_onboarding: TOUCH_TOOLTIPS
-});
 
-// Fix #13 — Dialogue fallback
-function getDialogue(key) {
-  return DIALOGUE[key] || DIALOGUE.boardroom_default || [{ who:'Narrator', line:'The room goes quiet in the most expensive way possible.' }];
-}

@@ -1,17 +1,5 @@
 // SkyDisorder — Sound: one shared context, the effects and the court minstrel's tune.
 
-// Fix #10 — Event listener leak guard
-const _listeners = [];
-
-function addListener(target, ev, fn, opts) {
-  target.addEventListener(ev, fn, opts);
-  _listeners.push({ target, ev, fn, opts });
-}
-
-function removeAllListeners() {
-  _listeners.forEach(l => l.target.removeEventListener(l.ev, l.fn, l.opts));
-  _listeners.length = 0;
-}
 
 // Fix #1 — AudioContext resume on first gesture
 let audioCtx = null;
@@ -78,10 +66,6 @@ function beep(freq = 440, dur = 0.08, type = 'square', gainVal = 0.06) {
 
 function playClick() { beep(700, 0.03, 'square', 0.04); }
 
-function playSwing() { beep(180, 0.06, 'sawtooth', 0.06); setTimeout(() => beep(120, 0.1, 'sawtooth', 0.05), 35); }
-
-function playHit() { beep(860, 0.04, 'square', 0.05); setTimeout(() => beep(530, 0.05, 'square', 0.04), 20); }
-
 function playSuccess() { 
   duckSfx(0.15, 0.6); // Duck any other SFX slightly for the jingle
   beep(523, 0.07, 'triangle', 0.06); 
@@ -94,9 +78,6 @@ function playFail() {
   beep(180, 0.1, 'sawtooth', 0.06); 
   setTimeout(() => beep(130, 0.15, 'sawtooth', 0.05), 90); 
 }
-
-// FIX A — playExplode was called in landOpponent() but was never defined
-function playExplode() { beep(120, 0.18, 'sawtooth', 0.08); setTimeout(() => beep(80, 0.22, 'sawtooth', 0.06), 60); setTimeout(() => beep(55, 0.28, 'sawtooth', 0.05), 140); }
 
 // JUICE — PROCEDURAL MUSIC ("The Quillhaven Court Minstrel")
 // Buildless chiptune loop: no assets, pure WebAudio scheduling.

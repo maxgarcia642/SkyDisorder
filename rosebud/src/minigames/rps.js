@@ -1,96 +1,37 @@
+// SkyDisorder — Coastal Shadow Term Sheet: read what the other side leans towards, and pick what beats it.
+
 const RPS_CHOICES = [
-  { id:'rock', label:'LAWYER', beats:'scissors' },
-  { id:'paper', label:'SIGN', beats:'rock' },
-  { id:'scissors', label:'WALK AWAY', beats:'paper' }
+  { id: 'rock', label: 'LAWYER', beats: 'scissors' },
+  { id: 'paper', label: 'SIGN', beats: 'rock' },
+  { id: 'scissors', label: 'WALK AWAY', beats: 'paper' }
 ];
 
-// 6. NEGOTIATION RPS
 function buildRps(ctx) {
-  const cfg = MINIGAME_VARIANTS_CONFIG[ctx.variant];
-  const choices = (cfg && cfg.choices) ? cfg.choices : RPS_CHOICES;
-  const state = {
-    round: 0, maxRounds: 3, wins: 0, losses: 0, draws: 0,
-    playerChoice: null, aiChoice: null, result: null, resultTimer: 0,
-    opponent: KAREN_NAMES[Math.floor(Math.random() * KAREN_NAMES.length)]
-  };
-  const TIMER = 10000;
-  return {
-    id: 'rps', label: MINIGAME_LABELS.rps, timerMs: TIMER,
-    _elapsed: 0, _score: 0, _ended: false,
-    update(dt) {
-      if (this._ended) return;
-      this._elapsed += dt * 1000;
-      
-      if (state.resultTimer > 0) {
-        state.resultTimer -= dt;
-        if (state.resultTimer <= 0) {
-          state.playerChoice = null;
-          state.aiChoice = null;
-          state.result = null;
-          if (state.round >= state.maxRounds) this._ended = true;
+  return openCabinet(ctx, { id: 'rps', most: 25, par: () => 65, how: 'The bars show what the other side leans towards. Pick what beats it: click, tap, or 1, 2, 3.' }, (g) => {
+    const choices = g.skin.choices || RPS_CHOICES, named = (id) => choices.find(c => c.id === id), them = pickRandom(KAREN_NAMES), CW = 92, CY = 132, CH = 66, rounds = clamp(Math.round(g.seconds / 5), 2, 5);
+    let lean = [], round = 0, wins = 0, pick = 1, show = null;
+    const deal = () => { const most = rand(0.52, 0.72), split = rand(0.25, 0.75), order = [0, 1, 2].sort(() => Math.random() - 0.5); lean = []; lean[order[0]] = most; lean[order[1]] = (1 - most) * split; lean[order[2]] = (1 - most) * (1 - split); };
+    const choose = (i) => {
+      if (show || !choices[i]) return; let r = Math.random(), n = 0; while (n < 2 && (r -= lean[n]) > 0) n++;
+      const me = choices[i], other = choices[n], won = me.beats === other.id, draw = me === other; g._lastPivotChoiceId = me.id; round++; if (won) wins++;
+      g.raw += (won ? 100 : draw ? 45 : 8) / rounds; show = { me, other, t: 0, word: won ? 'WON' : draw ? 'EVEN' : 'LOST', color: won ? COL.grn : draw ? COL.yel : COL.red }; g.sound(won ? 'good' : draw ? 'hit' : 'bad'); if (won) g.spark(155, 104, '#8df0b0', 16, 130); else if (!draw) g.shake(3);
+    };
+    const under = (x, y) => (y > CY - 4 && y < CY + CH + 4 ? [0, 1, 2].findIndex(i => x > 10 + i * 99 && x < 10 + i * 99 + CW) : -1);
+    deal();
+    return {
+      status: () => `round ${Math.min(rounds, round + (show ? 0 : 1))} of ${rounds}, ${wins} won`, tap: (x, y) => choose(under(x, y)), hover: (x, y) => { const i = under(x, y); if (i >= 0) pick = i; },
+      key(name) { if (name === 'left') pick = (pick + 2) % 3; else if (name === 'right') pick = (pick + 1) % 3; else if (name === 'go') choose(pick); else choose(Number(name) - 1); },
+      step(dt) { if (!show) return; show.t += dt; if (show.t > 1.1) { show = null; if (round >= rounds) g.end(g.raw >= 50 ? 'SIGNED' : 'DILUTED', g.raw >= 50, g.raw >= 50 ? g.left * 0.6 : 0); else deal(); } },
+      draw() {
+        rect(0, 0, CAB.W, CAB.H, '#220d1c');
+        if (show) {
+          const slide = (1 - Math.min(1, show.t * 6)) * 60; rect(18 - slide, 60, 118, 60, '#3d1a33', 7, '#ffd1e8', 1.5); rect(174 + slide, 60, 118, 60, '#3d1a33', 7, '#ff8fc4', 1.5);
+          small('thou', 77 - slide, 72, 14, '#c9a3b8', 'center'); small(show.me.label, 77 - slide, 96, 24, '#fff', 'center'); small(them, 233 + slide, 72, 14, '#c9a3b8', 'center'); small(show.other.label, 233 + slide, 96, 24, '#fff', 'center'); txt(show.word, 155, 160, 20, show.color); return;
         }
-      }
-      
-      if (this._elapsed >= TIMER) this._ended = true;
-    },
-    render(ctx, x, y, w, h) {
-      rect(x, y, w, h, '#1a0d2e');
-      txt(this.label, x + w / 2, y + 14, 7, COL.yel, false);
-      txt(`vs ${state.opponent}`, x + w / 2, y + 30, 5, COL.pink, false);
-      
-      if (state.playerChoice && state.aiChoice) {
-        txt(state.playerChoice.label, x + 75, y + 80, 10, COL.white, false);
-        txt('VS', x + w / 2, y + 80, 10, COL.ora, false);
-        txt(state.aiChoice.label, x + 225, y + 80, 10, COL.white, false);
-        const rColor = state.result === 'WIN' ? COL.grn : state.result === 'LOSE' ? COL.red : COL.yel;
-        txt(state.result, x + w / 2, y + 120, 12, rColor, true);
-      } else if (!this._ended) {
-        txt('Pick your move!', x + w / 2, y + 70, 7, COL.cyan, false);
-        for (let i = 0; i < 3; i++) {
-          const ch = choices[i];
-          rect(x + 20 + i * 96, y + 90, 80, 60, 'rgba(255,255,255,0.08)', 6, COL.cyan, 1);
-          txt(ch.label, x + 60 + i * 96, y + 118, 7, COL.white, false);
-          txt(ch.id.toUpperCase(), x + 60 + i * 96, y + 142, 4, COL.dim, false);
-        }
-      }
-      
-      txt(`W${state.wins} L${state.losses} D${state.draws} • R${state.round}/${state.maxRounds}`, x + w / 2, y + 196, 5, COL.cyan, false);
-      drawCorporateTimer(ctx, x, y, w, this._elapsed, this.timerMs);
-    },
-    handleInput(evt) {
-      if (this._ended || state.resultTimer > 0) return;
-      if (evt.type === 'mousedown') {
-        const p = getMiniPointer(evt);
-        if (!p) return;
-
-        for (let i = 0; i < 3; i++) {
-          if (p.x > 20 + i * 96 && p.x < 100 + i * 96 && p.y > 90 && p.y < 150) {
-            state.playerChoice = choices[i];
-            this._lastPivotChoiceId = choices[i].id; // GP-8-EXT: last narrative for pivot_roulette reward
-            state.aiChoice = choices[Math.floor(Math.random() * 3)];
-            state.round++;
-            if (state.playerChoice.id === state.aiChoice.id) {
-              state.result = 'DRAW';
-              state.draws++;
-              this._score = Math.min(100, this._score + 10);
-            }
-            else if (state.playerChoice.beats === state.aiChoice.id) {
-              state.result = 'WIN';
-              state.wins++;
-              this._score = Math.min(100, this._score + 34);
-            }
-            else {
-              state.result = 'LOSE';
-              state.losses++;
-            }
-            state.resultTimer = 1.3;
-            return;
-          }
-        }
-      }
-    },
-    getPerformance() { return scoreToPerformance(this._score); },
-    getScore() { return this._score; },
-    isDone() { return this._ended; }
-  };
+        small(`${them} leans towards`, 155, 34, 16, '#ff8fc4', 'center');
+        choices.forEach((c, i) => { const y = 54 + i * 23; small(c.label, 92, y, 17, '#fff', 'right'); rect(102, y - 6, 170, 12, 'rgba(255,255,255,.1)', 4); rect(102, y - 6, 170 * lean[i], 12, lean[i] > 0.5 ? '#ff6eb4' : '#a4517f', 4); });
+        choices.forEach((c, i) => { const x = 10 + i * 99, on = i === pick; rect(x, CY, CW, CH, on ? '#5a2348' : '#371630', 7, on ? '#fff' : '#ff8fc4', on ? 2.5 : 1.5); small(String(i + 1), x + 8, CY + 11, 14, '#c9a3b8'); small(c.label, x + CW / 2, CY + 30, 21, '#fff', 'center'); small(`beats ${named(c.beats).label}`, x + CW / 2, CY + 50, 14, '#e9b7d2', 'center'); });
+      },
+    };
+  });
 }

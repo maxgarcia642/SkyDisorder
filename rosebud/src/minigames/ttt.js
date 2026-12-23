@@ -1,137 +1,40 @@
+// SkyDisorder — Stealth Founder Vibe Check: three in a row on a whiteboard, against the algorithm.
+
 const TTT_QUESTIONS = [
   'Explain fractional dirt?','Reverse a synergy?','Design a stealth yacht?','Pre-violate an audit?','Roast a pitch deck?','Pivot to nowhere?'
 ];
+const TTT_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 
-// 8. WHITEBOARD INTERVIEW (Tic-Tac-Toe)
 function buildTtt(ctx) {
-  const board = Array(9).fill(null); // 'X' = player, 'O' = AI
-  const state = { 
-    board, winner: null, turn: 'X', aiThinking: 0, 
-    question: TTT_QUESTIONS[Math.floor(Math.random()*TTT_QUESTIONS.length)] 
-  };
-  const TIMER = 10000;
-  
-  function checkWin(b, mark) {
-    const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-    return wins.some(w => w.every(i => b[i] === mark));
-  }
-  
-  function aiMove() {
-    const empty = state.board.map((v,i) => v === null ? i : -1).filter(i => i >= 0);
-    if (!empty.length) return;
-    // win
-    for (const i of empty) { state.board[i] = 'O'; if (checkWin(state.board, 'O')) return; state.board[i] = null; }
-    // block
-    for (const i of empty) { state.board[i] = 'X'; if (checkWin(state.board, 'X')) { state.board[i] = 'O'; return; } state.board[i] = null; }
-    // center
-    if (state.board[4] === null) { state.board[4] = 'O'; return; }
-    // random
-    state.board[empty[Math.floor(Math.random() * empty.length)]] = 'O';
-  }
-
-  return {
-    id: 'ttt', label: MINIGAME_LABELS.ttt, timerMs: TIMER,
-    _elapsed: 0, _score: 0, _ended: false,
-    update(dt) {
-      if (this._ended) return;
-      this._elapsed += dt * 1000;
-      
-      if (state.turn === 'O' && state.aiThinking > 0) {
-        state.aiThinking -= dt;
-        if (state.aiThinking <= 0) {
-          aiMove();
-          if (checkWin(state.board, 'O')) { state.winner = 'O'; this._ended = true; }
-          else if (state.board.every(v => v !== null)) { 
-            state.winner = 'draw'; 
-            this._ended = true; 
-            this._score = 55; 
-          }
-          else state.turn = 'X';
-        }
-      }
-      if (this._elapsed >= TIMER) this._ended = true;
-    },
-    render(ctx, x, y, w, h) {
-      rect(x, y, w, h, '#1a1a2e');
-      txt(this.label, x + w / 2, y + 14, 6, COL.yel, false);
-      txt(state.question, x + w / 2, y + 28, 4, COL.dim, false);
-      const ox = x + 60, oy = y + 40;
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
-        const idx = r * 3 + c;
-        const cx = ox + c * 62, cy = oy + r * 50;
-        rect(cx, cy, 56, 44, 'rgba(255,255,255,0.06)', 4, '#555', 1);
-        if (state.board[idx] === 'X') txt('X', cx + 28, cy + 22, 18, COL.cyan, true);
-        else if (state.board[idx] === 'O') txt('O', cx + 28, cy + 22, 18, COL.red, true);
-      }
-      if (state.winner) {
-        const msg = state.winner === 'X' ? 'YOU WIN!' : state.winner === 'O' ? 'AI WINS' : 'DRAW';
-        txt(msg, x + w / 2, y + 196, 8, state.winner === 'X' ? COL.grn : state.winner === 'draw' ? COL.yel : COL.red, true);
-      } else {
-        txt(state.turn === 'X' ? 'Your move (X)' : 'AI thinking...', x + w / 2, y + 196, 5, COL.cyan, false);
-      }
-      drawCorporateTimer(ctx, x, y, w, this._elapsed, this.timerMs);
-    },
-    handleInput(evt) {
-      if (this._ended || state.turn !== 'X') return;
-      if (evt.type === 'mousedown') {
-        const p = getMiniPointer(evt);
-        if (!p) return;
-
-        const ox = 60, oy = 40;
-        for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-          const cx = ox + col * 62, cy = oy + row * 50;
-          if (p.x > cx && p.x < cx + 56 && p.y > cy && p.y < cy + 44) {
-            const idx = row * 3 + col;
-            if (state.board[idx] !== null) return;
-            state.board[idx] = 'X';
-            this._score += 15;
-            if (checkWin(state.board, 'X')) {
-              state.winner = 'X';
-              this._score = 100;
-              this._ended = true;
-              return;
-            }
-            if (state.board.every(v => v !== null)) {
-              state.winner = 'draw';
-              this._score = 55;
-              this._ended = true;
-              return;
-            }
-            state.turn = 'O';
-            state.aiThinking = 0.4;
-            return;
-          }
-        }
-      } else if (evt.type === 'keydown') {
-        const num = parseInt(evt.key);
-        if (num >= 1 && num <= 9 && state.board[num-1] === null) {
-          const idx = num - 1;
-          state.board[idx] = 'X';
-          this._score += 15;
-          if (checkWin(state.board, 'X')) { 
-            state.winner = 'X'; 
-            this._score = 100; 
-            this._ended = true; 
-            return; 
-          }
-          if (state.board.every(v => v !== null)) { 
-            state.winner = 'draw'; 
-            this._score = 55; 
-            this._ended = true; 
-            return; 
-          }
-          state.turn = 'O';
-          state.aiThinking = 0.4;
-        }
-      }
-    },
-    getPerformance() { 
-      if (state.winner === 'X') return scoreToPerformance(100);
-      if (state.winner === 'draw') return scoreToPerformance(55);
-      if (state.winner === 'O') return scoreToPerformance(25);
-      return scoreToPerformance(this._score); 
-    },
-    getScore() { return this._score; },
-    isDone() { return this._ended; }
-  };
+  return openCabinet(ctx, { id: 'ttt', most: 20, par: () => 65, how: 'Three in a row. Click or tap a field, or press 1 to 9, or arrows and SPACE.' }, (g) => {
+    const CW = 62, CH = 48, GAP = 5, X0 = (CAB.W - 3 * CW - 2 * GAP) / 2, Y0 = 46, rounds = g.seconds < 15 ? 1 : 2, sharp = Math.min(0.95, 0.62 + (g.pace - 1) * 1.2);
+    let question, board, drawn, round = 0, think = 0, cursor = 4, line = null, keys = false, rest = 0, last = '';
+    const fresh = () => { question = pickRandom(TTT_QUESTIONS); board = Array(9).fill(null); drawn = Array(9).fill(0); line = null; round++; think = round % 2 ? 0 : 0.6; }; fresh();
+    const wins = (who) => TTT_LINES.find(l => l.every(i => board[i] === who)), place = (i) => [X0 + (i % 3) * (CW + GAP), Y0 + Math.floor(i / 3) * (CH + GAP)], under = (x, y) => board.findIndex((_, i) => { const [cx, cy] = place(i); return x > cx && x < cx + CW && y > cy && y < cy + CH; });
+    /** Is this round decided? The last one ends the game; with time to spare a win counts a little more. */
+    const settle = () => {
+      line = wins('X') || wins('O'); if (!line && !board.every(Boolean)) return false; const mine = line && board[line[0]] === 'X';
+      g.raw += (mine ? 100 : line ? 10 : 50) / rounds; last = mine ? 'THOU ART FUNDED' : line ? 'THE ALGORITHM WINS' : 'A DRAW'; if (mine) g.spark(155, 120, '#8df0b0', 24, 160);
+      if (round === rounds) g.end(last, g.raw >= 50, mine ? g.left : 0); else { rest = 1.1; g.sound(mine ? 'good' : line ? 'bad' : 'hit'); } return true;
+    };
+    const mark = (i) => { if (rest > 0 || think > 0 || i < 0 || board[i]) return; board[i] = 'X'; g.sound('hit'); if (!settle()) think = 0.45; };
+    /** Takes a win when it sees one, and most of the time blocks thine. */
+    const answer = () => {
+      const free = board.map((v, i) => (v ? -1 : i)).filter(i => i >= 0), finishes = (who) => free.find(i => { board[i] = who; const won = wins(who); board[i] = null; return won; });
+      let i = finishes('O'); if (i === undefined && Math.random() < sharp) i = finishes('X'); if (i === undefined) i = !board[4] && Math.random() < sharp ? 4 : pickRandom(free); board[i] = 'O'; g.sound('land'); settle();
+    };
+    return {
+      status: () => (rounds > 1 ? `round ${round} of ${rounds}: ` : '') + (think > 0 ? 'the algorithm thinks' : 'thy move'), tap: (x, y) => { keys = false; mark(under(x, y)); }, hover: (x, y) => { const i = under(x, y); if (i >= 0) { cursor = i; keys = false; } },
+      key(name) { if (name === 'go') { mark(cursor); return; } if (Number(name)) { mark(Number(name) - 1); return; } keys = true; const c = cursor % 3, r = Math.floor(cursor / 3); cursor = ((r + (name === 'down') - (name === 'up') + 3) % 3) * 3 + (c + (name === 'right') - (name === 'left') + 3) % 3; },
+      step(dt) { board.forEach((v, i) => { if (v) drawn[i] = Math.min(1, drawn[i] + dt * 5); }); if (rest > 0) { if ((rest -= dt) <= 0) fresh(); return; } if (think > 0 && (think -= dt) <= 0) answer(); },
+      draw() {
+        rect(0, 0, CAB.W, CAB.H, '#e9eef6'); small(rest > 0 ? last : `"${question}"`, CAB.W / 2, 34, rest > 0 ? 20 : 17, rest > 0 ? '#1b2338' : '#5d6c8a', 'center');
+        board.forEach((v, i) => {
+          const [x, y] = place(i), hot = i === cursor && !v && think <= 0 && rest <= 0 && (keys || g.aim), won = line && line.includes(i); rect(x, y, CW, CH, won ? (v === 'X' ? '#bdf0cf' : '#ffd0cb') : hot ? '#fff' : '#dbe3ef', 6, hot ? '#1b2338' : '#aebbd0', hot ? 2.5 : 1.5); if (!v) { small(String(i + 1), x + 6, y + 10, 13, '#a9b6cb'); return; }
+          const k = g.over ? 1 : drawn[i], cx = x + CW / 2, cy = y + CH / 2, r = 15; X.lineWidth = 6; X.lineCap = 'round'; X.strokeStyle = v === 'X' ? '#1f7ae0' : '#e04848'; X.beginPath();
+          if (v === 'O') X.arc(cx, cy, r, -1.6, -1.6 + 6.283 * k); else { const a = Math.min(1, k * 2), b = Math.max(0, k * 2 - 1); X.moveTo(cx - r, cy - r); X.lineTo(cx - r + 2 * r * a, cy - r + 2 * r * a); if (b) { X.moveTo(cx + r, cy - r); X.lineTo(cx + r - 2 * r * b, cy - r + 2 * r * b); } } X.stroke();
+        });
+      },
+    };
+  });
 }
