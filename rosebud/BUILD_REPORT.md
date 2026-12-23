@@ -1,5 +1,81 @@
 # SkyDisorder — BUILD REPORT
 
+## REAL GOLF PASS (2026-12-23) — v6
+
+The sections further down describe the build as it was before this pass. Where they speak of one
+`main.js` of 11,000 lines, of the old swing, or of line numbers, they are history.
+
+### Why
+
+The golf could not be played. Measured on the build before this pass, with simulated players:
+
+| Check on the old build | Result |
+|---|---|
+| 74 runs of 5 minutes, about 11,900 swings | 0 holes finished |
+| A straight shot at every power level, worlds 1, 4 and 8 | 0 of 51 go in; the nearest miss is 100–130 px, the hole takes 48 px |
+| Every pair of power and accuracy, world 1 | 0 of 676 go in at boost ×1 and ×1.15 |
+
+### What changed
+
+- **Golf, written anew** (`src/golf/`). A ball that flies, bounces, spins back and rolls in metres and
+  seconds (`flight.js`); 34 designed holes in 8 worlds and endless bonus holes, grown from a seed
+  (`course.js`); the rules of a round without any drawing in them (`round.js`); a three-press swing
+  meter, eight clubs, wind, lies, slopes, sand, water, out of bounds, greens that break, a line that
+  shows where the ball will go, and one rival a world. The course is drawn in WebGL (`view.js`) and from
+  above when there is no WebGL (`flat.js`). Sounds are made of numbers (`sounds.js`), no sound files.
+- **Cabinets.** All nine minigame engines (twelve cabinets) rewritten on one contract
+  (`minigames/cabinet.js`): a score of 65 is an ordinary player, 50 passes, at most 45 seconds, and every
+  one can be left.
+- **Screens.** One kit for buttons, sheets and text (`ui/kit.js`). Every choice says what it changes
+  before it is made (read from the choice itself, so text and effect cannot disagree). Text sizes are
+  readable; mouse, keyboard and touch all reach everything.
+- **Structure.** `main.js` (70 lines) only wires and starts. The code is 62 classic scripts by topic,
+  the largest 729 lines. `tools/one-file.mjs` joins them into one `main.js` for hosts that want one.
+- **Money.** Purses, funding rounds and rival skills were tuned over whole simulated runs. Purses now
+  grow slowly (1,500 to 7,000 a hole), so the shop, the job fair and the burn rate matter from the first
+  hole to the bell. When a number is missing for the next world, one of the three strategies on offer
+  always helps with it.
+- **Saves.** Version 5, with the old keys migrated. Saved keys were not renamed or reshaped.
+- **Names.** In everything a player reads, real names of companies, people and places were replaced
+  by the fiction's own (Vastcart, Quillhaven, Forgeharvest and so on). Internal ids such as
+  `bentonville_chad` and picture file names keep their old spelling, because saved runs refer to them.
+
+### Bugs found by playing and by simulation, fixed
+
+- After every fifth hole the board meets. It was called while the last putt was still being cheered,
+  and the course then stood still for ever. Found by the first whole simulated run; `verify-stub.mjs`
+  now plays six holes in a row to keep it fixed.
+- The mark on the meter stood at full power for a five-foot putt: the search took a ball that dropped
+  into the cup for one that came up short.
+- The door to the next world compared cash with a funding round that had not been counted yet.
+- Preparing a hole froze the picture for up to 1.7 s. It is now done in pieces with a loading bar, and
+  shaders compile in the background: the longest frame is 0.3 s, a hole is ready in about 1 s.
+- The crowd's groan (65 Hz) and two other sounds could not be heard on small speakers.
+
+### Measured
+
+| Check | Result |
+|---|---|
+| `node verify-stub.mjs` | ALL CHECKS PASSED (16) |
+| `node tests/golf.mjs` | ALL 10 GOLF CHECKS PASSED |
+| Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
+| ESLint on the joined script | 0 errors |
+| Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |
+| A whole hole in a real browser: desktop, phone sideways (touch only), phone upright, without WebGL | played to the result each time, 0 page errors |
+| Simulated people, 14 rounds on every hole, strokes to par a hole | first-timer +0.51, casual −0.03, regular −0.54, expert −1.03 |
+| 40 whole simulated runs, tee to bell (10 for each kind of player) | 39 reach the IPO, after 35 (expert) to 43 (first-timer) holes; 1 first-timer is out on strikes; 0 errors |
+| Cost of a frame on a laptop GPU | menu 0.7 ms, at the ball 1.4 ms, in flight 1.2 ms, a cabinet 0.8 ms |
+| A save written by the old game | loads with all 21 compared values the same; a cut-off file starts clean |
+
+### Known limits
+
+- Not played on a real phone, in Safari or in Firefox: all browser checks ran in Chromium.
+- The sounds were checked as numbers (none clips or is silent), not by ear.
+- The simulated players never shop or hire, so the money they end with says little about a real run.
+- The audit script that reads the joined file reports three "duplicate functions" and two "missing
+  assets". They are functions inside different closures and file names built from a template; the
+  scope-aware check and the browser runs find neither.
+
 ## PLAYTEST-FEEDBACK PASS (2026-07-04) — post-handoff polish, bugfix, humor
 
 Max played the build and filed notes; this pass addresses them surgically. All

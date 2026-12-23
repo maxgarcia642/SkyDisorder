@@ -2,14 +2,39 @@
 
 ## `rosebud/` — The Quillhaven Build (current)
 
-The playable, buildless Canvas 2D game exported from Rosebud AI lives in
-[`rosebud/`](rosebud/): a single `main.js` (~11k lines) plus `index.html` and
-62 image assets. It contains the full Phase 4 satirical economy (Ledger,
-bureaucracy, pitches, reviews, pivots, spoons, footnotes, GP-8 variants) set in
-the fictional Ozark Ambition Corridor™. To play locally, serve the folder and
-open `index.html` (e.g. `npx serve rosebud`). To verify the build headlessly,
-run `node rosebud/verify-stub.mjs`. See `rosebud/BUILD_REPORT.md` for the full
-system census and the latest playtest-feedback changelog.
+The playable game lives in [`rosebud/`](rosebud/). It needs no build step: `index.html`,
+62 small scripts in `rosebud/src/` that share one global scope, `main.js` to wire them
+together, and 62 pictures.
+
+**What it is.** A golf arcade in the manner of the 1996 Neo Geo classics, set in the
+fictional Ozark Ambition Corridor™. Found a company, golf it through eight worlds and
+34 designed holes, and ring the bell at the end. Between holes Quillhaven comes by:
+performance reviews, pitches, official letters, ceremonial spoons, the pivot table.
+
+**How it plays.**
+- Three presses hit a ball: start the swing, stop at the yellow mark for power, stop in
+  the green zone for a clean strike. Late slices, early hooks.
+- Eight clubs, wind, lies, slopes, sand, water, out of bounds, and greens that break.
+  The dotted line shows where the ball goes; on the green it shows the break.
+- One rival a world plays the same hole. Win holes, keep thy equity.
+- Twelve arcade cabinets (Pong, Breakout, Tetris, 2048 and others) as warm-ups, reviews
+  in mid-air, training and an arcade of their own. All are short and can be skipped.
+- Mouse, keyboard or touch. The run is saved after every shot. If the browser has no
+  WebGL, the course is shown from above and plays the same.
+
+**Run it.** Serve the folder and open it, for example `npx serve rosebud`.
+
+**Check it.**
+
+```bash
+node rosebud/verify-stub.mjs     # 16 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines
+node rosebud/tests/golf.mjs      # 10 checks: clubs, all 34 holes, putting, penalties, skill
+node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
+```
+
+See [`rosebud/BUILD_REPORT.md`](rosebud/BUILD_REPORT.md) for what changed and what was
+measured, and [`rosebud/THIRD_PARTY_NOTICES.md`](rosebud/THIRD_PARTY_NOTICES.md) for the
+open-source projects the ball flight, the hills and the sounds come from.
 
 ---
 
