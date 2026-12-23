@@ -1,6 +1,6 @@
 // SkyDisorder — The eight worlds and what opens them.
 
-const FUNDING_THRESHOLDS = [0, 5000, 12000, 25000, 50000, 90000, 150000, 300000];
+const FUNDING_THRESHOLDS = [0, 5000, 13000, 21000, 32000, 46000, 66000, 94000];
 
 const WORLDS = [
   {

@@ -26,16 +26,21 @@ function logStory(text) {
   st.storyLog = st.storyLog.slice(0, 18);
 }
 
-// Fix #5 — refreshStrategyOffers dedup
-function refreshStrategyOffers() {
-  const seen = new Set();
-  st.strategyOffers = STRATEGY_CARDS
-    .slice()
-    .sort(() => Math.random() - 0.5)
-    .filter(c => { if (seen.has(c.id)) return false; seen.add(c.id); return true; })
-    .slice(0, 3)
-    .map(card => ({ ...card }));
+/** What the next world still asks for: 'reputation', 'hype', 'compliance'. */
+function missingStats() {
+  const need = WORLD_REQUIREMENTS[st.currentWorld + 1], as = { reputation: 'rep', hype: 'hype', compliance: 'compliance' };
+  return need ? Object.keys(as).filter(key => st[key] < need[as[key]]) : [];
 }
+const helpsWith = (card, missing) => missing.some(key => (card.effect[key] || 0) > 0);
+/** Three strategies out of six. When something is missing for the next world, at least one of them helps with it. */
+function refreshStrategyOffers() {
+  const deck = STRATEGY_CARDS.slice(); for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  const offers = deck.slice(0, 3), missing = missingStats();
+  if (missing.length && !offers.some(c => helpsWith(c, missing))) offers[2] = deck.find(c => helpsWith(c, missing));
+  st.strategyOffers = offers.map(card => ({ ...card }));
+}
+/** Whoever stands before a closed door gets an offer that opens it a little. */
+function offerHelp() { const missing = missingStats(); if (missing.length && !st.strategyOffers.some(c => helpsWith(c, missing))) refreshStrategyOffers(); }
 
 function applyStatChange(key, value) {
   if (!value) return;

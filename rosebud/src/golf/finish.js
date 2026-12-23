@@ -2,8 +2,11 @@
  * SkyDisorder golf — after the last putt: what the hole paid, what it did to the company, and what comes next.
  */
 
-/** What a hole is worth in each world. A par brings 1.05 times this, a birdie 1.25, a double bogey 0.55. */
-const PURSES = [0, 1500, 2600, 4800, 8500, 14000, 22000, 38000, 60000];
+/**
+ * What a hole is worth in each world. A par brings 1.05 times this, a birdie 1.25, a double bogey 0.55.
+ * It grows slowly on purpose: the shop, the job fair, the burn rate and every pitch count in the same dollars from the first hole to the bell.
+ */
+const PURSES = [0, 1500, 1900, 2400, 3000, 3700, 4500, 5500, 7000];
 /** How much bigger the money is here than in the first world. */
 const purseScale = () => (PURSES[st.currentWorld] || PURSES[1]) / PURSES[1];
 /** Runway that comes with the first cheque of each funding round, in holes. */

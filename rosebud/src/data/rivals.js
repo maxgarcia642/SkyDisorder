@@ -11,8 +11,8 @@ const RIVALS = [null,
   { who: 'The Rebrand Baron', short: 'BARON', skill: -0.05, hello: 'We no longer say golf. We say Distance, by Baron.', win: 'The new logo tested well.', lose: 'That was the old me. Observe the new font.' },
   { who: 'Brother Idleworth', short: 'IDLE', skill: 0.12, hello: 'I am in deep focus. Pray swing asynchronously.', win: 'I did nothing, visibly, and it worked.', lose: 'I was never here. Consult my calendar.' },
   { who: 'The Regional Assessor', short: 'ASSESS', skill: 0.28, hello: 'The model hath already scored thee. This is a formality.', win: 'As predicted, with ninety-one percent confidence.', lose: 'The model is not wrong. The hole is an outlier.' },
-  { who: 'VC Bro', short: 'VC', skill: 0.42, hello: 'I back founders, not swings. Show me a swing.', win: 'I took two percent of that birdie.', lose: 'I passed on that putt. Say I was early.' },
-  { who: 'Sir Wastrel', short: 'SIR W.', skill: 0.55, hello: 'The trophy bears my name. It saves the engraver time.', win: 'The Committee thanks itself.', lose: 'A loss! Magnificent. Deduct it.' },
+  { who: 'VC Bro', short: 'VC', skill: 0.36, hello: 'I back founders, not swings. Show me a swing.', win: 'I took two percent of that birdie.', lose: 'I passed on that putt. Say I was early.' },
+  { who: 'Sir Wastrel', short: 'SIR W.', skill: 0.45, hello: 'The trophy bears my name. It saves the engraver time.', win: 'The Committee thanks itself.', lose: 'A loss! Magnificent. Deduct it.' },
 ];
 
 /** Skin and hair of the golfer on the course; shirt and cap come from ARCHETYPE_STATS. */
