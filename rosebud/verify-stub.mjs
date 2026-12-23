@@ -204,6 +204,21 @@ check('a saved run comes back as it was', () => {
   probe.saveRun(); Object.assign(st, probe.getFreshState()); if (!probe.loadRun()) throw new Error('nothing was saved');
   keys.forEach((k, i) => { if (st[k] !== was[i]) throw new Error(`${k}: ${was[i]} came back as ${st[k]}`); });
 });
+check('six holes in a row: every visitor can be answered, and the board meets after the fifth', () => {
+  const { st, Golf, UI } = probe; probe.startNewRun(1); let met = false;
+  for (let i = 0; i < 200000 && st.totalHolesCleared < 6; i++) {
+    probe.updateAll(1 / 60); probe.drawScreen();
+    if (st.screen === 'gameover') throw new Error(`the run ended early: ${st.boardMessage}`);
+    if (st.screen === 'chaos') { probe.finishReview(false); continue; }
+    if (st.screen !== 'playing') { if (!(UI.key('Enter') || UI.key('1') || UI.key('Escape'))) throw new Error(`no way out of ${st.screen}`); continue; }
+    if (st.boardOpen && Golf.stage === 'none') { met = true; if (!UI.key('Enter')) throw new Error('the board cannot be acknowledged'); continue; }
+    if (Golf.stage !== 'play') { UI.key('Enter'); continue; }                                        // the card, the result, the door to the next world
+    const { round } = Golf, { phase, pos, plan } = round;
+    if (phase === 'ready' ? i % 20 === 0 : (phase === 'power' && pos >= plan.power - 0.006) || (phase === 'timing' && pos <= 0.008) || (phase === 'flight' && !round.fly.fast)) Golf.press();
+  }
+  if (st.totalHolesCleared < 6) throw new Error(`stuck after ${st.totalHolesCleared} holes: ${st.screen}, ${Golf.stage}, ${Golf.round && Golf.round.phase}`);
+  if (!met) throw new Error('the board never met');
+});
 check('music scheduler runs without throwing (on and muted)', () => {
   probe.startMusic();
   probe.st.settings.music = true;
