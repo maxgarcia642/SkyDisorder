@@ -1,4 +1,4 @@
-// Stub harness: executes main.js under a minimal DOM/canvas/WebAudio stub,
+// Stub harness: executes the scripts of index.html, in their order, under a minimal DOM/canvas/WebAudio stub,
 // ticks the loop, visits every menu screen, and reports runtime errors.
 // Run: node rosebud/verify-stub.mjs   (from the repo root or rosebud/)
 import { readFileSync } from 'fs';
@@ -7,7 +7,8 @@ import { dirname, join } from 'path';
 import vm from 'vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = readFileSync(join(here, 'main.js'), 'utf8');
+const page = readFileSync(join(here, 'index.html'), 'utf8');
+const files = [...page.matchAll(/<script src="\.\/([^"]+)" defer>/g)].map(m => m[1]);
 
 const noop = () => {};
 const gradientStub = { addColorStop: noop };
@@ -87,8 +88,8 @@ sandbox.window.addEventListener = noop;
 
 const context = vm.createContext(sandbox);
 try {
-  vm.runInContext(src, context, { filename: 'main.js' });
-  console.log('LOAD: OK — no exceptions at top-level execution');
+  for (const f of files) vm.runInContext(readFileSync(join(here, f), 'utf8'), context, { filename: f });
+  console.log(`LOAD: OK — ${files.length} files, no exceptions at top-level execution`);
 } catch (err) {
   console.log('LOAD FAILED:', err.stack || err.message);
   process.exit(1);
