@@ -11,6 +11,7 @@ const AT_ONCE = new Set(['pregate', 'chaos', 'playing', 'paused']);
 
 /** A short fade, except to and from the course. A page that was opened from the pause goes back to the pause. */
 function transitionTo(target) {
+  if (!Object.hasOwn(DRAW, target)) target = 'menu';                              // a screen there is none of (a tile of an older version, a mistyped name) would leave nothing to press
   if (target === 'menu' && st.returnTo) { target = st.returnTo; st.returnTo = null; }
   if (AT_ONCE.has(target) || AT_ONCE.has(st.screen)) { st.screen = target; clearPopups(); return; }
   st.transition = 0.01; st.transitionDir = 1; st.transitionTarget = target;

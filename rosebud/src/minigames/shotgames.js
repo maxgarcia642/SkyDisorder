@@ -73,7 +73,7 @@ function drawShotGame(mini, title, below) {
 function drawPregate() {
   UI.begin(); const m = st.pregateMini; if (!m) { Golf.backdrop(); return; }
   drawShotGame(m, 'WARM-UP', 'A good one adds up to 6% distance. A bad one makes the first ball drift.');
-  UI.button(W / 2 - 168, 482, 160, 34, 'LOCK IT IN', () => { finishWarmup(); playClick(); }, { on: true, px: 23 }); UI.button(W / 2 + 8, 482, 160, 34, 'WALK AWAY', () => { finishWarmup(false); playClick(); }, { px: 23, key: 'Escape', color: COL.cyan });
+  UI.button(W / 2 - 168, 482, 160, 34, 'LOCK IT IN [L]', () => { finishWarmup(); playClick(); }, { on: true, px: 21, key: 'l' }); UI.button(W / 2 + 8, 482, 160, 34, 'WALK AWAY', () => { finishWarmup(false); playClick(); }, { px: 23, key: 'Escape', color: COL.cyan });   // every other key is the cabinet's
 }
 function drawChaos() {
   UI.begin(); const m = st.chaosMini; if (!m) { Golf.backdrop(); return; }

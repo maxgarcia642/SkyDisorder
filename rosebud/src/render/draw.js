@@ -42,9 +42,20 @@ function rect(x, y, w, h, color, radius = 0, stroke = null, line = 1) {
   X.restore();
 }
 
+// Both fonts of the game draw "fi", "fl" and "ff" as one joined letter in a single cell, which squeezes a word in a font where every letter has
+// a cell of its own. An invisible mark between the two (U+200C, the zero-width non-joiner) keeps them apart. The same few hundred texts come
+// every frame, so the answers are kept.
+const APART = new Map();
+function apart(text) {
+  if (typeof text !== 'string' || text.indexOf('f') < 0) return text;
+  let out = APART.get(text); if (out === undefined) { out = text.replace(/f(?=[fil])/g, 'f\u200C'); if (APART.size > 1500) APART.clear(); APART.set(text, out); }
+  return out;
+}
+
 function txt(text, x, y, size, color, outline = true, align = 'center') {
   X.save();
   if (size <= 9.5) { small(text, x, y, Math.max(13.5, size * 2.45), color, align, outline); X.restore(); return; }          // the pixel font cannot be read that small
+  text = apart(text);
   X.font = `bold ${size}px "Press Start 2P","Courier New",monospace`;
   X.textAlign = align;
   X.textBaseline = 'middle';

@@ -27,7 +27,7 @@ const TIMER_VARIATIONS = [
 const QUIPS = {
   pong: [
     "The Most Serene Company is volleying SLA violations! Hold the line!",
-    "Chargeback inbound! He's deflecting harder than a Vastcart buyer!",
+    "Chargeback inbound! Deflected harder than a Vastcart buyer!",
     "Miss this rally and legal says thou art, quote, 'cooked.'" // HUMOR-SHARPEN
   ],
   breakout: [
@@ -37,7 +37,7 @@ const QUIPS = {
   ],
   catch: [
     "Forgeharvest shift change, and we're down a sorter. Catch the yield!",
-    "He's grabbing throughput like a baron spotting un-taxed revenue. Smooth!",
+    "Grabbing throughput like a baron spotting un-taxed revenue. Smooth!",
     "Drop three nuggets and thou shalt be restructured into a learning." // HUMOR-SHARPEN
   ],
   flappy: [
@@ -47,7 +47,7 @@ const QUIPS = {
   ],
   memory: [
     "Magistrate Ledger demands your pre-violation forms, your ledger, AND your dignity.",
-    "He's matching encrypted wires faster than the Contrarian Baron can un-send them!",
+    "Matching encrypted wires faster than the Contrarian Baron can un-send them!",
     "Forget one password and the Ministry forgets thy severance." // HUMOR-SHARPEN
   ],
   rps: [
@@ -61,7 +61,7 @@ const QUIPS = {
     "Leave one gap and that gap becomes a whole department. With a director." // HUMOR-SHARPEN
   ],
   ttt: [
-    "Bespoke algorithmic round, and our candidate's drawing X's like he owns the cap table.",
+    "Bespoke algorithmic round, and our candidate's drawing X's like they own the cap table.",
     "Goodwife Henrietta is not impressed by your noughts, but she's pouring the tea anyway.",
     "Lose to this algorithm and it goes on thy permanent vibe record." // HUMOR-SHARPEN
   ],

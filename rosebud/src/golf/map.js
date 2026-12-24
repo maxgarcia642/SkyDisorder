@@ -50,7 +50,7 @@ const GolfMap = (() => {
   function paint(hole, box, wide, high, { shade = false, trees = false, plain = false } = {}) {
     const { canvas, c } = window_(box, wide, high), st = hole.style, x0 = box.x - 2, y0 = box.y - 2, x1 = box.x + box.w + 2, y1 = box.y + box.h + 2, near = (o, r) => o.x + r > x0 && o.x - r < x1 && o.y + r > y0 && o.y - r < y1;
     const strew = (metres, much) => { c.save(); c.globalAlpha = much; const k = metres / 256; c.scale(k, k); c.fillStyle = c.createPattern(grass(), 'repeat'); c.fillRect(x0 / k, y0 / k, (x1 - x0) / k, (y1 - y0) / k); c.restore(); };
-    const s0 = 0, s1 = hole.metres + 40, fairway = hole.fairwayShape();
+    const s1 = hole.metres + 40, fairway = hole.fairwayShape();
     c.lineJoin = 'round';
 
     c.fillStyle = st.rough[0]; c.fillRect(x0, y0, x1 - x0, y1 - y0); strew(110, 0.55); strew(23, 0.5); strew(5, 0.4);

@@ -12,7 +12,7 @@ if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('20p
 
 /** Small text that can be read: px is the height of the font, about 0.4 px wide a letter. */
 function small(text, x, y, px, color = COL.white, align = 'left', outline = false) {
-  X.font = `${px}px ${READ}`; X.textAlign = align; X.textBaseline = 'middle';
+  text = apart(text); X.font = `${px}px ${READ}`; X.textAlign = align; X.textBaseline = 'middle';
   if (outline) { X.lineWidth = Math.max(3, px / 5); X.strokeStyle = 'rgba(8,4,20,.92)'; X.lineJoin = 'round'; X.strokeText(text, x, y); }
   X.fillStyle = color; X.fillText(text, x, y);
 }
@@ -46,10 +46,15 @@ const UI = {
   click(mx, my) { const b = UI.hit(mx, my); if (!b) return false; b.act(mx, my); return true; },
   key(key) { const k = key.length === 1 ? key.toLowerCase() : key, b = ((k === 'Enter' || k === ' ') && UI.marked()) || UI.list.find(b => b.key && b.key.split('|').includes(k)); if (!b) return false; b.act(b.x + b.w / 2, b.y + b.h / 2); return true; },
   // For the keyboard alone: TAB walks over everything on a page that can be pressed, ENTER or SPACE presses what is marked. The mouse takes the mark away.
-  mark: null,                                             // { where, i }
+  // The mark is a place, not a number in the list: when the page changes under it nothing is marked any more, so a second ENTER never presses something else.
+  mark: null,                                             // { where, x, y, w, h }
   where() { return st.screen + (st.ledgerOverlayOpen ? ' ledger' : ''); },
-  marked() { const m = UI.mark, all = UI.list.filter(b => b.w > 0); return m && m.where === UI.where() && all.length ? all[Math.min(m.i, all.length - 1)] : null; },
-  tab(by) { const all = UI.list.filter(b => b.w > 0), m = UI.mark, on = m && m.where === UI.where(); if (!all.length) return false; UI.mark = { where: UI.where(), i: on ? (Math.min(m.i, all.length - 1) + by + all.length) % all.length : by > 0 ? 0 : all.length - 1 }; return true; },
+  /** Where TAB works. Not on the menu (it has the arrows), in a cabinet (every key is the game's), where files are chosen, or on the course itself. */
+  walks() { return !activeMini() && st.screen !== 'menu' && st.screen !== 'repo' && (st.screen !== 'playing' || st.ledgerOverlayOpen); },
+  /** What TAB stops at: everything with a place, and the topmost where two share one. */
+  stops() { const seen = new Set(); return UI.list.filter(b => b.w > 0).reverse().filter(b => { const k = `${b.x},${b.y},${b.w},${b.h}`; return !seen.has(k) && seen.add(k); }).reverse(); },
+  marked() { const m = UI.mark; return (m && m.where === UI.where() && UI.walks() && UI.stops().find(b => b.x === m.x && b.y === m.y && b.w === m.w && b.h === m.h)) || null; },
+  tab(by) { if (!UI.walks()) return false; const all = UI.stops(), i = all.indexOf(UI.marked()), b = all[i < 0 ? (by > 0 ? 0 : all.length - 1) : (i + by + all.length) % all.length]; if (!b) return false; UI.mark = { where: UI.where(), x: b.x, y: b.y, w: b.w, h: b.h }; return true; },
   ring() { const b = UI.marked(); if (!b) return; X.save(); X.globalAlpha = 1; rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 'rgba(0,0,0,0)', 9, '#ffffff', 3); X.restore(); },
 };
 

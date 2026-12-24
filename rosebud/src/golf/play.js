@@ -19,7 +19,7 @@ const Golf = (() => {
     /** Everything stands still behind an open panel. The board is called while the last putt is still being cheered: it waits for the result card to be put away. */
     get held() { return !!self.panel || st.ledgerOverlayOpen || (st.boardOpen && self.stage === 'none'); },
   };
-  let seed = 0, drawn = false, stamp = 0, ahead = 0, fade = 0, shake = 0, heading = 0, eye = null, grab = null, turning = 0, turned = 0, rockets = 0, rocketAt = 0;
+  let seed = 0, drawn = false, stamp = 0, ahead = 0, fade = 0, shake = 0, heading = 0, eye = null, grab = null, turning = 0, turned = 0, rockets = 0, rocketAt = 0, rocketGap = 0.35, sparks = 26;
   const keys = { left: false, right: false }, bits = [], P = {}, Q = {};
 
   // ── in and out ───────────────────────────────────────────────────────────────────────────
@@ -152,10 +152,15 @@ const Golf = (() => {
   }
   const NAMES = { '-3': ['ALBATROSS', COL.gold], '-2': ['EAGLE', COL.gold], '-1': ['BIRDIE', COL.grn], 0: ['PAR', COL.cyan], 1: ['BOGEY', COL.ora], 2: ['DOUBLE BOGEY', COL.ora], 3: ['TRIPLE BOGEY', COL.red] };
   self.scoreName = (o) => (o.pickedUp ? ['PICKED UP', COL.red] : o.ace ? ['HOLE IN ONE', COL.gold] : NAMES[clamp(o.overPar, -3, 3)]);
+  /** What is thrown when the ball drops: pieces of paper, rockets, and the least time between two rockets. With CALM MOTION half the paper and at most two rockets, well apart. */
+  self.party = (o, calm) => {
+    const good = o.overPar <= -1 || o.ace, paper = o.overPar <= 0 ? (good ? 70 : 34) : 0, up = o.ace ? 9 : o.overPar <= -2 ? 6 : good ? 3 : 0;
+    return calm ? { paper: paper >> 1, rockets: Math.min(2, up), gap: 0.8, sparks: 13 } : { paper, rockets: up, gap: 0.35, sparks: 26 };
+  };
   function finale(o) {
-    const [text, color] = self.scoreName(o), { pin } = self.hole, good = o.overPar <= -1 || o.ace; self.word = { text, sub: o.longPutt > 6 ? `from ${feet(o.longPutt)}` : '', color, t: 0 };
+    const [text, color] = self.scoreName(o), { pin } = self.hole, good = o.overPar <= -1 || o.ace, party = self.party(o, st.settings.calm); self.word = { text, sub: o.longPutt > 6 ? `from ${feet(o.longPutt)}` : '', color, t: 0 };
     if (self.view) self.view.cheer = o.overPar <= 0 ? 1 : 0.4; play('claps', { volume: good ? 1 : o.overPar === 0 ? 0.7 : 0.3, delay: 0.15 }); if (o.overPar <= 0) play(o.overPar <= -2 || o.ace ? 'great' : good ? 'great' : 'good', { delay: 0.3 });
-    if (o.overPar <= 0) confetti(pin.x, pin.y, pin.z + 0.4, good ? 70 : 34); rockets = o.ace ? 9 : o.overPar <= -2 ? 6 : good ? 3 : 0; rocketAt = self.clock + 0.5;
+    if (party.paper) confetti(pin.x, pin.y, pin.z + 0.4, party.paper); rockets = party.rockets; rocketGap = party.gap; sparks = party.sparks; rocketAt = self.clock + 0.5;
   }
 
   // ── bits that fly: turf, sand, water, paper ──────────────────────────────────────────────
@@ -168,7 +173,7 @@ const Golf = (() => {
   function confetti(x, y, z, n) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 3; bit(x, y, z, Math.sin(a) * v, Math.cos(a) * v, 4 + Math.random() * 6, 1.6 + Math.random() * 1.6, 0.07 + Math.random() * 0.08, PAPER[i % 6], 1); } }
   function rocket() {
     const { pin } = self.hole, a = heading + (Math.random() - 0.5) * 1.1, far = 16 + Math.random() * 16, x = pin.x + Math.sin(a) * far, y = pin.y + Math.cos(a) * far, z = pin.z + 10 + Math.random() * 7, color = PAPER[Math.floor(Math.random() * 6)];
-    for (let i = 0; i < 26; i++) { const u = Math.random() * 6.28, w = Math.random() * 2 - 1, v = 6 + Math.random() * 1.5, r = Math.sqrt(1 - w * w); bit(x, y, z, Math.sin(u) * r * v, Math.cos(u) * r * v, w * v, 1 + Math.random() * 0.5, 0.22, i % 4 ? color : '#fff', 0.5); }
+    for (let i = 0; i < sparks; i++) { const u = Math.random() * 6.28, w = Math.random() * 2 - 1, v = 6 + Math.random() * 1.5, r = Math.sqrt(1 - w * w); bit(x, y, z, Math.sin(u) * r * v, Math.cos(u) * r * v, w * v, 1 + Math.random() * 0.5, 0.22, i % 4 ? color : '#fff', 0.5); }
     play('thud', { volume: 0.5, rate: 0.7 });
   }
   function moveBits(dt) {
@@ -226,7 +231,7 @@ const Golf = (() => {
     if (self.view.lost && !self.view.flat) { self.view = GolfFlat.create(); self.view.show(self.hole); }                       // the graphics card gave up: go on from above
     self.view.cheer = Math.max(0, self.view.cheer - dt * 0.3); moveBits(dt); self.since += dt;
     for (const name of ['toast', 'word', 'verdict']) { const t = self[name]; if (t && (t.t += dt) > (t.life || 2.4)) self[name] = null; }
-    if (rockets > 0 && self.clock > rocketAt) { rockets--; rocketAt = self.clock + 0.35 + Math.random() * 0.4; rocket(); }
+    if (rockets > 0 && self.clock > rocketAt) { rockets--; rocketAt = self.clock + rocketGap + Math.random() * 0.4; rocket(); }
     if (st.screen === 'playing' && !self.held) {
       if (self.look && (self.look.t += dt) >= self.look.life) { self.look = null; if (self.stage === 'play') toTheBall(); }
       if (self.stage === 'play' && !self.look) {

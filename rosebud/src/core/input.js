@@ -75,8 +75,6 @@ const isKey = (evt, ...names) => names.includes(evt.key.length === 1 ? evt.key.t
 /** On most screens a key presses the button that names it. */
 const pageKey = (evt) => { if (!evt.repeat) UI.key(evt.key); };
 const FOOTNOTE_KEYS = { ArrowUp: -60, ArrowDown: 60, PageUp: -340, PageDown: 340, Home: -1e6, End: 1e6 };
-/** TAB walks over a page's buttons. Not on the menu (it has the arrows), in a cabinet, where files are chosen, or on the course itself. */
-const canTab = () => !activeMini() && st.screen !== 'menu' && st.screen !== 'repo' && (st.screen !== 'playing' || st.ledgerOverlayOpen);
 
 const KEYS = {
   playing(evt) {
@@ -97,7 +95,7 @@ const KEYS = {
 
 document.addEventListener('keydown', evt => {
   if (!evt.key || evt.ctrlKey || evt.metaKey || evt.altKey) return;
-  if (evt.key === 'Tab' && canTab()) { evt.preventDefault(); ensureAudio(); if (!(st.transition > 0) && UI.tab(evt.shiftKey ? -1 : 1)) playClick(); return; }
+  if (evt.key === 'Tab' && UI.walks()) { evt.preventDefault(); ensureAudio(); if (!(st.transition > 0) && UI.tab(evt.shiftKey ? -1 : 1)) playClick(); return; }   // TAB walks over a page's buttons
   ensureAudio(); if (isKey(evt, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ') && st.screen !== 'repo') evt.preventDefault();
   handleMiniInput(evt); if (!(st.transition > 0)) (KEYS[st.screen] || pageKey)(evt);
 });

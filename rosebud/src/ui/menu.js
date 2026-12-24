@@ -30,7 +30,7 @@ const MENU_ACTIONS = {
   preview_epilogue() { st.previewOverlay = 'epilogue'; st.gameOverCeremony = buildPreviewCeremony(); st.screen = SCREEN.EPILOGUE; },
   preview_spoon() { st.previewOverlay = 'spoon'; st.currentSpoon = CEREMONIAL_SPOONS[CEREMONIAL_SPOONS.length - 1]; st.screen = 'spoon_ceremony'; },
 };
-function menuAction(action) { if (MENU_ACTIONS[action]) MENU_ACTIONS[action](); else transitionTo(action); if (action !== 'new' && action !== 'continue') playClick(); }
+function menuAction(action) { if (Object.hasOwn(MENU_ACTIONS, action)) MENU_ACTIONS[action](); else transitionTo(action); if (action !== 'new' && action !== 'continue') playClick(); }
 
 let menuGlow = null;
 function drawMenu() {

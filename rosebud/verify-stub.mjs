@@ -104,7 +104,7 @@ const probe = vm.runInContext(`({
   createWatchMatch, placeWatchBet, updateWatch, watchBall, WATCH, createMinigameInstance, onMinigameResolve, finishReview, MINI_WINDOW, scoreToPerformance, perfToScalar,
   footnotePage, scrollFootnotes, ARCHITECT_FOOTNOTES, NOTES, musicTick, startMusic, saveRun, loadRun, getFreshState, UI, Golf, W, H,
   changesOf, applyChoice, FACTIONS, loadMeta, META_KEY, resolvePostHole, soundWatch, startArcade, leaveArcadeGame,
-  BAND, sayLine, clearLines, bandLife, dismissLine, saidPage, UNSAVED, saveMeta, AC, MUSIC, hushAudio, ARCHETYPE_STATS
+  BAND, sayLine, clearLines, bandLife, dismissLine, saidPage, UNSAVED, saveMeta, AC, MUSIC, hushAudio, ARCHETYPE_STATS, startWarmup, droneFaint, apart, wrapLines, menuAction, QUARTERLY_TEMPLATES
 })`, context);
 
 const results = [];
@@ -300,20 +300,71 @@ check('nobody talks into an aim or a swing; over a flying ball a line is two lin
   probe.clearLines(); probe.sayLine('One more word, for a slow reader, that is a little longer than the one before it was!'); if (!(slow > BAND.queue[0].life * 1.9)) throw new Error('SLOW READING does not make a line stay longer');
   probe.clearLines(); st.screen = 'menu';
 });
-check('the keyboard alone works every page: TAB reaches each thing that can be pressed, ENTER presses it', () => {
+check('the keyboard alone works every page: TAB reaches each thing that can be pressed and ENTER presses it, but never a button behind a cabinet', () => {
   const { st, UI } = probe; probe.startNewRun(1);
   const second = Object.keys(probe.ARCHETYPE_STATS).find(id => !st.roster.includes(id)), team = () => { st.roster = [st.roster[0], second]; st.bench = []; st.teamStats[second] = { stamina: 100, morale: 75, loyalty: 50 }; };
   for (const s of ['worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'shop', 'settings', 'said', 'leaderboard', 'credits', 'footnotes']) {
-    team(); st.screen = s; UI.mark = null; probe.drawScreen(); const all = UI.list.filter(b => b.w > 0), met = new Set();
-    for (let i = 0; i < all.length; i++) { if (!UI.tab(1)) throw new Error(`${s}: TAB finds nothing`); probe.drawScreen(); met.add(UI.list.filter(b => b.w > 0).indexOf(UI.marked())); }
+    team(); st.screen = s; UI.mark = null; probe.drawScreen(); const all = UI.stops(), met = new Set();
+    if (all.length < UI.list.filter(b => b.w > 0).length) throw new Error(`${s}: two things to press lie exactly on each other`);
+    for (let i = 0; i < all.length; i++) { if (!UI.tab(1)) throw new Error(`${s}: TAB finds nothing`); probe.drawScreen(); met.add(UI.stops().indexOf(UI.marked())); }
     if (met.size !== all.length || met.has(-1)) throw new Error(`${s}: TAB reaches ${met.size} of ${all.length}`);
-    UI.tab(-1); probe.drawScreen(); if (UI.list.filter(b => b.w > 0).indexOf(UI.marked()) !== all.length - 2 && all.length > 1) throw new Error(`${s}: SHIFT and TAB does not go back`);
+    UI.tab(-1); probe.drawScreen(); if (all.length > 1 && UI.stops().indexOf(UI.marked()) !== all.length - 2) throw new Error(`${s}: SHIFT and TAB does not go back`);
   }
-  team(); st.screen = 'bench'; UI.mark = null; probe.drawScreen(); let moved = false;                // the bench had no keys at all: somebody has to be sent to it
-  for (let i = 0, n = UI.list.filter(b => b.w > 0).length; i < n && !moved; i++) { team(); UI.mark = { where: UI.where(), i }; probe.drawScreen(); UI.key('Enter'); moved = st.bench.length === 1; }
+  let moved = false;                                                                                  // the bench had no keys at all: somebody has to be sent to it
+  for (let i = 0; i < 12 && !moved; i++) { team(); st.screen = 'bench'; UI.mark = null; probe.drawScreen(); for (let k = 0; k <= i; k++) UI.tab(1); probe.drawScreen(); UI.key('Enter'); moved = st.bench.length === 1; }
   if (!moved) throw new Error('nobody can be sent to the bench with the keyboard');
+  probe.drawScreen(); const after = UI.marked(), m = UI.mark; if (after && (after.x !== m.x || after.y !== m.y || after.w !== m.w || after.h !== m.h)) throw new Error('after a press the mark stands on another button');
   st.screen = 'settings'; UI.mark = null; probe.drawScreen(); const was = st.caddy.name; UI.key('c'); if (st.caddy.name === was) throw new Error('the caddy cannot be changed with the keyboard');
+  // In a cabinet SPACE and ENTER are the game's keys. A drill started with TAB and ENTER must not be stopped by them.
+  st.screen = 'training'; st.trainingMini = null; UI.mark = null; probe.drawScreen(); UI.tab(1); probe.drawScreen(); UI.key('Enter');
+  if (!st.trainingMini) throw new Error('a drill cannot be started with TAB and ENTER');
+  probe.drawScreen(); if (UI.marked() || UI.tab(1)) throw new Error('TAB walks about behind a cabinet');
+  for (const k of [' ', 'Enter']) { UI.key(k); probe.drawScreen(); if (!st.trainingMini) throw new Error(`${k === ' ' ? 'SPACE' : 'ENTER'} in a drill pressed a button of the page`); }
+  UI.key('Escape'); if (st.trainingMini) throw new Error('ESCAPE does not stop a drill');
+  st.screen = 'arcade'; st.arcadePhase = 'select'; st.arcadeMini = null; UI.mark = null; probe.drawScreen(); UI.tab(1); UI.tab(1); probe.drawScreen(); UI.key('Enter');
+  if (st.arcadePhase !== 'play' || !st.arcadeMini || st.arcadeSelection !== 1) throw new Error(`TAB, TAB, ENTER does not start the second cabinet: ${st.arcadePhase}, ${st.arcadeSelection}`);
+  for (const k of [' ', 'Enter']) { UI.key(k); probe.drawScreen(); if (st.arcadePhase !== 'play' || !st.arcadeMini) throw new Error(`${k === ' ' ? 'SPACE' : 'ENTER'} in a cabinet pressed a button of the page`); }
+  probe.leaveArcadeGame();
+  // The warm-up before a tee shot: its score can be taken early with a key of its own.
+  probe.startNewRun(1); probe.startWarmup(); if (st.screen !== 'pregate' || !st.pregateMini) throw new Error(`no warm-up: ${st.screen}`);
+  probe.drawScreen(); UI.key('l'); if (st.screen !== 'playing' || st.pregateMini || !st.golf || !st.golf.warm) throw new Error('L does not lock the warm-up in');
   UI.mark = null; st.screen = 'menu';
+});
+check('with CALM MOTION a holed ball throws half the paper and at most two rockets, never less than 0.8 s apart', () => {
+  const { Golf } = probe, kinds = [{ overPar: 1 }, { overPar: 0 }, { overPar: -1 }, { overPar: -2 }, { overPar: -3, ace: true }];
+  for (const o of kinds) {
+    const loud = Golf.party(o, false), calm = Golf.party(o, true), name = `${o.ace ? 'an ace' : o.overPar + ' to par'}`;
+    if (calm.paper !== loud.paper >> 1 || calm.rockets > 2 || calm.rockets > loud.rockets || calm.gap < 0.8 || calm.sparks * 2 > loud.sparks) throw new Error(`${name}: calm ${JSON.stringify(calm)}, otherwise ${JSON.stringify(loud)}`);
+    if (1 / loud.gap >= 3) throw new Error(`${name}: ${(1 / loud.gap).toFixed(1)} rockets a second`);
+  }
+  if (Golf.party({ overPar: 1 }, false).paper || Golf.party({ overPar: 1 }, false).rockets) throw new Error('a bogey is celebrated');
+  if (Golf.party({ overPar: -3, ace: true }, false).rockets !== 9) throw new Error('an ace no longer gets its nine rockets');
+});
+check('every quarterly review has its own id, so "not the one from last time" leaves all the others', () => {
+  const ids = probe.QUARTERLY_TEMPLATES.map(t => t.id), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+  if (twice.length) throw new Error(`used twice: ${twice.join(', ')}`);
+});
+check('a screen that does not exist is never entered: the way leads to the menu', () => {
+  const { st } = probe; for (const from of ['settings', 'playing']) for (const name of ['camp', 'toString', '']) {
+    st.returnTo = null; st.screen = from; st.transition = 0; st.transitionTarget = null; probe.menuAction(name); for (let i = 0; i < 40; i++) probe.updateAll(1 / 60); probe.drawScreen();
+    if (st.screen !== 'menu') throw new Error(`"${name}" from ${from} leads to "${st.screen}"`);
+  }
+  st.screen = 'menu'; st.transition = 0;
+});
+check('no two letters are drawn as one: "fi", "fl" and "ff" are kept apart, and nothing else is touched', () => {
+  const mark = '\u200C', { apart } = probe;
+  for (const [text, want] of [['findings', `f${mark}indings`], ['office waffle fly', `of${mark}f${mark}ice waf${mark}f${mark}le f${mark}ly`], ['profit: $5,000', `prof${mark}it: $5,000`], ['FINAL FLIGHT', 'FINAL FLIGHT'], ['for of fun', 'for of fun'], ['', '']]) if (apart(text) !== want) throw new Error(`"${text}" becomes ${JSON.stringify(apart(text))}`);
+  if (apart(42) !== 42 || apart(undefined) !== undefined) throw new Error('something that is not a text is changed');
+  if (apart('findings') !== apart('findings')) throw new Error('the same text gives two answers');
+  const lines = probe.wrapLines('the final office files a filing of findings for the first flight', 20); if (lines.some(l => l.includes(mark))) throw new Error('the mark is in the text that is counted and wrapped, not only in what is drawn');
+});
+check('the crashed drone never blinks more than three times in a second, and not at all with CALM MOTION', () => {
+  const onsets = (calm) => { const at = []; let was = false; for (let t = 1.2; t > -0.01; t -= 1 / 240) { const now = probe.droneFaint(Math.max(0, t), calm); if (now && !was) at.push(1.2 - t); was = now; } return at; };
+  const quick = onsets(false), most = Math.max(...quick.map(t => quick.filter(u => u >= t && u < t + 1).length));
+  if (!quick.length) throw new Error('the crashed drone shows nothing at all');
+  if (most > 3) throw new Error(`the crashed drone goes pale ${most} times within one second`);
+  if (onsets(true).length !== 1) throw new Error(`with CALM MOTION the drone goes pale ${onsets(true).length} times instead of once`);
+  if (probe.droneFaint(0, true) || probe.droneFaint(0, false)) throw new Error('a drone that has recovered is still pale');
 });
 check('a browser that will not save is survived, and says so: once in a line, and on the pages for as long as it lasts', () => {
   const { st, UNSAVED, BAND } = probe, real = sandbox.localStorage.setItem; probe.startNewRun(1); probe.clearLines(); BAND.log.length = 0;

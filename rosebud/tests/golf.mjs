@@ -115,6 +115,19 @@ check('timing matters: a late hit slices right, an early one hooks left, a clean
   return `late ${late.toFixed(0)} m right, early ${(-early).toFixed(0)} m left`;
 });
 
+check('STEADY SWING: two presses hit the ball, there is no third to time, and it never flies as far off the line as a mistimed swing', () => {
+  const aside = (r) => { const s = r.shots[0], a = r.aim; return (s.to.x - s.from.x) * Math.cos(a) - (s.to.y - s.from.y) * Math.sin(a); }, calm = { x: 0, y: 0 };
+  const plain = new GolfRound.Round({ hole: holes[0], seed: 4, wind: calm }); plain.press(); plain.pos = plain.plan.power; plain.press(); must(plain.phase === 'timing', `without it the second press leads to "${plain.phase}"`);
+  const off = (miss) => { const r = new GolfRound.Round({ hole: holes[0], seed: 4, wind: calm }); r.swing(r.plan.power, miss); finish(r); return aside(r); }, clean = off(0), wild = Math.min(Math.abs(off(-0.08) - clean), Math.abs(off(0.08) - clean));
+  let worst = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const r = new GolfRound.Round({ hole: holes[0], seed, wind: calm, mods: { steady: true } }); must(r.press() && r.phase === 'power', 'the first press does not start the swing');
+    r.pos = r.plan.power; must(r.press() && r.phase === 'flight', `after the second press the round is in "${r.phase}"`); finish(r); worst = Math.max(worst, Math.abs(aside(r) - clean));
+  }
+  must(worst < wild, `the worst of 60 steady swings is ${worst.toFixed(1)} m off the line; a mistimed swing is ${wild.toFixed(1)} m off`);
+  return `at most ${worst.toFixed(1)} m off the line in 60 swings (a mistimed one: ${wild.toFixed(1)} m)`;
+});
+
 check('better players need fewer strokes', () => {
   const sample = holes.filter((_, i) => i % 2 === 0), score = (skill) => mean(sample.flatMap(h => [1, 2, 3].map(seed => GolfRound.playOut({ hole: h, seed, skill }).over.overPar)));
   const weak = score(-0.5), fair = score(0.1), good = score(0.7); must(weak > fair + 0.3 && fair > good + 0.2, `to par: weak ${weak.toFixed(2)}, fair ${fair.toFixed(2)}, good ${good.toFixed(2)}`);

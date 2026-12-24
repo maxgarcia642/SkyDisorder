@@ -224,7 +224,7 @@ const QUARTERLY_TEMPLATES = [
     standingMap: { NativeHollows: -3, Vastcart: 2 }
   },
   {
-    id: 'qr_synergy_04',
+    id: 'qr_synergy_05',
     karenLine: "Sir Wastrel is demanding a 40-page report on why your last shot was so remarkably mediocre. He wants it bound in leather.",
     metricRoast: [ "Mediocrity index: elevated.", "Leather budget: approved." ],
     vulnerabilityBeat: "...I spent three hours choosing the leather binding. It was the best part of my week.",

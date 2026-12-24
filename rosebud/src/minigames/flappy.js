@@ -5,6 +5,9 @@ const FLAPPY_HAZARDS = [
   'LOCAL TEA','GOODWIFE','THE ALGORITHM','SIR WASTREL'
 ];
 
+/** After a crash the drone blinks, never more than three times in a second. With calm motion it does not blink: it stays pale until it has recovered. */
+const droneFaint = (dizzy, calm) => dizzy > 0 && (calm || Math.floor(dizzy * 5) % 2 === 1);
+
 function buildFlappy(ctx) {
   return openCabinet(ctx, { id: 'flappy', most: 24, par: (s) => 5 + s * 3, how: 'Through the gaps. SPACE, UP, a click or a tap flaps once.' }, (g) => {
     const AT = 74, HALF = 15, GROUND = CAB.H - 10, look = loadSprite('assets/drone.webp'); let y = 105, vy = -60, dizzy = 0, cleared = 0, gates = [], far = 0;
@@ -30,8 +33,8 @@ function buildFlappy(ctx) {
           const low = p.top + p.gap; rect(p.x - HALF, CAB.TOP - 6, HALF * 2, p.top - CAB.TOP + 6, '#2f9e60', 3, '#0c3b22', 1.5); rect(p.x - HALF, low, HALF * 2, GROUND - low + 4, '#2f9e60', 3, '#0c3b22', 1.5); rect(p.x - HALF - 3, p.top - 7, HALF * 2 + 6, 7, '#46c07c', 2, '#0c3b22', 1); rect(p.x - HALF - 3, low, HALF * 2 + 6, 7, '#46c07c', 2, '#0c3b22', 1);
           const below = GROUND - low > p.top - CAB.TOP, room = (below ? GROUND - low : p.top - CAB.TOP) - 14; X.save(); X.translate(p.x + 1, below ? (low + 7 + GROUND) / 2 : (CAB.TOP + p.top - 7) / 2); X.rotate(-Math.PI / 2); small(p.name, 0, 0, Math.min(17, room / (p.name.length * readWide)), '#eafff2', 'center'); X.restore();
         }
-        rect(0, GROUND, CAB.W, 10, '#0c3b22'); const faint = dizzy > 0 && (st.settings.calm || Math.floor(dizzy * 5) % 2 === 1);   // after a crash the drone blinks, less than three times a second; with calm motion it only stays pale
-        X.save(); if (faint) X.globalAlpha *= 0.35; X.translate(AT, y); X.rotate(clamp(vy / 700, -0.4, 0.6)); if (!cabPicture(look, -17, -10, 34, 20)) rect(-13, -5, 26, 10, '#dfe8ee', 4); X.restore();
+        rect(0, GROUND, CAB.W, 10, '#0c3b22');
+        X.save(); if (droneFaint(dizzy, st.settings.calm)) X.globalAlpha *= 0.35; X.translate(AT, y); X.rotate(clamp(vy / 700, -0.4, 0.6)); if (!cabPicture(look, -17, -10, 34, 20)) rect(-13, -5, 26, 10, '#dfe8ee', 4); X.restore();
       },
     };
   });
