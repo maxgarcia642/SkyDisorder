@@ -19,16 +19,19 @@ performance reviews, pitches, official letters, ceremonial spoons, the pivot tab
 - One rival a world plays the same hole. Win holes, keep thy equity.
 - Twelve arcade cabinets (Pong, Breakout, Tetris, 2048 and others) as warm-ups, reviews
   in mid-air, training and an arcade of their own. All are short and can be skipped.
-- Mouse, keyboard or touch. The run is saved after every shot. If the browser has no
+- Mouse, keyboard or touch. With the keyboard alone, TAB walks over a page and ENTER
+  presses what is marked. The run is saved after every shot. If the browser has no
   WebGL, the course is shown from above and plays the same.
+- Settings for STEADY SWING (no timing press), CALM MOTION (no shaking, blinking or
+  fly-over) and SLOW READING, and a page where everything that was said can be read again.
 
 **Run it.** Serve the folder and open it, for example `npx serve rosebud`.
 
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 16 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines
-node rosebud/tests/golf.mjs      # 10 checks: clubs, all 34 holes, putting, penalties, skill
+node rosebud/verify-stub.mjs     # 31 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
+node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```
 
