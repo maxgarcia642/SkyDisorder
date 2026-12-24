@@ -30,13 +30,13 @@ const UI = {
   list: [],
   /** Call before the topmost layer is drawn: buttons underneath stop working. */
   begin() { UI.list.length = 0; },
-  /** act runs on a click, or when its key is pressed ('a|b': either of them). on: filled; off: grey, does nothing. */
-  button(x, y, w, h, label, act, { color = COL.yel, on = false, off = false, key = '', px = 19, hint = '', pulse = false } = {}) {
+  /** act runs on a click, or when its key is pressed ('a|b': either of them). on: filled; off: grey, does nothing. who: the one person this button is about, in a list that moves up. */
+  button(x, y, w, h, label, act, { color = COL.yel, on = false, off = false, key = '', px = 19, hint = '', pulse = false, who } = {}) {
     const hover = !off && st.mouseX > x && st.mouseX < x + w && st.mouseY > y && st.mouseY < y + h, tint = off ? '#6b6478' : color;
     if (pulse && !off) { X.save(); X.globalAlpha = 0.35 + 0.25 * Math.sin(st.time * 5); rect(x - 3, y - 3, w + 6, h + 6, 'rgba(0,0,0,0)', 9, tint, 3); X.restore(); }
     rect(x, y, w, h, on ? (hover ? '#ffffff' : tint) : hover ? 'rgba(74,54,116,.97)' : 'rgba(18,10,36,.9)', 6, hover ? '#fff' : tint, 2);
     small(label, x + w / 2, y + h / 2 - (hint ? 6 : -0.5), px, on ? '#140a24' : hover ? '#fff' : tint, 'center'); if (hint) small(hint, x + w / 2, y + h / 2 + px * 0.5, Math.max(13, px * 0.7), on ? 'rgba(20,10,36,.75)' : '#a99fc0', 'center');
-    if (!off) UI.list.push({ x, y, w, h, act, key });
+    if (!off) UI.list.push({ x, y, w, h, act, key, who });
   },
   /** An area that reacts to clicks without being drawn. */
   area(x, y, w, h, act, key = '') { UI.list.push({ x, y, w, h, act, key }); },
@@ -46,15 +46,20 @@ const UI = {
   click(mx, my) { const b = UI.hit(mx, my); if (!b) return false; b.act(mx, my); return true; },
   key(key) { const k = key.length === 1 ? key.toLowerCase() : key, b = ((k === 'Enter' || k === ' ') && UI.marked()) || UI.list.find(b => b.key && b.key.split('|').includes(k)); if (!b) return false; b.act(b.x + b.w / 2, b.y + b.h / 2); return true; },
   // For the keyboard alone: TAB walks over everything on a page that can be pressed, ENTER or SPACE presses what is marked. The mouse takes the mark away.
-  // The mark is a place, not a number in the list: when the page changes under it nothing is marked any more, so a second ENTER never presses something else.
-  mark: null,                                             // { where, x, y, w, h }
+  // The mark is a place, and the person its button is about. When the page changes under it, or somebody else moves up to that place, nothing is marked any more:
+  // a second ENTER never hires or lets go the next one. TAB then goes on from there (n: how many stops were in front of it), not from the top of the page.
+  mark: null,                                             // { where, x, y, w, h, who, n }
   where() { return st.screen + (st.ledgerOverlayOpen ? ' ledger' : ''); },
   /** Where TAB works. Not on the menu (it has the arrows), in a cabinet (every key is the game's), where files are chosen, or on the course itself. */
   walks() { return !activeMini() && st.screen !== 'menu' && st.screen !== 'repo' && (st.screen !== 'playing' || st.ledgerOverlayOpen); },
   /** What TAB stops at: everything with a place, and the topmost where two share one. */
   stops() { const seen = new Set(); return UI.list.filter(b => b.w > 0).reverse().filter(b => { const k = `${b.x},${b.y},${b.w},${b.h}`; return !seen.has(k) && seen.add(k); }).reverse(); },
-  marked() { const m = UI.mark; return (m && m.where === UI.where() && UI.walks() && UI.stops().find(b => b.x === m.x && b.y === m.y && b.w === m.w && b.h === m.h)) || null; },
-  tab(by) { if (!UI.walks()) return false; const all = UI.stops(), i = all.indexOf(UI.marked()), b = all[i < 0 ? (by > 0 ? 0 : all.length - 1) : (i + by + all.length) % all.length]; if (!b) return false; UI.mark = { where: UI.where(), x: b.x, y: b.y, w: b.w, h: b.h }; return true; },
+  marked() { const m = UI.mark; return (m && m.where === UI.where() && UI.walks() && UI.stops().find(b => b.x === m.x && b.y === m.y && b.w === m.w && b.h === m.h && b.who === m.who)) || null; },
+  tab(by) {
+    if (!UI.walks()) return false; const all = UI.stops(), m = UI.mark, i = all.indexOf(UI.marked()), was = i < 0 && m && m.where === UI.where() ? Math.min(m.n, all.length - 1) : -1;
+    const n = i >= 0 ? (i + by + all.length) % all.length : was >= 0 ? (by > 0 ? was : (was - 1 + all.length) % all.length) : by > 0 ? 0 : all.length - 1, b = all[n]; if (!b) return false;
+    UI.mark = { where: UI.where(), x: b.x, y: b.y, w: b.w, h: b.h, who: b.who, n }; return true;
+  },
   ring() { const b = UI.marked(); if (!b) return; X.save(); X.globalAlpha = 1; rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 'rgba(0,0,0,0)', 9, '#ffffff', 3); X.restore(); },
 };
 

@@ -64,6 +64,7 @@ against what the plan and the audit ask of it, and these gaps were closed:
 - **The keyboard alone.** TAB and SHIFT+TAB walk over everything a page offers, ENTER or SPACE presses
   what is marked, and a white ring shows it. The menu keeps its arrows, the course and the cabinets
   their own keys, and while a cabinet runs nothing behind it can be pressed. LOCK IT IN has the key L.
+  A second ENTER does not hire, bench or let go the next one who moved up; TAB goes on from there.
 - **CALM MOTION** now also covers the crashed drone (it does not blink; without the setting it blinks
   less than three times a second) and the party at the hole (half the paper, at most two rockets, well
   apart).
@@ -81,13 +82,13 @@ against what the plan and the audit ask of it, and these gaps were closed:
 
 | Check | Result |
 |---|---|
-| `node verify-stub.mjs` | ALL CHECKS PASSED (31); 24 runs in a row without a failure |
+| `node verify-stub.mjs` | ALL CHECKS PASSED (32); 24 runs without a failure |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| 24 guarded lines broken one at a time | 23 are caught by `verify-stub.mjs`; the 24th (the wiring of the TAB key) only by the browser check below |
+| 28 guarded lines broken one at a time | 27 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
 | Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
 | ESLint, recommended rules, on the joined script | 0 errors, 0 warnings |
 | Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |
-| Real keys and a real mouse in Chromium: settings, the page of what was said, TAB on the bench, the training page and the world map, a drill started and left, messages while aiming and in flight, a refused save, sound behind a hidden page | 36 of 36 |
+| Real keys and a real mouse in Chromium: settings, the page of what was said, TAB on the bench, the training page and the world map, a second ENTER on the bench and at the job fair, a drill started and left, messages while aiming and in flight, a refused save, sound behind a hidden page | 40 of 40 |
 | A whole hole in a real browser: desktop with a GPU and with software drawing, phone sideways (touch only), phone upright, without WebGL; then every visitor's page, both endings and the cabinets | played to the result each time, 0 page errors (played again after this pass) |
 | Simulated people, 14 rounds on every hole, strokes to par a hole | first-timer +0.51, casual −0.03, regular −0.54, expert −1.03 |
 | 40 whole simulated runs, tee to bell (10 for each kind of player) | all 40 reach the IPO, after 36 (expert) to 39 (first-timer) holes on average; 0 errors. Before the review fixes: 39 of 40, one first-timer out on strikes |

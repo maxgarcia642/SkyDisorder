@@ -106,7 +106,7 @@ function drawJobFair() {
     small('skill', x + 66, y + 51, 15, COL.mute); GolfHud.bar(x + 100, y + 48, 84, who.base / 100, GolfHud.health(who.base)); small(String(who.base), x + 214, y + 51, 17, '#fff', 'right');
     const quote = offer.line || who.quote, long = wrapLines(quote, Math.floor(204 / (16 * readWide))).length > 3; smallWrap(quote, x + 10, y + (long ? 67 : 72), long ? 15 : 16, 206, COL.pale, 'left', long ? 4 : 3, long ? 11.6 : 14.5);
     small(dollars(offer.cost), x + 10, y + 121, 21, can ? COL.gold : COL.red); if (offer.signingBonus) small(`brings ${dollars(offer.signingBonus)}`, x + 64, y + 122, 15, COL.grn);
-    UI.button(x + 140, y + 111, 74, 23, 'HIRE', () => hireCharacter(offer.id, offer.cost, offer.signingBonus), { px: 20, on: can, off: !can, color: COL.grn, key: String(i + 1) });
+    UI.button(x + 140, y + 111, 74, 23, 'HIRE', () => hireCharacter(offer.id, offer.cost, offer.signingBonus), { px: 20, on: can, off: !can, color: COL.grn, key: String(i + 1), who: offer.id });
   });
   if (!st.jobOffers.length) small('Everybody in Quillhaven already works here.', W / 2, 260, 24, COL.pale, 'center');
   UI.button(34, 502, 190, 32, 'OTHERS, FOR $500', () => { if (st.money <= 500) { playFail(); return; } st.money -= 500; refreshJobOffers(); playClick(); saveRun(); }, { px: 20, off: st.money <= 500, color: COL.ora, key: 'r' });
@@ -133,8 +133,8 @@ function drawBench() {
     if (!id) { small('nobody', x + 82, y + 94, 19, '#7d7396', 'center'); continue; }
     small(who.name, x + 82, y + 15, 19, i ? '#fff' : COL.yel, 'center'); drawFaceOf(id, x + 8, y + 28, 52);
     small(who.role, x + 68, y + 38, 17, COL.cyan); small(`skill ${who.base}`, x + 68, y + 56, 17, COL.pale); small(dollars(who.hireCost), x + 68, y + 73, 15, COL.mute); bars(st.teamStats[id], x + 9, y + 95, 146);
-    if (i) UI.button(x + 8, y + 126, 149, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel }); else small('SWINGS NEXT', x + 82, y + 139, 21, COL.yel, 'center');
-    UI.button(x + 8, y + 156, 149, 25, 'TO THE BENCH', () => moveRosterToBench(i), { px: 19, color: COL.ora, off: st.roster.length < 2 || st.bench.length >= BENCH_MOST });
+    if (i) UI.button(x + 8, y + 126, 149, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel, who: id }); else small('SWINGS NEXT', x + 82, y + 139, 21, COL.yel, 'center');
+    UI.button(x + 8, y + 156, 149, 25, 'TO THE BENCH', () => moveRosterToBench(i), { px: 19, color: COL.ora, off: st.roster.length < 2 || st.bench.length >= BENCH_MOST, who: id });
   }
   small('ON THE BENCH, WHERE THEY REST TWICE AS FAST', 38, 262, 17, COL.ora);
   for (let i = 0; i < BENCH_MOST; i++) {
@@ -142,7 +142,7 @@ function drawBench() {
     rect(x, y, 222, 92, id ? 'rgba(255,152,0,.07)' : 'rgba(255,255,255,.03)', 8, id ? COL.ora : COL.line, 1.5);
     if (!id) { small('empty', x + 111, y + 46, 18, '#7d7396', 'center'); continue; }
     drawFaceOf(id, x + 8, y + 8, 46); small(who.name, x + 62, y + 15, 18, '#fff'); bars(st.teamStats[id], x + 62, y + 34, 150);
-    UI.button(x + 8, y + 62, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST }); UI.button(x + 114, y + 62, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red });
+    UI.button(x + 8, y + 62, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST, who: id }); UI.button(x + 114, y + 62, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red, who: id });
   }
   smallWrap(benchTalk(), W / 2, 478, 17, 670, COL.gold, 'center', 2); backButton();
 }

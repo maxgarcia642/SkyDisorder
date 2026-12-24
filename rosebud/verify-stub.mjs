@@ -313,7 +313,7 @@ check('the keyboard alone works every page: TAB reaches each thing that can be p
   let moved = false;                                                                                  // the bench had no keys at all: somebody has to be sent to it
   for (let i = 0; i < 12 && !moved; i++) { team(); st.screen = 'bench'; UI.mark = null; probe.drawScreen(); for (let k = 0; k <= i; k++) UI.tab(1); probe.drawScreen(); UI.key('Enter'); moved = st.bench.length === 1; }
   if (!moved) throw new Error('nobody can be sent to the bench with the keyboard');
-  probe.drawScreen(); const after = UI.marked(), m = UI.mark; if (after && (after.x !== m.x || after.y !== m.y || after.w !== m.w || after.h !== m.h)) throw new Error('after a press the mark stands on another button');
+  probe.drawScreen(); if (UI.stops().some(b => b.who === st.roster[0])) throw new Error('somebody has to swing, and yet the page offers to send the last one away');
   st.screen = 'settings'; UI.mark = null; probe.drawScreen(); const was = st.caddy.name; UI.key('c'); if (st.caddy.name === was) throw new Error('the caddy cannot be changed with the keyboard');
   // In a cabinet SPACE and ENTER are the game's keys. A drill started with TAB and ENTER must not be stopped by them.
   st.screen = 'training'; st.trainingMini = null; UI.mark = null; probe.drawScreen(); UI.tab(1); probe.drawScreen(); UI.key('Enter');
@@ -328,6 +328,24 @@ check('the keyboard alone works every page: TAB reaches each thing that can be p
   // The warm-up before a tee shot: its score can be taken early with a key of its own.
   probe.startNewRun(1); probe.startWarmup(); if (st.screen !== 'pregate' || !st.pregateMini) throw new Error(`no warm-up: ${st.screen}`);
   probe.drawScreen(); UI.key('l'); if (st.screen !== 'playing' || st.pregateMini || !st.golf || !st.golf.warm) throw new Error('L does not lock the warm-up in');
+  UI.mark = null; st.screen = 'menu';
+});
+check('a second ENTER never hires, benches or lets go the next one who moved up to that place, and TAB goes on from there', () => {
+  const { st, UI } = probe, ids = Object.keys(probe.ARCHETYPE_STATS), people = () => JSON.stringify([st.money, st.roster, st.bench, (st.jobOffers || []).map(o => o.id)]);
+  const open = (page, team) => { probe.startNewRun(1); st.money = 1e6; st.roster = ids.slice(0, team); st.bench = ids.slice(4, 7); for (const id of [...st.roster, ...st.bench]) st.teamStats[id] = { stamina: 100, morale: 75, loyalty: 50 }; st.screen = page; UI.mark = null; probe.drawScreen(); };
+  for (const [page, team, own] of [['jobfair', 4, 2], ['bench', 4, 1], ['bench', 3, 1]]) {                 // own: OTHERS and BACK, BACK. With three on the team there is room to ACTIVATE
+    open(page, team); const n = UI.stops().length, nobody = UI.stops().filter(b => !b.who).length;
+    if (nobody !== own) throw new Error(`${page}: ${nobody - own} buttons about a person do not say about whom`);
+    for (let i = 0; i < n; i++) {
+      open(page, team); for (let k = 0; k <= i; k++) UI.tab(1);
+      if (!UI.marked().who) continue;
+      const before = people(); UI.key('Enter'); const once = people(); if (once === before) throw new Error(`${page}, stop ${i}: ENTER does nothing`);
+      probe.drawScreen(); UI.key('Enter'); if (people() !== once) throw new Error(`${page}, stop ${i}: the second ENTER pressed for somebody else`);
+      const at = () => UI.stops().indexOf(UI.marked()), next = Math.min(i, UI.stops().length - 1), kept = UI.mark;
+      UI.tab(1); if (at() !== next) throw new Error(`${page}, stop ${i}: TAB goes on at ${at()}, not at ${next}`);
+      UI.mark = kept; UI.tab(-1); if (at() !== (next || UI.stops().length) - 1) throw new Error(`${page}, stop ${i}: SHIFT and TAB goes on at ${at()}`);
+    }
+  }
   UI.mark = null; st.screen = 'menu';
 });
 check('with CALM MOTION a holed ball throws half the paper and at most two rockets, never less than 0.8 s apart', () => {
