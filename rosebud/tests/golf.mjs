@@ -76,6 +76,33 @@ check('nobody is kept on a hole for ever: at par plus four the ball is picked up
   must(r.over && r.over.pickedUp && r.over.strokes === h.par + 4, `ended with ${r.over && r.over.strokes} strokes`);
 });
 
+check('a mulligan takes back the whole swing, a putt too; and after the last stroke allowed nothing is tapped in', () => {
+  const h = holes[0], spot = { x: h.pin.x, y: h.pin.y - 2 }, at = (strokes) => ({ ...spot, strokes, putts: 0, penalties: 0, shots: [] }); must(h.surfaceAt(spot.x, spot.y) === 'green', 'two metres short of the pin is not on the green');
+  const edge = { ...h, surfaceAt: (x, y) => (Math.hypot(x - h.pin.x, y - h.pin.y) > 3 ? 'ob' : h.surfaceAt(x, y)) };            // the same hole, out of bounds three metres from the pin
+  const r = new GolfRound.Round({ hole: edge, seed: 1, mods: { mulligans: 1 }, at: at(2) }); must(r.putting, 'on the green the putter is not in the hand');
+  r.aim += Math.PI; r.rangeNo = GolfFlight.PUTTS.length - 1; r.swing(0.5, 0); must(r.strokes === 3 && r.putts === 1, 'the putt was not counted'); finish(r);
+  must(r.strokes === 2 && r.putts === 0 && !r.shots.length && !r.mods.mulligans && !r.over, `after the mulligan: ${r.strokes} strokes, ${r.putts} putts, ${r.shots.length} shots`);
+  const close = (strokes) => {                                                                                                   // a putt that stops within the tap-in, with so many strokes played before it
+    const p = new GolfRound.Round({ hole: h, seed: 1, at: at(strokes) }); let power = 0;
+    for (let k = 0.2; k < 1.05 && !power; k += 0.01) { const { shot } = GolfRound.trace(p.spec(k)); if (!shot.holed && h.toPin(shot.x, shot.y) <= 0.5 && h.surfaceAt(shot.x, shot.y) === 'green') power = k; }
+    must(power, 'no putt stops next to the hole'); p.swing(power, 0); finish(p); return p.over;
+  };
+  const tapped = close(h.par + 2), last = close(h.par + 3);
+  must(tapped && !tapped.pickedUp && tapped.strokes === h.par + 4 && tapped.putts === 2, `with a stroke to spare: ${JSON.stringify(tapped)}`);
+  must(last && last.pickedUp && last.strokes === h.par + 4 && last.putts === 1, `after the last stroke: ${JSON.stringify(last)}`);
+});
+
+check('a rock stops a rolling ball; a ball that lies against it can be hit away from it, but not through it', () => {
+  const { Shot, FLAT } = GolfFlight, rock = { x: 0, y: 10, z: -0.15, r: 1.5, h: 1.2, solid: true }, hole = { ...FLAT, trees: [rock], treeTop: 1.05 }, clangs = (s) => s.events.filter(e => e.type === 'clang').length;
+  const free = new Shot({ hole: FLAT, from: { x: 0, y: 0 }, aim: 0, speed: 9 }).run(), roll = new Shot({ hole, from: { x: 0, y: 0 }, aim: 0, speed: 9 }).run();
+  must(free.y > rock.y + rock.r, `without the rock the ball only rolls ${free.y.toFixed(1)} m`); must(clangs(roll) === 1 && roll.y < rock.y - rock.r, `with the rock it stops at ${roll.y.toFixed(2)} m after ${clangs(roll)} clangs`);
+  const beside = { x: 0, y: rock.y - rock.r + 0.4 }, chip = (aim) => new Shot({ hole, from: beside, aim, speed: 30, up: 20, spin: 500 }).run();
+  const away = chip(Math.PI), into = chip(0);
+  must(!clangs(away) && away.y < -20, `away from the rock: ${clangs(away)} clangs, at ${away.y.toFixed(1)} m`); must(clangs(into) === 1 && into.y < beside.y, `into the rock: ${clangs(into)} clangs, at ${into.y.toFixed(1)} m`);
+  const putt = (aim) => new Shot({ hole, from: beside, aim, speed: 3 }).run();
+  must(!clangs(putt(Math.PI)) && putt(Math.PI).y < beside.y - 1, 'a ball rolled away from the rock was held by it'); must(putt(0).y < rock.y, 'a ball rolled into the rock from beside it went through');
+});
+
 check('a hole that was left can be taken up again where the ball lay', () => {
   const h = holes[4], a = new GolfRound.Round({ hole: h, seed: 9 }); a.swing(a.plan.power, 0); finish(a);
   const kept = JSON.parse(JSON.stringify(a.keep())), b = new GolfRound.Round({ hole: h, seed: 9, at: kept });

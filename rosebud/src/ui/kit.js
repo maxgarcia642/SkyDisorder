@@ -44,7 +44,13 @@ const UI = {
   hot(key, act) { UI.list.push({ x: -9, y: -9, w: 0, h: 0, act, key }); },
   hit(mx, my) { for (let i = UI.list.length - 1; i >= 0; i--) { const b = UI.list[i]; if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return b; } return null; },
   click(mx, my) { const b = UI.hit(mx, my); if (!b) return false; b.act(mx, my); return true; },
-  key(key) { const k = key.length === 1 ? key.toLowerCase() : key, b = UI.list.find(b => b.key && b.key.split('|').includes(k)); if (!b) return false; b.act(b.x + b.w / 2, b.y + b.h / 2); return true; },
+  key(key) { const k = key.length === 1 ? key.toLowerCase() : key, b = ((k === 'Enter' || k === ' ') && UI.marked()) || UI.list.find(b => b.key && b.key.split('|').includes(k)); if (!b) return false; b.act(b.x + b.w / 2, b.y + b.h / 2); return true; },
+  // For the keyboard alone: TAB walks over everything on a page that can be pressed, ENTER or SPACE presses what is marked. The mouse takes the mark away.
+  mark: null,                                             // { where, i }
+  where() { return st.screen + (st.ledgerOverlayOpen ? ' ledger' : ''); },
+  marked() { const m = UI.mark, all = UI.list.filter(b => b.w > 0); return m && m.where === UI.where() && all.length ? all[Math.min(m.i, all.length - 1)] : null; },
+  tab(by) { const all = UI.list.filter(b => b.w > 0), m = UI.mark, on = m && m.where === UI.where(); if (!all.length) return false; UI.mark = { where: UI.where(), i: on ? (Math.min(m.i, all.length - 1) + by + all.length) % all.length : by > 0 ? 0 : all.length - 1 }; return true; },
+  ring() { const b = UI.marked(); if (!b) return; X.save(); X.globalAlpha = 1; rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 'rgba(0,0,0,0)', 9, '#ffffff', 3); X.restore(); },
 };
 
 // ── whole pages ──────────────────────────────────────────────────────────────────────────
@@ -61,15 +67,22 @@ function sheet(title, color = COL.yel, x = 40, y = 30, wide = W - 80) {
 function backButton(act = () => { playClick(); transitionTo('menu'); }, label = 'BACK') { UI.button(W / 2 - 90, 502, 180, 32, label, act, { px: 23, key: 'Escape', color: COL.mute }); }
 
 // ── messages ─────────────────────────────────────────────────────────────────────────────
-const BAND = { queue: [], now: null, t: 0, rest: 0, caught: null, down: 0 };                                               // down: how far down it reaches at the moment
-const PICTOGRAMS = /[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu;
-/** Put a line into the band. who: whose picture stands beside it. */
+const BAND = { queue: [], now: null, t: 0, rest: 0, caught: null, down: 0, box: null, log: [] };                           // down: how far down it reaches at the moment; box: where it stands, for a tap; log: what was said, to be read again
+const PICTOGRAMS = /[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, SAID_MOST = 80, BRIEF = { lines: 2, life: 5, slowLife: 8 };
+/** Put a line into the band. who: whose picture stands beside it. Whatever is said can be read again under SETTINGS, WHAT WAS SAID. */
 function sayLine(text, color = COL.white, { who = null, life = 0 } = {}) {
   text = text.replace(PICTOGRAMS, '').trim(); if (!text) return;
   if (BAND.caught) { BAND.caught.push({ text, color, who }); return; }
   if (BAND.now?.text === text || BAND.queue.some(q => q.text === text)) return;
-  BAND.queue.push({ text, color, who, at: st.time, life: life || clamp(1.6 + text.length * 0.045, 2.4, 12) }); if (BAND.queue.length > 5) BAND.queue.shift();
+  if (BAND.log[BAND.log.length - 1]?.text !== text) { BAND.log.push({ text, color, who }); if (BAND.log.length > SAID_MOST) BAND.log.shift(); }
+  BAND.queue.push({ text, color, who, at: st.time, life: (life || clamp(1.6 + text.length * 0.045, 2.4, 12)) * (st.settings.slowText ? 2 : 1) }); if (BAND.queue.length > 5) BAND.queue.shift();
 }
+/** Over a ball in the air a line is short: two lines, five seconds, and a tap puts it away. The rest of it stands in the log. */
+const bandBrief = () => st.screen === 'playing' && Golf.stage === 'play';
+/** How long the line that is up may stay. */
+function bandLife() { const m = BAND.now; return bandBrief() ? Math.min(st.settings.slowText ? BRIEF.slowLife : BRIEF.life, m.life) : BAND.queue.length && st.screen !== 'playing' ? Math.min(1.1, m.life) : m.life; }
+/** A tap on the line that is up puts it away. → true when there was one under this spot */
+function dismissLine(mx, my) { const b = BAND.box; if (!BAND.now || !b || mx < b.x || mx > b.x + b.w || my < b.y || my > b.y + b.h) return false; BAND.now = BAND.box = null; BAND.rest = 0.3; return true; }
 /** Run something and get its messages as a list instead of on the screen. */
 function catchLines(run) { const old = BAND.caught; BAND.caught = []; try { run(); return BAND.caught; } finally { BAND.caught = old; } }
 function clearLines() { BAND.queue.length = 0; BAND.now = null; }
@@ -77,8 +90,8 @@ function updateBand(dt) {
   const course = st.screen === 'playing', quiet = course ? Golf.quiet : !!activeMini();
   if (BAND.now) {
     if (quiet && BAND.t < 1) BAND.queue.unshift(BAND.now);                                                               // hardly anybody can have read it: later again
-    BAND.t += dt; const life = BAND.queue.length && !course ? Math.min(1.1, BAND.now.life) : BAND.now.life;                 // on a page the newest word matters most
-    if (BAND.t > life || quiet) { BAND.now = null; BAND.rest = course ? 1.6 : 0.1; } return;
+    BAND.t += dt;                                                                                                        // on a page the newest word matters most
+    if (BAND.t > bandLife() || quiet) { BAND.now = null; BAND.rest = course ? 1.6 : 0.1; } return;
   }
   BAND.rest -= dt; if (quiet || BAND.rest > 0) return;
   while (BAND.queue.length && st.time - BAND.queue[0].at > 14) BAND.queue.shift();
@@ -88,13 +101,18 @@ function updateBand(dt) {
 function bandPlace() {
   if (st.screen === 'arcade' && st.arcadePhase === 'result') return { x: 95, y: 484, w: 560, most: 3 };
   if (st.screen !== 'playing') return { x: 95, y: 12, w: 560, most: 5 };
-  return Golf.stage === 'card' ? { x: 372, y: 62, w: 366, most: 9 } : Golf.stage === 'offer' ? { x: 95, y: 5, w: 560, most: 3 } : { x: 134, y: 78, w: 468, most: 5 };
+  return Golf.stage === 'card' ? { x: 372, y: 62, w: 366, most: 9 } : Golf.stage === 'offer' ? { x: 95, y: 5, w: 560, most: 3 } : { x: 134, y: 78, w: 468, most: Golf.stage === 'play' ? BRIEF.lines : 5 };
+}
+/** The lines of a text as the band shows them: smaller letters before anything is cut, and three dots where something was. → { px, lines } */
+function bandLines(text, room, most) {
+  const wide = (px) => Math.max(6, Math.floor(room / (px * readWide))); let px = 20, lines = wrapLines(text, wide(px)); if (lines.length > Math.min(3, most)) { px = 18; lines = wrapLines(text, wide(px)); }
+  if (lines.length > most) { lines = lines.slice(0, most); lines[most - 1] = lines[most - 1].slice(0, wide(px) - 2).replace(/[\s.,;:!?…-]+$/, '') + ' …'; }
+  return { px, lines };
 }
 function drawBand() {
-  const m = BAND.now; BAND.down = 0; if (!m || st.screen === 'paused') return;
-  const at = bandPlace(), face = m.who && getPortrait(m.who), pic = face && face.complete && face.naturalWidth, room = at.w - 28 - (pic ? 44 : 0);
-  let px = 20, lines = wrapLines(m.text, Math.floor(room / (px * readWide))); if (lines.length > 3) { px = 18; lines = wrapLines(m.text, Math.floor(room / (px * readWide))).slice(0, at.most); }
-  const step = px * 0.95, h = Math.max(pic ? 52 : 0, lines.length * step + 16), slide = Math.min(1, BAND.t * 6, (m.life - BAND.t) * 6), y = at.y - (1 - slide) * 14; BAND.down = at.y + h;
+  const m = BAND.now; BAND.down = 0; BAND.box = null; if (!m || st.screen === 'paused') return;
+  const at = bandPlace(), face = m.who && getPortrait(m.who), pic = face && face.complete && face.naturalWidth, room = at.w - 28 - (pic ? 44 : 0), { px, lines } = bandLines(m.text, room, at.most);
+  const step = px * 0.95, h = Math.max(pic ? 52 : 0, lines.length * step + 16), slide = Math.min(1, BAND.t * 6, (bandLife() - BAND.t) * 6), y = at.y - (1 - slide) * 14; BAND.down = at.y + h; BAND.box = { x: at.x, y: at.y - 14, w: at.w, h: h + 14 };
   X.save(); X.globalAlpha = clamp(slide, 0, 1); plate(at.x, y, at.w, h, m.color, 'rgba(14,8,30,.94)'); if (pic) X.drawImage(face, at.x + 6, y + (h - 40) / 2, 40, 40);
   lines.forEach((line, i) => small(line, at.x + (pic ? 54 : at.w / 2), y + h / 2 + (i - (lines.length - 1) / 2) * step, px, m.color, pic ? 'left' : 'center')); X.restore();
 }

@@ -83,7 +83,7 @@ const WORLDS = [
   },
   {
     id: 7,
-    name: 'Sand Hill Hunger Games',
+    name: 'The Term-Sheet Coliseum',
     tag: 'Pre-IPO',
     fundingReq: 6,
     holes: 5,

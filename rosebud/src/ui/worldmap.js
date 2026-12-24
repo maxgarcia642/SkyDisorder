@@ -5,7 +5,7 @@ function worldNeeds(id) {
   const world = WORLDS.find(w => w.id === id), need = WORLD_REQUIREMENTS[id] || WORLD_REQUIREMENTS[1], before = WORLDS.find(w => w.id === id - 1), list = [];
   if (before && (st.worldProgress[before.id] || 0) < before.holes) list.push({ text: `clear World ${before.id}`, ok: false });
   if (world.fundingReq) list.push({ text: FUNDING_ROUNDS[world.fundingReq], ok: st.funding >= world.fundingReq });
-  for (const [key, name] of [['reputation', 'rep'], ['hype', 'hype'], ['compliance', 'comp']]) if (need[name]) list.push({ text: `${name} ${need[name]}`, ok: st[key] >= need[name] });
+  for (const [key, asked, name] of [['reputation', 'rep', 'rep'], ['hype', 'hype', 'hype'], ['compliance', 'compliance', 'comp']]) if (need[asked]) list.push({ text: `${name} ${need[asked]}`, ok: st[key] >= need[asked] });
   if (need.quarter > 1) list.push({ text: `Q${need.quarter}`, ok: st.quarter >= need.quarter });
   return list;
 }

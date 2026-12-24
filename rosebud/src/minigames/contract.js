@@ -51,7 +51,7 @@ const MINIGAME_LABELS = {
   ttt:         'Stealth Founder Vibe Check',
   twentyforty: 'Fractional Token Merger',
   // Variants (GP-8)
-  tax_shelter_tetris: 'Tax Shelter Tetris',
+  tax_shelter_tetris: 'Tax Shelter Stacker',
   stealth_mode:        'Stealth Mode Memory',
   pivot_roulette:      'Pivot Roulette',
   // Legacy labels for backward compat

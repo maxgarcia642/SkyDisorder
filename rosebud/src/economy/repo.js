@@ -31,10 +31,12 @@ FILE_INPUT.addEventListener('change', evt => {
   const files = Array.from(evt.target.files || []).filter(f => !/(^|\/)(node_modules|\.git)\//.test(f.webkitRelativePath) && f.size < 1024 * 1024); FILE_INPUT.value = '';
   if (!files.length) { sayLine('No usable files in there', COL.red); playFail(); return; }
   const repo = analyzeRepo(files), found = generateRepoEntities(repo), d = st.discovered;
-  // The same folder again replaces what it made the first time.
-  const add = (list, items, same) => { for (const item of items) { const i = list.findIndex(old => same(old, item)); if (i >= 0) list[i] = item; else list.push(item); } }, byName = (a, b) => a.name === b.name, byId = (a, b) => a.id === b.id;
+  // The same folder again replaces what it made the first time. Its people stay who they are: somebody may have hired them, and nobody gets better ones by asking twice.
+  const add = (list, items, same) => { for (const item of items) { const i = list.findIndex(old => same(old, item)); if (i >= 0) list[i] = item; else list.push(item); } }, byName = (a, b) => a.name === b.name;
   add(st.uploadedRepos, [repo], byName); st.uploadedRepos = st.uploadedRepos.slice(-12);
-  add(d.sponsors, found.sponsors, byName); add(d.competitors, found.competitors, byName); add(d.hires, found.hires, byId); add(st.sponsors, found.sponsors, byName); add(st.competitors, found.competitors, byName); registerRepoHires(found.hires);
+  add(d.sponsors, found.sponsors, byName); add(d.competitors, found.competitors, byName); add(st.sponsors, found.sponsors, byName); add(st.competitors, found.competitors, byName);
+  for (const h of found.hires) if (!d.hires.some(old => old.id === h.id)) d.hires.push(h);
+  registerRepoHires(d.hires);
   sayLine(`${repo.name}: ${found.sponsors.length} sponsors, ${found.competitors.length} rivals and ${found.hires.length} people found`, COL.gold); playSuccess(); saveMeta(); refreshJobOffers();
 });
 

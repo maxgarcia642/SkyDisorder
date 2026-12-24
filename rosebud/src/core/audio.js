@@ -1,19 +1,8 @@
 // SkyDisorder — Sound: one shared context, the effects and the court minstrel's tune.
 
 
-// Fix #1 — AudioContext resume on first gesture
-let audioCtx = null;
-let audioUnlocked = false;
-
-function ensureAudioCtx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  audioUnlocked = true;
-}
-['pointerdown','keydown','touchstart'].forEach(ev =>
-  window.addEventListener(ev, ensureAudioCtx, { once: true, passive: true })
-);
-
+// One context for everything. It wakes on the first press: ensureAudio() below is called by every click, tap and key.
+// (A second context used to be opened here on the first press. Nothing ever played through it.)
 const AC = (() => {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -106,6 +95,7 @@ function musicNote(freq, when, dur, type, vol) {
 function musicTick() {
   if (!AC) return;
   if (!st.settings.music) { MUSIC.nextTime = AC.currentTime; return; } // stay in sync while muted
+  if (MUSIC.nextTime < AC.currentTime - 0.05) MUSIC.nextTime = AC.currentTime + 0.02;   // the timer was late (a long task, a tab in the background): go on from now, not with every missed note at once
   const lookahead = 0.45;
   while (MUSIC.nextTime < AC.currentTime + lookahead) {
     const stepDur = 0.22; // ~136bpm eighths
@@ -128,3 +118,14 @@ function startMusic() {
   MUSIC.nextTime = AC.currentTime + 0.1;
   MUSIC.timer = setInterval(musicTick, 120);
 }
+
+// A page that cannot be seen is silent: the game stands still there, and the tune went on without it.
+let hushed = false;
+/** hidden: the page went out of sight; otherwise it is back. → what was done: 'hushed', 'woken' or '' */
+function hushAudio(hidden) {
+  if (!AC) return '';
+  const quietly = (p) => { if (p && p.catch) p.catch(() => {}); };
+  if (hidden) { if (AC.state !== 'running' || !AC.suspend) return ''; hushed = true; quietly(AC.suspend()); return 'hushed'; }
+  if (!hushed) return ''; hushed = false; quietly(AC.resume()); MUSIC.nextTime = AC.currentTime + 0.1; return 'woken';
+}
+document.addEventListener('visibilitychange', () => hushAudio(document.hidden));

@@ -4,17 +4,41 @@ const TOGGLES = [
   ['music', 'MUSIC', 'The Quillhaven Court Minstrel, hummed live'],
   ['sfx', 'SOUNDS', 'Clubs, crowds and paperwork'],
   ['steady', 'STEADY SWING', 'One press sets the power, the ball flies straight'],
-  ['calm', 'CALM MOTION', 'No shaking, no fly-over, fewer particles'],
+  ['calm', 'CALM MOTION', 'No shaking, no fly-over, no blinking, fewer particles'],
+  ['slowText', 'SLOW READING', 'Every line stays up twice as long'],
 ];
 function drawSettings() {
   sheet('SETTINGS', COL.cyan, 100, 22, W - 200);
   TOGGLES.forEach(([key, name, what], i) => {
-    const y = 76 + i * 48, on = !!st.settings[key]; small(name, 126, y + 10, 24, '#fff'); small(what, 126, y + 30, 19, COL.mute);
-    UI.button(544, y + 2, 80, 34, on ? 'ON' : 'OFF', () => { st.settings[key] = !on; saveMeta(); playClick(); }, { on, color: on ? COL.grn : COL.mute, px: 24, key: String(i + 1) });
+    const y = 64 + i * 42, on = !!st.settings[key]; small(name, 126, y + 10, 24, '#fff'); small(what, 126, y + 29, 19, COL.mute);
+    UI.button(544, y + 2, 80, 32, on ? 'ON' : 'OFF', () => { st.settings[key] = !on; saveMeta(); playClick(); }, { on, color: on ? COL.grn : COL.mute, px: 24, key: String(i + 1) });
   });
-  small('THY CADDY', 126, 284, 24, COL.gold); small('talks while the ball is in the air', 624, 284, 19, COL.mute, 'right');
-  CADDIES.forEach((c, i) => UI.button(126 + (i % 3) * 169, 302 + Math.floor(i / 3) * 42, 160, 34, c.name, () => { st.caddy = c; playClick(); saveRun(); }, { on: st.caddy.name === c.name, color: COL.gold, px: 21 }));
-  smallWrap(`"${getCurrentCaddyTip()}"`, W / 2, 412, 21, 480, '#d6c79a', 'center', 2); backButton(undefined, 'DONE');
+  const pick = (c) => { st.caddy = c; playClick(); saveRun(); }, mine = CADDIES.findIndex(c => c.name === st.caddy.name);
+  small('THY CADDY', 126, 290, 24, COL.gold); small('talks while the ball is in the air. C: the next one', 624, 290, 19, COL.mute, 'right'); UI.hot('c', () => pick(CADDIES[(mine + 1) % CADDIES.length]));
+  CADDIES.forEach((c, i) => UI.button(126 + (i % 3) * 169, 306 + Math.floor(i / 3) * 38, 160, 32, c.name, () => pick(c), { on: i === mine, color: COL.gold, px: 21 }));
+  smallWrap(`"${getCurrentCaddyTip()}"`, W / 2, 398, 21, 480, '#d6c79a', 'center', 2);
+  UI.button(126, 440, 220, 32, 'WHAT WAS SAID', () => { st.saidScroll = 0; playClick(); transitionTo('said'); }, { px: 21, color: COL.cyan, key: 'h' });
+  if (UNSAVED.size) smallWrap('NOT SAVED: this browser\'s storage is full or blocked.', 490, 448, 18, 260, COL.red, 'center', 2); else small(`${BAND.log.length} line${BAND.log.length === 1 ? '' : 's'} to read again`, 624, 456, 19, COL.mute, 'right');
+  backButton(undefined, 'DONE');
+}
+
+// ── what was said ────────────────────────────────────────────────────────────────────────
+/** Every line the band has shown, the newest on top, to be read in peace. → { list: [{ line, lines, y, h }], most: how far it scrolls } */
+function saidPage() {
+  let y = 8; const { w, px, step } = NOTES;
+  const list = BAND.log.slice().reverse().map(line => { const lines = wrapLines(line.text, Math.floor((w - 74) / (px * readWide))), at = { line, lines, y, h: 14 + lines.length * step }; y += at.h + 6; return at; });
+  return { list, most: Math.max(0, y - NOTES.h) };
+}
+function scrollSaid(by) { st.saidScroll = clamp((st.saidScroll || 0) + by, 0, saidPage().most); }
+function drawSaid() {
+  const { list, most } = saidPage(), { x, y, w, h, px, step } = NOTES, by = st.saidScroll = clamp(st.saidScroll || 0, 0, most);
+  page('WHAT WAS SAID', COL.cyan, `${list.length} line${list.length === 1 ? '' : 's'}`, 'newest first');
+  small('Every line the game has shown since it was opened, whole.', W / 2, 64, 19, COL.mute, 'center'); plate(x, y, w, h, COL.cyan, 'rgba(10,14,26,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
+  for (const at of list) { const top = y + at.y - by; if (top + at.h < y || top > y + h) continue; rect(x + 10, top, w - 40, at.h, 'rgba(255,255,255,.045)', 6); at.lines.forEach((text, i) => small(text, x + 24, top + 7 + step / 2 + i * step, px, at.line.color)); }
+  X.restore(); if (!list.length) small('Nothing has been said yet.', W / 2, 280, 26, COL.pale, 'center');
+  if (most > 0) { const long = Math.max(30, h * h / (most + h)); rect(x + w - 20, y + 8, 7, h - 16, 'rgba(255,255,255,.1)', 3); rect(x + w - 20, y + 8 + (h - 16 - long) * by / most, 7, long, COL.cyan, 3); }
+  UI.button(34, 502, 90, 32, 'UP', () => { scrollSaid(-220); playClick(); }, { px: 21, off: by <= 0, color: COL.cyan }); UI.button(132, 502, 90, 32, 'DOWN', () => { scrollSaid(220); playClick(); }, { px: 21, off: by >= most, color: COL.cyan });
+  backButton(() => { playClick(); transitionTo('settings'); });
 }
 
 const RANK_COLORS = ['#ffd54a', '#d6dde8', '#e0a070'];

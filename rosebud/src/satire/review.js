@@ -219,7 +219,7 @@ const QUARTERLY_TEMPLATES = [
   },
   {
     id: 'qr_native_03',
-    karenLine: "Goodwife Henrietta says your swing looks like someone trying to assemble IKEA furniture in the dark. It was not meant as a compliment.",
+    karenLine: "Goodwife Henrietta says your swing looks like someone trying to assemble flat-pack furniture in the dark. It was not meant as a compliment.",
     metricRoast: [ "Kinetic coherence: shattered.", "Local respect: none." ],
     standingMap: { NativeHollows: -3, Vastcart: 2 }
   },

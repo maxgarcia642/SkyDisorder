@@ -188,13 +188,13 @@ const GolfRound = (() => {
       const shot = { from, to: end, club: fly.club.id, word: fly.word, lie, carry: s.carry, total: s.travelled, left: hole.toPin(s.x, s.y), before }; this.shots.push(shot); this.fly = null; this.phase = 'rest'; this.wait = 1.1;
       if (s.holed) { this.ball = { ...end, lie: 'green' }; return this.finish(); }
       if (lie === 'water' || lie === 'ob') {
-        if (this.mods.mulligans > 0) { this.mods.mulligans--; this.strokes--; this.shots.pop(); this.wait = 1.6; this.say('mulligan', shot); return; }
+        if (this.mods.mulligans > 0) { this.mods.mulligans--; this.strokes--; if (fly.club.putter) this.putts--; this.shots.pop(); this.wait = 1.6; this.say('mulligan', shot); return; }
         this.strokes++; this.penalties++; shot.penalty = true; this.wait = 1.8;
         if (lie === 'water') { const p = this.dropPoint(fly.path, from); this.ball = { ...p, lie: hole.surfaceAt(p.x, p.y) }; }                          // out of bounds: play it again from the same place
         this.say(lie, shot);
       } else {
         this.ball = { ...end, lie };
-        if (lie === 'green' && shot.left <= TAP_IN) { this.strokes++; this.putts++; this.say('tapin', shot); return this.finish(); }
+        if (lie === 'green' && shot.left <= TAP_IN && this.strokes < this.most) { this.strokes++; this.putts++; this.say('tapin', shot); return this.finish(); }      // after the last stroke allowed there is none left to tap it in with
         this.say('rest', shot);
       }
       if (this.strokes >= this.most) { this.strokes = this.most; this.finish(true); }

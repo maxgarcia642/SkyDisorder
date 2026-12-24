@@ -26,6 +26,14 @@ function createWatchMatch() {
     commentary: 'Place thy bet. The house always wins. The house is a committee.',
   };
 }
+/** A match out of a save, if it is one that can be gone on with; otherwise none. */
+function soundWatch(w) {
+  const num = Number.isFinite, whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi, sum = (v) => num(v) && v >= 0;
+  const team = (t) => !!t && typeof t.name === 'string' && whole(t.score, 0, 2) && Array.isArray(t.ids) && t.ids.length === 4 && t.ids.every(id => LOOKS[id] && ARCHETYPE_STATS[id]);
+  const lands = (l) => (l === null ? w.act === 0 : Array.isArray(l) && l.length === 2 && l.every(p => p && num(p.far) && num(p.x)));
+  return w && typeof w === 'object' && team(w.teamA) && team(w.teamB) && ['betting', 'sim', 'result'].includes(w.phase) && whole(w.hole, 1, 3) && whole(w.act, 0, 2) && num(w.t) && sum(w.bet) && sum(w.pays)
+    && [null, 'A', 'B'].includes(w.betOn) && lands(w.lands) && typeof w.commentary === 'string' ? w : null;
+}
 /** What a bet on a side brings back: the fair odds from the teams' skill, less six percent for the Committee. */
 function watchPays(side) {
   const { teamA, teamB } = st.watch, d = teamStrength(teamA.ids) - teamStrength(teamB.ids), n = WATCH.luck, tail = Math.max(0, n - Math.abs(d)) ** 2 / (2 * n * n), hole = d >= 0 ? 1 - tail : tail, match = hole * hole * (3 - 2 * hole);

@@ -70,7 +70,7 @@ const PIVOT_OPTIONS = [
   {
     id: 'crypto_revival',
     name: 'Web3 Re-Pivoter',
-    desc: 'Return to the blockchain. The tokens are sad but the investors are still trapped in the discord.',
+    desc: 'Return to the blockchain. The tokens are sad but the investors are still trapped in the group chat.',
     effect: s => {
       s.money += 800;
       s.reputation = clamp(s.reputation - 20, 0, 100);

@@ -1,7 +1,16 @@
 // SkyDisorder — Saving and loading a run.
 
+/** What the browser would not keep: a private window, or storage that is full. The game goes on unsaved, and says so: once in a line, and on the pause and the settings for as long as it lasts. */
+const UNSAVED = new Set();
+let unsavedTold = false;
+/** → true when the browser has kept it */
 function safeSet(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* private window or full: the game goes on unsaved */ }
+  try { localStorage.setItem(key, JSON.stringify(value)); UNSAVED.delete(key); return true; }
+  catch (err) {
+    UNSAVED.add(key);
+    if (!unsavedTold && typeof sayLine === 'function') { unsavedTold = true; sayLine('Could not save: this browser\'s storage is full or blocked. The run lasts until the tab is closed.', COL.red, { life: 7 }); }
+    return false;
+  }
 }
 function safeGet(key) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (err) { return null; }
@@ -20,6 +29,7 @@ const RUN_FIELDS = [
   // since 5
   'golf', 'parked', 'toPar', 'card', 'waterHits', 'sandHits', 'storyLog', 'totalStrokes', 'totalMoneyEarned', 'totalScoreEarned',
   'everTookDebt', 'strategyAt', 'oncePerHole', 'wentPublic', 'lastPitch', 'lastLetter',
+  'watch',                                                // a bet that is placed is paid for: its match has to come back with it
 ];
 /** The faction names of saves before the eleven keys were frozen. */
 const OLD_FACTIONS = {
@@ -62,7 +72,7 @@ function loadRun() {
   const fresh = getFreshState(), list = (v) => (Array.isArray(v) ? v : []);
   const same = (a, b) => b === null || (a !== null && typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && !Number.isNaN(a));
   for (const key of RUN_FIELDS) if (key !== 'ledger' && key !== 'ledgerCrisisActive' && save[key] !== undefined && same(save[key], fresh[key])) st[key] = save[key];
-  st.wealth = Math.max(meta.wealth || 0, save.wealth || 0);
+  st.wealth = Math.max(meta.wealth || 0, save.wealth || 0); st.watch = soundWatch(st.watch);
 
   const kept = save.ledger || {};
   st.ledger = {}; st.ledgerCrisisActive = {};

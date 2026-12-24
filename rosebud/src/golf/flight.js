@@ -109,9 +109,20 @@ const GolfFlight = (() => {
         const up = (this.z - t.z) / t.h, d = Math.sqrt(dx * dx + dy * dy), wide = up < 0 || up > 1 ? 0 : t.solid ? t.r : up < 0.22 ? 0.3 : t.r * Math.sin(Math.PI * clamp((up - 0.22) / 0.78 * 0.85 + 0.15, 0, 1));
         if (d > wide) continue;
         this.hit.add(t);
+        if (t.solid && this.t < 0.01 && this.vx * dx + this.vy * dy >= 0) continue;                    // a ball that lay against a rock is hit away from it
         const side = Math.sign(this.vx * dy - this.vy * dx) || 1, turn = side * 0.5 * (d / (t.r || 1)), slow = t.solid ? -0.3 : 0.3, c = Math.cos(turn), s = Math.sin(turn);
         [this.vx, this.vy] = [(this.vx * c - this.vy * s) * slow, (this.vx * s + this.vy * c) * slow]; this.vz *= 0.3; this.spin *= 0.2;
         this.say(t.solid ? 'clang' : 'tree', { tree: t });
+      }
+    }
+    /** A rolling ball does not go through a rock either: it comes back off it with a third of the speed it went in with, once a rock. */
+    _rocks() {
+      const { trees, treeRows } = this.hole, near = treeRows ? treeRows[Math.floor(this.y / 8) + 8] : trees; if (!near) return;
+      for (const t of near) {
+        if (!t.solid || this.hit.has(t)) continue;
+        const dx = this.x - t.x, dy = this.y - t.y, d = Math.sqrt(dx * dx + dy * dy), into = d ? (this.vx * dx + this.vy * dy) / d : 0;
+        if (d > t.r || into >= 0) continue;                                  // not there, or on its way out already
+        this.hit.add(t); this.vx -= 1.3 * into * dx / d; this.vy -= 1.3 * into * dy / d; this.say('clang', { tree: t });
       }
     }
     _land() {
@@ -151,7 +162,7 @@ const GolfFlight = (() => {
       const ax = -ROLL_INERTIA * G * gx - (v > 1e-6 ? slow * this.vx / v : 0), ay = -ROLL_INERTIA * G * gy - (v > 1e-6 ? slow * this.vy / v : 0);
       const nvx = this.vx + ax * dt, nvy = this.vy + ay * dt;
       if (nvx * this.vx + nvy * this.vy < 0 && tilt <= slow) return this.finish();                          // friction stops a ball, it never turns it round
-      this.vx = nvx; this.vy = nvy; this.x += this.vx * dt; this.y += this.vy * dt; this.z = this.hole.heightAt(this.x, this.y);
+      this.vx = nvx; this.vy = nvy; this.x += this.vx * dt; this.y += this.vy * dt; this.z = this.hole.heightAt(this.x, this.y); this._rocks();
       const cup = this._nearCup();
       if (cup < CUP_RADIUS) {
         if (v < CUP_SPEED) return this._drop('roll');

@@ -49,12 +49,13 @@ class AudioNodeStub {
   connect() {} start() {} stop() {}
 }
 class AudioContextStub {
-  constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+  constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; this.made = 0; }
   createGain() { return new AudioNodeStub(); }
-  createOscillator() { return new AudioNodeStub(); }
+  createOscillator() { this.made++; return new AudioNodeStub(); }
   createBuffer(channels, length) { return { getChannelData: () => new Float32Array(length), copyToChannel: noop }; }
   createBufferSource() { return Object.assign(new AudioNodeStub(), { playbackRate: { value: 1 } }); }
-  resume() { return Promise.resolve(); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  suspend() { this.state = 'suspended'; return Promise.resolve(); }
 }
 
 const store = {};
@@ -101,7 +102,9 @@ try {
 const probe = vm.runInContext(`({
   st, POWERUPS, ARCADE_GAME_IDS, getMenuItems, refreshJobOffers, startNewRun, drawScreen, updateAll,
   createWatchMatch, placeWatchBet, updateWatch, watchBall, WATCH, createMinigameInstance, onMinigameResolve, finishReview, MINI_WINDOW, scoreToPerformance, perfToScalar,
-  footnotePage, scrollFootnotes, ARCHITECT_FOOTNOTES, NOTES, musicTick, startMusic, saveRun, loadRun, getFreshState, UI, Golf, W, H
+  footnotePage, scrollFootnotes, ARCHITECT_FOOTNOTES, NOTES, musicTick, startMusic, saveRun, loadRun, getFreshState, UI, Golf, W, H,
+  changesOf, applyChoice, FACTIONS, loadMeta, META_KEY, resolvePostHole, soundWatch, startArcade, leaveArcadeGame,
+  BAND, sayLine, clearLines, bandLife, dismissLine, saidPage, UNSAVED, saveMeta, AC, MUSIC, hushAudio, ARCHETYPE_STATS
 })`, context);
 
 const results = [];
@@ -153,7 +156,7 @@ check('watch balls stay inside the field, and a match ends', () => {
 });
 check('every menu screen draws, and every button lies on the canvas', () => {
   const { st, UI, W, H } = probe;
-  for (const s of ['menu', 'worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'repo', 'shop', 'settings', 'leaderboard', 'credits', 'footnotes']) {
+  for (const s of ['menu', 'worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'repo', 'shop', 'settings', 'said', 'leaderboard', 'credits', 'footnotes']) {
     st.screen = s; probe.drawScreen();
     const out = UI.list.filter(b => b.w > 0 && (b.x < 0 || b.y < 0 || b.x + b.w > W || b.y + b.h > H));
     if (out.length) throw new Error(`${s}: ${out.length} buttons reach over the edge`);
@@ -175,8 +178,32 @@ check('all 12 games report { engineId, variantId, performance, score }', () => {
     }
     if (!mini.isDone()) throw new Error(`${id} never ends`);
     const end = probe.onMinigameResolve(mini);
-    if (!end.engineId || !end.performance || !(end.score >= 0 && end.score <= 100)) throw new Error(`${id}: ${JSON.stringify(end)}`);
+    if (!end.engineId || end.variantId !== id || !end.performance || !(end.score >= 0 && end.score <= 100)) throw new Error(`${id}: ${JSON.stringify(end)}`);
   }
+});
+check('every cabinet runs and draws in the arcade, with its bar of how far it is to a pass', () => {
+  const { st } = probe;
+  for (let i = 0; i < probe.ARCADE_GAME_IDS.length; i++) {
+    st.screen = 'arcade'; probe.startArcade(i);
+    for (let f = 0; f < 40; f++) { probe.updateAll(1 / 60); probe.drawScreen(); }
+    if (st.arcadePhase !== 'play' && st.arcadePhase !== 'result') throw new Error(`${probe.ARCADE_GAME_IDS[i]}: phase ${st.arcadePhase}`);
+    probe.leaveArcadeGame(); probe.drawScreen();
+  }
+  st.screen = 'menu';
+});
+check('a choice says what it will really change: nothing is promised past a floor or a ceiling', () => {
+  const { st } = probe, faction = Object.keys(st.ledger)[0], short = probe.FACTIONS[faction].short, keys = ['reputation', 'hype', 'burnRate', 'money'], was = keys.map(k => st[k]), stood = st.ledger[faction];
+  const choice = { effect: (s) => { s.reputation += 10; s.hype -= 5; s.burnRate -= 100; s.money += 500; }, standingMap: { [faction]: 20 } }, said = (list) => list.map(c => c.text).join(', ');
+  try {
+    Object.assign(st, { reputation: 97, hype: 50, burnRate: 150, money: 1000 }); st.ledger[faction] = 95;
+    const before = said(probe.changesOf(choice)), expected = `reputation +3, hype −5, burn −$30, cash +$500, ${short} +5`;
+    if (before !== expected) throw new Error(`it promises "${before}", not "${expected}"`);
+    const words = probe.applyChoice(choice);
+    if (words !== expected) throw new Error(`afterwards it reports "${words}"`);
+    if (st.reputation !== 100 || st.hype !== 45 || st.burnRate !== 120 || st.money !== 1500 || st.ledger[faction] !== 100) throw new Error(`it did something else: ${[st.reputation, st.hype, st.burnRate, st.money, st.ledger[faction]]}`);
+    const again = said(probe.changesOf(choice));
+    if (again !== 'hype −5, cash +$500') throw new Error(`at the limits it still promises "${again}"`);
+  } finally { keys.forEach((k, i) => { st[k] = was[i]; }); st.ledger[faction] = stood; }
 });
 check('game loop ticks 300 frames without throwing', () => {
   probe.st.screen = 'menu';
@@ -219,6 +246,98 @@ check('six holes in a row: every visitor can be answered, and the board meets af
   if (st.totalHolesCleared < 6) throw new Error(`stuck after ${st.totalHolesCleared} holes: ${st.screen}, ${Golf.stage}, ${Golf.round && Golf.round.phase}`);
   if (!met) throw new Error('the board never met');
 });
+check('a bet on a match is still on after the game was closed, and a damaged match is not taken up', () => {
+  const { st } = probe; probe.startNewRun(1); probe.createWatchMatch(); const had = st.money, stake = 500; probe.placeWatchBet(stake, 'A');
+  if (st.money !== had - stake || st.watch.phase !== 'sim') throw new Error('the bet was not placed');
+  Object.assign(st, probe.getFreshState()); if (!probe.loadRun()) throw new Error('nothing was saved');
+  const w = st.watch; if (!w || w.phase !== 'sim' || w.bet !== stake || w.betOn !== 'A' || st.money !== had - stake) throw new Error(`the money is gone (${st.money}) and the match with it: ${JSON.stringify(w)}`);
+  for (let i = 0; i < 3000 && w.phase === 'sim'; i++) probe.updateWatch(1 / 60);
+  if (w.phase !== 'result' || (st.money !== had - stake && st.money !== had - stake + w.pays)) throw new Error(`the match ended in ${w.phase} with ${st.money}`);
+  if (probe.soundWatch(w) !== w) throw new Error('a finished match does not pass as sound');
+  for (const bad of [{ ...w, teamA: { ...w.teamA, ids: ['nobody', 'at', 'all', 'here'] } }, { ...w, hole: 2.5 }, { ...w, phase: 'sim', act: 1, lands: null }, { ...w, bet: -100 }, 'match', 7])
+    if (probe.soundWatch(bad) !== null) throw new Error(`taken up although damaged: ${JSON.stringify(bad)}`);
+});
+check('a run that is over stays over: after the last bill no visitor comes with money', () => {
+  const { st } = probe; probe.startNewRun(1); st.totalHolesCleared = 2; st.golf = null; st.money = 0; probe.resolvePostHole();       // after the second hole a pitch is due
+  if (st.screen !== 'gameover' || st.currentPitch || st.runActive) throw new Error(`with no money left the screen is ${st.screen}`);
+});
+check('a list of discoveries that is missing or damaged does not keep the game from opening', () => {
+  const key = probe.META_KEY, kept = store[key];
+  try {
+    for (const bad of [{ sponsors: [{ name: 'A' }] }, { hires: 'none', competitors: [null, 3, { name: 'B' }] }, 7, null]) {
+      store[key] = JSON.stringify({ discovered: bad, uploadedRepos: 'x' });
+      const made = probe.loadMeta(), d = made.discovered;
+      for (const list of [d.sponsors, d.competitors, d.hires, made.uploadedRepos]) if (!Array.isArray(list) || list.some(v => !v || typeof v !== 'object')) throw new Error(`no clean lists out of ${JSON.stringify(bad)}`);
+    }
+    store[key] = JSON.stringify({ discovered: { hires: 'none', competitors: [null, { name: 'B' }] } });
+    if (probe.loadMeta().discovered.competitors.length !== 1) throw new Error('what was sound in the list is lost');
+  } finally { if (kept === undefined) delete store[key]; else store[key] = kept; }
+});
+check('nobody talks into an aim or a swing; over a flying ball a line is two lines and five seconds, a tap puts it away, and all of it can be read again', () => {
+  const { st, Golf, BAND } = probe; probe.startNewRun(1); st.settings.slowText = false;
+  const frame = () => { probe.updateAll(1 / 60); probe.drawScreen(); if (st.screen === 'chaos') probe.finishReview(false); };
+  for (let i = 0; i < 60 && Golf.step < Golf.READY; i++) frame();
+  Golf.press(); for (let i = 0; i < 600 && !(Golf.stage === 'play' && Golf.round && Golf.round.phase === 'ready'); i++) frame();
+  if (Golf.stage !== 'play' || Golf.round.phase !== 'ready') throw new Error(`no golfer at the ball: ${Golf.stage}, ${Golf.round && Golf.round.phase}`);
+  probe.clearLines(); BAND.log.length = 0; probe.sayLine('A word while the player is lining up.');
+  for (let i = 0; i < 120; i++) { frame(); if (BAND.now) throw new Error('a line came up while the player was lining up'); }
+  const long = 'The Committee for Unnecessary Synergy has reviewed this swing and asks, with all the warmth of a quarterly filing, that the ball be informed of its targets, that the wind be put on a performance plan, and that whoever is in charge of the sand be invited to a short meeting which is in fact a long meeting.';
+  probe.clearLines(); probe.sayLine(long); Golf.press();
+  let seen = false;
+  for (let i = 0; i < 3000 && Golf.stage === 'play' && !seen; i++) {
+    const { round } = Golf, { phase, pos, plan } = round;
+    if (phase === 'power' || phase === 'timing') { if (BAND.now) throw new Error(`a line came up in the middle of a swing (${phase})`); if ((phase === 'power' && pos >= plan.power - 0.01) || (phase === 'timing' && pos <= 0.004)) Golf.press(); }
+    frame(); seen = !!BAND.now && BAND.now.text === long;
+  }
+  if (!seen) throw new Error('the line never came up while the ball flew');
+  if (!BAND.box) throw new Error('the line that is up has no place to tap');
+  if (BAND.box.h > 2 * 20 * 0.95 + 16 + 14 + 0.01) throw new Error(`more than two lines over a flying ball: ${BAND.box.h} px high`);   // two lines of the larger letters, the plate's edge, the room it slides in by
+  if (probe.bandLife() > 5) throw new Error(`it would stay ${probe.bandLife()} s`);
+  if (probe.dismissLine(1, 1)) throw new Error('a tap far from the line put it away');
+  if (!probe.dismissLine(BAND.box.x + 6, BAND.box.y + 20) || BAND.now) throw new Error('a tap on the line did not put it away');
+  const said = probe.saidPage().list.find(a => a.line.text === long); if (!said || said.lines.join(' ').replace(/\s+/g, ' ') !== long) throw new Error('the whole line cannot be read again');   // the caddy may have spoken since: it need not be the newest
+  st.settings.slowText = true; probe.clearLines(); probe.sayLine('One more word, for a slow reader, that is a little longer than the one before it was.'); const slow = BAND.queue[0].life; st.settings.slowText = false;
+  probe.clearLines(); probe.sayLine('One more word, for a slow reader, that is a little longer than the one before it was!'); if (!(slow > BAND.queue[0].life * 1.9)) throw new Error('SLOW READING does not make a line stay longer');
+  probe.clearLines(); st.screen = 'menu';
+});
+check('the keyboard alone works every page: TAB reaches each thing that can be pressed, ENTER presses it', () => {
+  const { st, UI } = probe; probe.startNewRun(1);
+  const second = Object.keys(probe.ARCHETYPE_STATS).find(id => !st.roster.includes(id)), team = () => { st.roster = [st.roster[0], second]; st.bench = []; st.teamStats[second] = { stamina: 100, morale: 75, loyalty: 50 }; };
+  for (const s of ['worldmap', 'jobfair', 'bench', 'training', 'arcade', 'watch', 'shop', 'settings', 'said', 'leaderboard', 'credits', 'footnotes']) {
+    team(); st.screen = s; UI.mark = null; probe.drawScreen(); const all = UI.list.filter(b => b.w > 0), met = new Set();
+    for (let i = 0; i < all.length; i++) { if (!UI.tab(1)) throw new Error(`${s}: TAB finds nothing`); probe.drawScreen(); met.add(UI.list.filter(b => b.w > 0).indexOf(UI.marked())); }
+    if (met.size !== all.length || met.has(-1)) throw new Error(`${s}: TAB reaches ${met.size} of ${all.length}`);
+    UI.tab(-1); probe.drawScreen(); if (UI.list.filter(b => b.w > 0).indexOf(UI.marked()) !== all.length - 2 && all.length > 1) throw new Error(`${s}: SHIFT and TAB does not go back`);
+  }
+  team(); st.screen = 'bench'; UI.mark = null; probe.drawScreen(); let moved = false;                // the bench had no keys at all: somebody has to be sent to it
+  for (let i = 0, n = UI.list.filter(b => b.w > 0).length; i < n && !moved; i++) { team(); UI.mark = { where: UI.where(), i }; probe.drawScreen(); UI.key('Enter'); moved = st.bench.length === 1; }
+  if (!moved) throw new Error('nobody can be sent to the bench with the keyboard');
+  st.screen = 'settings'; UI.mark = null; probe.drawScreen(); const was = st.caddy.name; UI.key('c'); if (st.caddy.name === was) throw new Error('the caddy cannot be changed with the keyboard');
+  UI.mark = null; st.screen = 'menu';
+});
+check('a browser that will not save is survived, and says so: once in a line, and on the pages for as long as it lasts', () => {
+  const { st, UNSAVED, BAND } = probe, real = sandbox.localStorage.setItem; probe.startNewRun(1); probe.clearLines(); BAND.log.length = 0;
+  try {
+    sandbox.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    probe.saveRun(); probe.saveMeta(); probe.saveRun();
+    if (UNSAVED.size !== 2) throw new Error(`${UNSAVED.size} of 2 lost saves are known`);
+    const told = BAND.log.filter(l => /Could not save/.test(l.text)).length; if (told !== 1) throw new Error(`told ${told} times`);
+    for (const s of ['settings', 'paused']) { st.screen = s; probe.drawScreen(); }
+  } finally { sandbox.localStorage.setItem = real; }
+  probe.saveRun(); probe.saveMeta(); if (UNSAVED.size) throw new Error('a save that works again is still reported as lost');
+  probe.clearLines(); st.screen = 'menu';
+});
+check('a page out of sight is silent, wakes again, and a late timer does not play every missed note at once', () => {
+  const { AC, MUSIC, st } = probe; st.settings.music = true; probe.startMusic();
+  if (probe.hushAudio(true) !== 'hushed' || AC.state !== 'suspended') throw new Error('the sound goes on behind another tab');
+  if (probe.hushAudio(false) !== 'woken' || AC.state !== 'running') throw new Error('the sound does not come back');
+  AC.state = 'suspended';                                                                             // a page nobody has pressed anything on yet
+  if (probe.hushAudio(true) !== '' || probe.hushAudio(false) !== '' || AC.state !== 'suspended') throw new Error('coming back woke a sound that was never on');
+  AC.state = 'running'; AC.currentTime = 100; MUSIC.nextTime = 70; const before = AC.made; probe.musicTick();
+  if (AC.made - before > 12) throw new Error(`${AC.made - before} notes at once after a late timer`);
+  if (MUSIC.nextTime < AC.currentTime) throw new Error('the tune is still behind');
+  AC.currentTime = 0; MUSIC.nextTime = 0;
+});
 check('music scheduler runs without throwing (on and muted)', () => {
   probe.startMusic();
   probe.st.settings.music = true;
@@ -236,6 +355,20 @@ check('GP-8 variant instances build from arcade ids', () => {
 check('frozen faction keys intact (11)', () => {
   const keys = Object.keys(probe.st.ledger);
   if (keys.length !== 11) throw new Error(`got ${keys.length}`);
+});
+check('nothing a player reads names a real company, product, place, film or person', () => {
+  // Whole words with their capitals, so that ids such as tax_shelter_tetris and buildTetris are not taken for text.
+  // The Ozark of the title is the owner's own name for the setting and is not on the list.
+  const names = ['Walmart', 'Wal-Mart', "Sam's Club", 'Tyson', 'J\\.? ?B\\.? Hunt', 'Bentonville', 'Fayetteville', 'Springdale', 'Arkansas', 'Austin', 'Texas', 'California', 'Silicon Valley', 'Sand Hill', 'San Francisco',
+    'IKEA', 'Discord', 'Slack', 'Twitter', 'Facebook', 'Instagram', 'TikTok', 'LinkedIn', 'Google', 'Amazon', 'Microsoft', 'OpenAI', 'ChatGPT', 'Tesla', 'Uber', 'Airbnb', 'Netflix', 'Nintendo', 'Tetris', 'Hunger Games',
+    'Elon', 'Musk', 'Bezos', 'Zuckerberg', 'Walton', 'AcreTrader', 'Breakground', 'McKinsey', 'WeWork', 'Theranos', 'YouTube', 'Reddit', 'Venmo', 'PayPal', 'Costco', 'Starbucks'];
+  const real = new RegExp(`\\b(${names.join('|')})\\b|\\bthe discord\\b|\\bmedium post\\b`, 'g'), found = [];
+  for (const file of ['index.html', ...files]) {
+    const code = readFileSync(join(here, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, '')).replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');   // what stands in a comment is not read by players
+    code.split('\n').forEach((line, i) => { for (const m of line.matchAll(real)) found.push(`${file}:${i + 1} ${m[0]}`); });
+  }
+  if (files.length < 50) throw new Error(`only ${files.length} scripts were read: the search is broken`);
+  if (found.length) throw new Error(found.slice(0, 8).join(', '));
 });
 
 let failed = 0;

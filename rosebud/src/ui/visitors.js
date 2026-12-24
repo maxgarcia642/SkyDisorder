@@ -5,21 +5,35 @@
 
 // ── what a choice changes ────────────────────────────────────────────────────────────────
 const STAT_WORDS = { money: ['cash', 1, '$'], burnRate: ['burn', -1, '$'], runway: ['runway', 1, ''], equity: ['equity', 1, '%'], reputation: ['reputation', 1, ''], hype: ['hype', 1, ''], compliance: ['compliance', 1, ''], auditRisk: ['audit risk', -1, ''], morale: ['morale', 1, ''], score: ['score', 1, ''] };
+/** Where a number stops: a choice moves it no further than that. */
+const STAT_BOUNDS = { burnRate: [120, Infinity], equity: [0, 100], reputation: [0, 100], hype: [0, 100], compliance: [0, 100], auditRisk: [0, 100] };
 const CHANGES = new WeakMap();
 /**
- * Read from the choice itself, so that what it says and what it does cannot disagree. A choice has a standingMap,
- * an effect function made of simple steps (s.hype += 5; adjustStanding('Vastcart', 5)), or an effect object. → [{ text, good }]
+ * What a choice asks for, read from the choice itself so that what it says and what it does cannot disagree. A choice has a
+ * standingMap, an effect function made of simple steps (s.hype += 5; adjustStanding('Vastcart', 5)), or an effect object.
+ * → [{ stat or faction, n }]
  */
-function changesOf(choice) {
+function stepsOf(choice) {
   if (!choice) return []; const known = CHANGES.get(choice); if (known) return known; const list = [], { effect } = choice;
-  const stat = (key, n) => { const [name, good, unit] = STAT_WORDS[key] || []; if (name && n) list.push({ text: `${name} ${n > 0 ? '+' : '−'}${unit === '$' ? '$' : ''}${commas(Math.abs(n))}${unit === '%' ? '%' : ''}`, good: n * good > 0 }); };
-  const faction = (key, n) => { if (FACTIONS[key] && n) list.push({ text: `${FACTIONS[key].short} ${n > 0 ? '+' : '−'}${Math.abs(n)}`, good: n > 0 }); };
+  const stat = (key, n) => { if (STAT_WORDS[key] && n) list.push({ stat: key, n }); }, faction = (key, n) => { if (FACTIONS[key] && n) list.push({ faction: key, n }); };
   if (typeof effect === 'function') {
     const code = String(effect); for (const m of code.matchAll(/\bs\.(\w+)\s*(?:([+-])=\s*(\d+)|=\s*[\w.]+\(\s*(?:\d+\s*,\s*)?s\.\w+\s*([+-])\s*(\d+))/g)) stat(m[1], (m[2] || m[4]) === '-' ? -(m[3] || m[5]) : +(m[3] || m[5]));
     for (const m of code.matchAll(/adjustStanding\('(\w+)',\s*([+-]?\d+)/g)) faction(m[1], +m[2]);
   } else if (effect) for (const key in effect) stat(key, effect[key]);
   for (const key in choice.standingMap || {}) faction(key, choice.standingMap[key]);
   CHANGES.set(choice, list); return list;
+}
+/** What it would change from where things stand now: a number at its floor or its ceiling moves less, or is left out. → [{ text, good }] */
+function changesOf(choice) {
+  const list = [], seen = {}, word = (name, d, unit = '') => `${name} ${d > 0 ? '+' : '−'}${unit === '$' ? '$' : ''}${commas(Math.abs(d))}${unit === '%' ? '%' : ''}`;
+  /** How far n really moves the number called key, which stands at `from` and stays between lo and hi. */
+  const moved = (key, from, n, lo, hi) => { const was = key in seen ? seen[key] : from; if (!Number.isFinite(was)) return n; const to = seen[key] = clamp(was + n, lo, hi); return Math.abs(to - was - n) < 1e-6 ? n : Math.round(to - was); };
+  for (const { stat, faction, n } of stepsOf(choice)) {
+    if (faction) { const d = moved(`ledger ${faction}`, st.ledger[faction], n, -100, 100); if (d) list.push({ text: word(FACTIONS[faction].short, d), good: d > 0 }); continue; }
+    const [name, good, unit] = STAT_WORDS[stat], range = STAT_BOUNDS[stat], d = range ? moved(stat, st[stat], n, range[0], range[1]) : n;
+    if (d) list.push({ text: word(name, d, unit), good: d * good > 0 });
+  }
+  return list;
 }
 /** The changes in green and red, centred at x, in lines no wider than so many pixels. → how many lines */
 function drawChanges(list, x, y, wide, px = 17, most = 3) {
@@ -29,9 +43,12 @@ function drawChanges(list, x, y, wide, px = 17, most = 3) {
   return rows.length;
 }
 const inWords = (choice) => changesOf(choice).map(c => c.text).join(', ');
+/** Do what a choice does. → what that changed, in words: they are taken before it happens, while the numbers still show how far they can move */
 function applyChoice(choice) {
+  const words = inWords(choice);
   if (typeof choice.effect === 'function') choice.effect(st); for (const key in choice.standingMap || {}) adjustStanding(key, choice.standingMap[key]);
   for (const key of ['reputation', 'hype', 'compliance', 'auditRisk', 'equity']) st[key] = clamp(st[key], 0, 100); st.burnRate = Math.max(120, st.burnRate);
+  return words;
 }
 /** Every visitor leaves through here. */
 function backToCourse() { st.screen = 'playing'; checkPivotCrisis(); if (st.screen === 'playing') Golf.tee(); saveRun(); }
@@ -53,8 +70,8 @@ function triggerPitchGauntlet() {
 function onPitchResolved(decision) {
   const p = st.currentPitch, deal = p && decision && (p.branches || p.outcomes)[decision]; st.currentPitch = null;
   if (deal) {
-    st.consecutiveDeclines = decision === 'decline' ? (st.consecutiveDeclines || 0) + 1 : 0; applyChoice(deal); playSuccess();
-    logStory(`[Pitch] ${pitchTitle(p)}: ${decision}. ${deal.text}`); sayLine(deal.text, COL.gold); sayLine(`${decision.toUpperCase()}: ${inWords(deal)}`, COL.cyan);
+    st.consecutiveDeclines = decision === 'decline' ? (st.consecutiveDeclines || 0) + 1 : 0; const words = applyChoice(deal); playSuccess();
+    logStory(`[Pitch] ${pitchTitle(p)}: ${decision}. ${deal.text}`); sayLine(deal.text, COL.gold); sayLine(`${decision.toUpperCase()}: ${words}`, COL.cyan);
   } else playClick();
   backToCourse();
 }
@@ -94,7 +111,7 @@ const letterKey = (letter) => letter.id || letter.name;
 function triggerBureaucracyEvent() { const pool = BUREAUCRACY_EVENTS.filter(e => letterKey(e) !== st.lastLetter); st.currentBureaucracyEvent = pickRandom(pool); st.lastLetter = letterKey(st.currentBureaucracyEvent); st.screen = 'bureaucracy'; playClick(); }
 function onBureaucracyResolved(answer) {
   const letter = st.currentBureaucracyEvent; st.currentBureaucracyEvent = null;
-  if (letter && answer) { applyChoice(answer); logStory(`[Bureaucracy] ${letter.org || letter.name}: ${answer.label}`); sayLine(`Filed. ${inWords(answer)}`, COL.gold); playSuccess(); }
+  if (letter && answer) { const words = applyChoice(answer); logStory(`[Bureaucracy] ${letter.org || letter.name}: ${answer.label}`); sayLine(`Filed. ${words}`, COL.gold); playSuccess(); }
   backToCourse();
 }
 function drawBureaucracy() {
@@ -118,7 +135,7 @@ function checkPivotCrisis() {
 }
 function onPivotResolved(id) {
   const option = PIVOT_OPTIONS.find(o => o.id === id), crisis = st.pivotSource === 'crisis'; st.pivotSource = null;
-  if (option) { applyChoice(option); st.pivotHistory = [...(st.pivotHistory || []), { id: option.id, hole: st.totalHolesCleared, source: crisis ? 'crisis' : 'hotkey' }].slice(-20); logStory(`[Pivot] ${option.name}: ${option.desc}`); sayLine(`The firm is now ${option.name}: ${inWords(option)}`, COL.gold); playSuccess(); }
+  if (option) { const words = applyChoice(option); st.pivotHistory = [...(st.pivotHistory || []), { id: option.id, hole: st.totalHolesCleared, source: crisis ? 'crisis' : 'hotkey' }].slice(-20); logStory(`[Pivot] ${option.name}: ${option.desc}`); sayLine(`The firm is now ${option.name}: ${words}`, COL.gold); playSuccess(); }
   else { if (crisis) logStory('[Pivot] Crisis deferred. Quillhaven notes this with interest.'); playClick(); }
   backToCourse();
 }

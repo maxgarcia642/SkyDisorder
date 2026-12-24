@@ -31,7 +31,7 @@ const Golf = (() => {
     if (st.equity <= 0) return 'Others now own all of it. Thou art free to go.';
     return '';
   };
-  const freshHole = (world, number) => ({ world, number, day: 1 + Math.floor(Math.random() * 9), seed: 1 + Math.floor(Math.random() * 999999), keep: null, lift: 0, drift: 0, warm: false, review: false, still: false, sharp: false });
+  const freshHole = (world, number) => ({ world, number, day: 1 + Math.floor(Math.random() * 9), seed: 1 + Math.floor(Math.random() * 999999), keep: null, counted: 0, lift: 0, drift: 0, warm: false, review: false, still: false, sharp: false });
 
   self.tee = () => {
     st.screen = 'playing'; st.boardOpen = false; self.panel = ''; self.result = null; grab = null; turning = 0; keys.left = keys.right = false;
@@ -66,8 +66,15 @@ const Golf = (() => {
     };
   }
   function startRound() {
-    self.round = new GolfRound.Round({ hole: self.hole, seed: st.golf.seed, mods: swingMods(), say: tell, at: st.golf.keep }); self.since = 9; eye = null; heading = self.round.aim;
+    const g = st.golf; self.round = new GolfRound.Round({ hole: self.hole, seed: g.seed, mods: swingMods(), say: tell, at: g.keep }); self.since = 9; eye = null; heading = self.round.aim;
+    if (!Number.isFinite(g.counted)) g.counted = self.round.strokes;              // a hole out of a save that kept no count yet
+    countStrokes();
   }
+  /**
+   * The run's count of strokes keeps step with the round's. A swing that a mulligan took back, or one that was in the air
+   * when the game was closed and is played again after loading, is counted once that way and not twice.
+   */
+  function countStrokes() { const g = st.golf, r = self.round; if (!g || !r) return; st.totalStrokes += r.strokes - g.counted; g.counted = r.strokes; }
   /** What the view still has to do for the next hole. Everything that may take a moment gets a frame of its own. */
   let work = [];
   function make() {
@@ -106,12 +113,12 @@ const Golf = (() => {
   const LIE_NAMES = { fairway: 'FAIRWAY', rough: 'ROUGH', green: 'ON THE GREEN', tee: 'TEE' };
   const play = GolfSound.play;
   function tell(type, d) {
-    const { hole, round } = self, style = hole.style;
+    const { hole, round } = self, style = hole.style; countStrokes();
     switch (type) {
       case 'start': play('tick', { rate: 0.8 }); break;
       case 'power': play('tick', { rate: 1.2 }); break;
       case 'swing': {
-        const { club, power, word } = d, b = round.fly.from, loud = 0.45 + 0.55 * Math.min(1, power); self.since = 0; heading = round.aim; st.totalStrokes++;
+        const { club, power, word } = d, b = round.fly.from, loud = 0.45 + 0.55 * Math.min(1, power); self.since = 0; heading = round.aim;
         play(club.putter ? 'putt' : b.lie === 'sand' ? 'sand' : club.wood ? 'drive' : power < 0.5 ? 'chip' : 'iron', { volume: club.putter ? 0.4 + power * 0.6 : loud });
         if (!club.putter) { spray(b.lie === 'sand' ? style.bunker[0] : b.lie === 'tee' ? '#ffffff' : style.rough[0], b.x, b.y, b.lie === 'sand' ? 26 : 10, 3 + power * 3); if (club.wood && power > 0.8) shake = 5; }
         self.verdict = { word, putt: !!club.putter, t: 0 }; if (word === 'perfect') play('sweet', { delay: 0.05 });
@@ -124,9 +131,9 @@ const Golf = (() => {
       case 'splash': play('splash'); spray(style.pool[0], d.x, d.y, 30, 6.5, d.z, true); break;
       case 'lip': play('lip'); say('LIPPED OUT', 'Too fast for the cup', COL.ora); break;
       case 'holed': play('cup'); break;
-      case 'tapin': play('cup', { volume: 0.7, delay: 0.25 }); st.totalStrokes++; break;
-      case 'water': st.totalStrokes++; st.waterHits = (st.waterHits || 0) + 1; play('groan', { delay: 0.35 }); say(`IN THE ${style.water}`, '+1 stroke. Drop beside it', COL.cyan, 2.2); missed('water'); break;
-      case 'ob': st.totalStrokes++; play('groan', { delay: 0.2 }); say('OUT OF BOUNDS', '+1 stroke. Same spot again', COL.red, 2.2); missed('ob'); break;
+      case 'tapin': play('cup', { volume: 0.7, delay: 0.25 }); break;
+      case 'water': st.waterHits = (st.waterHits || 0) + 1; play('groan', { delay: 0.35 }); say(`IN THE ${style.water}`, '+1 stroke. Drop beside it', COL.cyan, 2.2); missed('water'); break;
+      case 'ob': play('groan', { delay: 0.2 }); say('OUT OF BOUNDS', '+1 stroke. Same spot again', COL.red, 2.2); missed('ob'); break;
       case 'mulligan': consumeOwnedPowerup('mulligan'); play('sweet'); say('MULLIGAN MEMO', 'That swing never happened', COL.gold, 2.2); break;
       case 'rest': {
         const putt = d.club === 'putter', left = d.left, green = d.lie === 'green'; if (d.lie === 'sand') { st.sandHits = (st.sandHits || 0) + 1; missed('sand'); }

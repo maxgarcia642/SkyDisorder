@@ -10,7 +10,7 @@ function cloneEquipment() {
 
 function defaultSettings() {
   const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  return { music: true, sfx: true, steady: false, calm };
+  return { music: true, sfx: true, steady: false, calm, slowText: false };
 }
 function getMetaDefaults() {
   return {
@@ -177,6 +177,7 @@ function getFreshState() {
     footnoteTimer: 0,                             // seconds until the Architect may speak again
     footnoteLedgerScroll: 0,                      // Narrative UI: scroll offset for the footnote ledger
     footnoteLedgerFocusId: null,                  // Narrative UI: focused ledger entry for deliberate reading
+    saidScroll: 0,                                // how far the page of what was said is scrolled
     spoonState:    { awarded: [], count: 0 }, // GP-5: Ceremonial Spoon award tracking
     // pivotState is derived from pivotHistory at save time; no separate live field needed
     // CS-7: endgame political ceremony
@@ -198,8 +199,9 @@ function loadMeta() {
   if (!merged.trainingBest) merged.trainingBest = {};
   if (!merged.arcadeBest) merged.arcadeBest = {};
   merged.settings = { ...defaultSettings(), ...(merged.settings || {}) };
-  if (!merged.discovered) merged.discovered = { sponsors: [], competitors: [], hires: [] };
-  if (!Array.isArray(merged.uploadedRepos)) merged.uploadedRepos = [];
+  const rows = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), found = merged.discovered || {};          // a list that is missing or damaged starts empty: it must not stop the game at its door
+  merged.discovered = { sponsors: rows(found.sponsors), competitors: rows(found.competitors), hires: rows(found.hires) };
+  merged.uploadedRepos = rows(merged.uploadedRepos);
   merged.touchOnboardingShown = !!merged.touchOnboardingShown;
   return merged;
 }

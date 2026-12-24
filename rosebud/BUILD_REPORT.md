@@ -56,8 +56,8 @@ The golf could not be played. Measured on the build before this pass, with simul
 
 | Check | Result |
 |---|---|
-| `node verify-stub.mjs` | ALL CHECKS PASSED (16) |
-| `node tests/golf.mjs` | ALL 10 GOLF CHECKS PASSED |
+| `node verify-stub.mjs` | ALL CHECKS PASSED (26) |
+| `node tests/golf.mjs` | ALL 12 GOLF CHECKS PASSED |
 | Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
 | ESLint on the joined script | 0 errors |
 | Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |

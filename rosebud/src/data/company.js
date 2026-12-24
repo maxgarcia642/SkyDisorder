@@ -177,5 +177,5 @@ const TRAINING_DRILLS = [
   { id: 'breakout', name: 'KPI Breakout', mini: 'breakout', desc: 'Smash quarterly goals with a bouncing ball.' },
   { id: 'flappy', name: 'Drone Flappy', mini: 'flappy', desc: 'Navigate bureaucratic gaps at altitude.' },
   { id: 'memory', name: 'Password Memory', mini: 'memory', desc: 'Match pairs before IT resets them.' },
-  { id: 'tetris', name: 'Org Tetris', mini: 'tetris', desc: 'Stack departments. Clear lines. Survive reorg.' },
+  { id: 'tetris', name: 'Org Chart Stacker', mini: 'tetris', desc: 'Stack departments. Clear lines. Survive reorg.' },
 ];

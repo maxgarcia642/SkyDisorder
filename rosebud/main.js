@@ -2,7 +2,7 @@
 
 const DRAW = {
   menu: drawMenu, worldmap: drawWorldMap, jobfair: drawJobFair, bench: drawBench, training: drawTraining, arcade: drawArcade, watch: drawWatch, repo: drawRepo, shop: drawShop,
-  settings: drawSettings, leaderboard: drawLeaderboard, credits: drawCredits, footnotes: drawFootnoteLedger, playing: Golf.draw, pregate: drawPregate, chaos: drawChaos, paused: drawPaused,
+  settings: drawSettings, said: drawSaid, leaderboard: drawLeaderboard, credits: drawCredits, footnotes: drawFootnoteLedger, playing: Golf.draw, pregate: drawPregate, chaos: drawChaos, paused: drawPaused,
   pitch: drawPitch, review: drawReview, pivot: drawPivot, bureaucracy: drawBureaucracy, spoon_ceremony: drawSpoonCeremony, ipo: drawIPO, epilogue: drawProjectEpilogue, gameover: drawGameOver,
 };
 
@@ -34,7 +34,7 @@ function drawPaused() {
   [['MARKET', visit('shop'), 'm'], ['BENCH', visit('bench'), 'b'], ['JOB FAIR', visit('jobfair'), 'j'], ['WORLD MAP', visit('worldmap'), 'w'], ['SETTINGS', visit('settings'), 's'], ['QUIT TO MENU', () => { st.returnTo = null; playClick(); transitionTo('menu'); }, 'q']]
     .forEach(([label, act, key], i) => UI.button(165 + (i % 2) * 215, 178 + (i >> 1) * 44, 205, 36, label, act, { px: 23, key, color: i === 5 ? COL.red : COL.cyan }));
   CONTROLS.forEach(([keys, what], i) => { small(keys, 165, 334 + i * 24, 20, COL.yel); small(what, 585, 334 + i * 24, 20, COL.pale, 'right'); });
-  small('The run is saved after every shot.', W / 2, 474, 18, COL.mute, 'center');
+  if (UNSAVED.size) small('NOT SAVED: this browser\'s storage is full or blocked.', W / 2, 474, 18, COL.red, 'center'); else small('The run is saved after every shot.', W / 2, 474, 18, COL.mute, 'center');
 }
 
 // ── the loop ─────────────────────────────────────────────────────────────────────────────
@@ -43,7 +43,7 @@ function drawScreen() {
   if (st.shake > 0 && !st.settings.calm) X.translate(rand(-st.shake, st.shake), rand(-st.shake, st.shake));
   (DRAW[st.screen] || Golf.draw)();
   if (st.screen === 'playing' && st.ledgerOverlayOpen) drawLedger();
-  drawFx(); drawBand();
+  UI.ring(); drawFx(); drawBand();
   if (st.transition > 0) { X.globalAlpha = clamp(st.transition, 0, 1); X.fillStyle = COL.bg; X.fillRect(0, 0, W, H); X.globalAlpha = 1; }
   X.restore();
 }

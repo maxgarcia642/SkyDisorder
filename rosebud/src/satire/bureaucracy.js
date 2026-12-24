@@ -76,7 +76,7 @@ const BUREAUCRACY_EVENTS = [
   {
     id: 'bureau_stealth_relocation_06',
     org: 'The Migratory Founders\' Confraternity',
-    prompt: "The Devotional hath announced a spiritual relocation to Austin, Texas. They require a statement of solidarity regarding the lack of state income tax.",
+    prompt: "The Devotional hath announced a spiritual relocation to the Tax-Free Plains. They require a statement of solidarity regarding the lack of state income tax.",
     choices: [
       { label: "Sign the statement with a heavy sigh.", standingMap: { MigratoryFounders: +8, NativeHollows: -6 } },
       { label: "Point out they still live in their parents' guest house.", standingMap: { NativeHollows: +8, MigratoryFounders: -12 } },
@@ -180,7 +180,7 @@ const BUREAUCRACY_EVENTS = [
     choices: [
       { label: "Aim for the bunker.", standingMap: { CoastalShadow: +12, NativeHollows: -8 } },
       { label: "Putt normally.", standingMap: { NativeHollows: +5, CoastalShadow: -10 } },
-      { label: "Write a medium post about the bunker.", standingMap: { CursorSpectacles: +6, CoastalShadow: -2 } }
+      { label: "Write a blog post about the bunker.", standingMap: { CursorSpectacles: +6, CoastalShadow: -2 } }
     ]
   },
   {

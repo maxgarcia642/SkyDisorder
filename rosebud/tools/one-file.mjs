@@ -1,4 +1,5 @@
-// The game as one folder to upload: index.html, a single main.js with every script joined in its load order, and the pictures.
+// The game as one folder to upload: index.html, a single main.js with every script joined in its load order, the pictures,
+// and the notices of the open-source code that is in that script.
 // Run: node rosebud/tools/one-file.mjs [folder]   (default: rosebud/dist)
 // For itch.io, zip what is in that folder: index.html is at its root. Also for hosts and tools that take one script only.
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from 'fs';
@@ -23,4 +24,5 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'index.html'), page);
 writeFileSync(join(out, 'main.js'), code);
 for (const folder of ['assets', '__rosebud']) if (existsSync(join(root, folder))) cpSync(join(root, folder), join(out, folder), { recursive: true });
+cpSync(join(root, 'THIRD_PARTY_NOTICES.md'), join(out, 'THIRD_PARTY_NOTICES.md'));          // the joined script holds code under the MIT licence: its notices travel with every copy
 console.log(`${files.length} scripts joined into ${join(out, 'main.js')} (${Math.round(code.length / 1024)} KB, ${code.split('\n').length} lines)`);

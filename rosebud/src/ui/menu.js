@@ -25,7 +25,7 @@ const MENU_ACTIONS = {
   continue: continueRun,
   worldmap() { needRun(); transitionTo('worldmap'); }, bench() { needRun(); transitionTo('bench'); }, shop() { needRun(); transitionTo('shop'); },
   jobfair() { needRun(); transitionTo('jobfair'); },
-  watch() { createWatchMatch(); transitionTo('watch'); },
+  watch() { if (!st.watch || st.watch.phase !== 'sim') createWatchMatch(); transitionTo('watch'); },          // a match that is running, with a bet on it or not, is gone on with
   footnotes() { st.footnoteLedgerScroll = 0; showLatestFootnote(); transitionTo('footnotes'); },
   preview_epilogue() { st.previewOverlay = 'epilogue'; st.gameOverCeremony = buildPreviewCeremony(); st.screen = SCREEN.EPILOGUE; },
   preview_spoon() { st.previewOverlay = 'spoon'; st.currentSpoon = CEREMONIAL_SPOONS[CEREMONIAL_SPOONS.length - 1]; st.screen = 'spoon_ceremony'; },

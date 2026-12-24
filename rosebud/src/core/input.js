@@ -9,12 +9,12 @@ function getCanvasPointer(evt) {
 /** The same, and remembered: buttons light up under the pointer. */
 function trackPointer(evt) {
   const p = getCanvasPointer(evt);
-  if (p) { st.mouseX = p.mx; st.mouseY = p.my; }
+  if (p) { if (p.mx !== st.mouseX || p.my !== st.mouseY) UI.mark = null; st.mouseX = p.mx; st.mouseY = p.my; }   // the keyboard's mark goes when the pointer moves
   return p;
 }
 
 /** Every page but the course: whatever was drawn last under this spot. */
-function onCanvasClick(mx, my) { ensureAudio(); if (!(st.transition > 0)) UI.click(mx, my); }                          // while a page fades, nothing counts
+function onCanvasClick(mx, my) { ensureAudio(); if (!(st.transition > 0) && !UI.click(mx, my)) dismissLine(mx, my); }  // while a page fades, nothing counts; a tap on a line that covers no button puts the line away
 
 function handleMiniInput(evt) { const mini = activeMini(); if (mini) mini.handleInput(evt); }
 
@@ -22,7 +22,7 @@ function handleMiniInput(evt) { const mini = activeMini(); if (mini) mini.handle
 /** On the course a press counts when the button goes down, not when it comes up: the meter is about moments. */
 function pressCourse(mx, my, touch) {
   ensureAudio(); if (st.transition > 0) return;
-  if (st.ledgerOverlayOpen) { if (!UI.click(mx, my)) closeLedger(); } else Golf.down(mx, my, touch);
+  if (st.ledgerOverlayOpen) { if (!UI.click(mx, my)) closeLedger(); } else if (!dismissLine(mx, my)) Golf.down(mx, my, touch);   // lines are only up while the ball flies or lies: a tap on one is never a swing
 }
 /** The golf has had this press: the click that follows it is not meant for the next screen. */
 let pressTaken = false;
@@ -42,6 +42,7 @@ C.addEventListener('mousemove', evt => {
 let wheelAt = 0;
 C.addEventListener('wheel', evt => {
   if (st.screen === 'footnotes') { evt.preventDefault(); scrollFootnotes(evt.deltaY); }
+  else if (st.screen === 'said') { evt.preventDefault(); scrollSaid(evt.deltaY); }
   else if (st.screen === 'playing') { evt.preventDefault(); if (!st.ledgerOverlayOpen && Math.abs(evt.deltaY) > 3 && performance.now() - wheelAt > 130) { wheelAt = performance.now(); Golf.wheel(evt.deltaY); } }
 }, { passive: false });
 
@@ -58,7 +59,7 @@ C.addEventListener('touchmove', evt => {
   evt.preventDefault(); const like = asMouse('mousemove', evt), p = trackPointer(like); if (!p) return;
   if (st.screen === 'playing') { Golf.drag(p.mx, p.my); return; }
   handleMiniInput(like); if (!tap) return;
-  if (st.screen === 'footnotes') scrollFootnotes(tap.at - p.my);
+  if (st.screen === 'footnotes') scrollFootnotes(tap.at - p.my); else if (st.screen === 'said') scrollSaid(tap.at - p.my);
   tap.at = p.my; if (Math.hypot(p.mx - tap.x, p.my - tap.y) > 14) tap.far = true;
 }, { passive: false });
 const touchOver = (evt) => {
@@ -74,6 +75,8 @@ const isKey = (evt, ...names) => names.includes(evt.key.length === 1 ? evt.key.t
 /** On most screens a key presses the button that names it. */
 const pageKey = (evt) => { if (!evt.repeat) UI.key(evt.key); };
 const FOOTNOTE_KEYS = { ArrowUp: -60, ArrowDown: 60, PageUp: -340, PageDown: 340, Home: -1e6, End: 1e6 };
+/** TAB walks over a page's buttons. Not on the menu (it has the arrows), in a cabinet, where files are chosen, or on the course itself. */
+const canTab = () => !activeMini() && st.screen !== 'menu' && st.screen !== 'repo' && (st.screen !== 'playing' || st.ledgerOverlayOpen);
 
 const KEYS = {
   playing(evt) {
@@ -89,10 +92,12 @@ const KEYS = {
     else if (isKey(evt, 'Enter', ' ') && !evt.repeat) menuAction(items[clamp(st.menuIndex, 0, items.length - 1)].action);
   },
   footnotes(evt) { const by = FOOTNOTE_KEYS[evt.key]; if (by) scrollFootnotes(by); else pageKey(evt); },
+  said(evt) { const by = FOOTNOTE_KEYS[evt.key]; if (by) scrollSaid(by); else pageKey(evt); },
 };
 
 document.addEventListener('keydown', evt => {
   if (!evt.key || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+  if (evt.key === 'Tab' && canTab()) { evt.preventDefault(); ensureAudio(); if (!(st.transition > 0) && UI.tab(evt.shiftKey ? -1 : 1)) playClick(); return; }
   ensureAudio(); if (isKey(evt, 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ') && st.screen !== 'repo') evt.preventDefault();
   handleMiniInput(evt); if (!(st.transition > 0)) (KEYS[st.screen] || pageKey)(evt);
 });

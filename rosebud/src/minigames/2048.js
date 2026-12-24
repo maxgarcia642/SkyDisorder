@@ -10,7 +10,7 @@ function buildTwentyForty(ctx) {
   return openCabinet(ctx, { id: 'twentyforty', most: 40, par: (s) => 3.6 * s ** 1.44, how: 'Push equal tiles together. Arrow keys, or swipe with the mouse or a finger.' }, (g) => {
     const S = 43, X0 = CAB.W / 2 - 2 * S, Y0 = 30; let tiles = [], best = 2, slide = 1, down = null;
     const at = (r, c) => tiles.find(t => !t.gone && t.r === r && t.c === c), level = (v) => Math.log2(v);
-    const add = () => { const free = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!at(r, c)) free.push([r, c]); if (!free.length) return; const [r, c] = pickRandom(free); tiles.push({ v: Math.random() < 0.85 ? 2 : 4, r, c, fr: r, fc: c, pop: 0 }); };
+    const add = () => { const free = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!at(r, c)) free.push([r, c]); if (!free.length) return; const [r, c] = pickRandom(free), v = Math.random() < 0.85 ? 2 : 4; tiles.push({ v, r, c, fr: r, fc: c, pop: 0 }); if (v > best) best = v; };
     const stuck = () => { for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const t = at(r, c); if (!t) return false; if ((c < 3 && at(r, c + 1)?.v === t.v) || (r < 3 && at(r + 1, c)?.v === t.v)) return false; } return true; };
     const push = (dr, dc) => {
       tiles = tiles.filter(t => !t.gone); for (const t of tiles) { t.fr = t.r; t.fc = t.c; t.met = false; } let moved = false;

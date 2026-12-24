@@ -66,10 +66,13 @@ function goPublic() {
 /**
  * Between two holes at most one visitor: the quarterly review (every 3rd hole), a pitch (2, 6, 10 …), a spoon, the pivot table
  * in a crisis, or a letter from the authorities. Each one comes back through Golf.tee(). What was shown is saved first, so that a
- * reload never shows it twice.
+ * reload never shows it twice. A run that the last hole ended, or took public, goes there first: closing the game on the result
+ * card and coming back must not let a pitch pay the bill.
  */
 function resolvePostHole() {
-  const h = st.totalHolesCleared, keep = () => { saveMeta(); saveRun(); };
+  const h = st.totalHolesCleared, keep = () => { saveMeta(); saveRun(); }, world = getWorld();
+  if (world.id === WORLDS.length && (st.worldProgress[world.id] || 0) >= world.holes) { goPublic(); return; }
+  const why = Golf.whyOver(); if (why) { endRun(why); return; }
   if (h > 0 && h % 3 === 0 && !st.quarterlyShownForHole[h]) { st.quarterlyShownForHole[h] = true; keep(); triggerQuarterlyReview(); return; }
   if (h > 0 && (h - 2) % 4 === 0 && !st.pitchShownForHole[h]) { st.pitchShownForHole[h] = true; keep(); triggerPitchGauntlet(); return; }
   const spoon = checkSpoonAwards(); if (spoon) { keep(); triggerSpoonCeremony(spoon); return; }

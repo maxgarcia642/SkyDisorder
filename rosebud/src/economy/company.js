@@ -57,10 +57,10 @@ function applyStatChange(key, value) {
 function applyStrategyOffer(index) {
   const card = st.strategyOffers[index]; if (!card) return;
   if (st.strategyAt === st.totalHolesCleared) { playFail(); return; }
-  st.strategyAt = st.totalHolesCleared;
+  st.strategyAt = st.totalHolesCleared; const words = inWords(card);
   for (const key in card.effect) applyStatChange(key, card.effect[key]);
   st.activeInitiatives = [{ id: card.id, title: card.title, duration: 3, effect: { ...card.effect } }, ...st.activeInitiatives].slice(0, 4);
-  logStory(card.desc); sayLine(`${card.title}: ${inWords(card)}`, COL.gold);
+  logStory(card.desc); sayLine(`${card.title}: ${words}`, COL.gold);
   playSuccess(); refreshStrategyOffers(); saveRun();
 }
 
@@ -299,12 +299,13 @@ function maybeEvent() {
   ];
   const ev = pickRandom(events), gains = { money: Math.round((ev.money || 0) * purseScale() / 10) * 10 };
   for (const key of ['score', 'equity', 'reputation', 'hype', 'compliance']) gains[key] = ev[key] || 0;
-  st.money += gains.money; st.score += gains.score;
-  if (gains.equity) st.equity = Math.max(1, st.equity + gains.equity);
+  if (gains.equity) gains.equity = Math.max(1, st.equity + gains.equity) - st.equity;                 // an event leaves one percent at least
+  const words = inWords({ effect: gains, standingMap: ev.standing });
+  st.money += gains.money; st.score += gains.score; st.equity += gains.equity;
   for (const key of ['reputation', 'hype', 'compliance']) st[key] = clamp(st[key] + gains[key], 0, 100);
   for (const key in ev.standing) adjustStanding(key, ev.standing[key]);
   logStory(`${ev.text}.`);
-  sayLine(`${ev.text}: ${inWords({ effect: gains, standingMap: ev.standing })}`, ev.color);
+  sayLine(`${ev.text}: ${words}`, ev.color);
 }
 
 /** Put this run on the board of the best twelve. */

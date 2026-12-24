@@ -65,7 +65,7 @@ function updateShotGames(dt) {
 /** The course in the background, the window, how much time is left, and how far it is to a pass. */
 function drawShotGame(mini, title, below) {
   Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.62)'); txt(title, W / 2, 22, 14, COL.yel); drawMiniWindow(miniDisplayLabel(mini, 'GAME'), mini);
-  const { x, y, w, h, k } = MINI_WINDOW, wide = w * k, share = mini.left / mini.seconds, score = mini.getScore() / 100;
+  const { x, y, w, h, k } = MINI_WINDOW, wide = w * k, share = mini.left / mini.seconds, score = perfToScalar(mini.getPerformance()) / 100;          // the number the game is judged by, not the rounded one: 49.5 has not passed
   rect(x, y - 38, wide, 8, 'rgba(255,255,255,.15)', 4); rect(x, y - 38, wide * share, 8, share > 0.4 ? COL.cyan : share > 0.2 ? COL.ora : COL.red, 4); small('time', x - 8, y - 34, 16, COL.mute, 'right');
   rect(x, y - 25, wide, 8, 'rgba(255,255,255,.15)', 4); if (score > 0.01) rect(x, y - 25, wide * score, 8, score >= 0.5 ? COL.grn : COL.gold, 4); rect(x + wide / 2 - 1, y - 28, 2, 14, '#fff'); small('score', x - 8, y - 21, 16, COL.mute, 'right'); small(score >= 0.5 ? 'passed' : 'the line passes', x + wide + 8, y - 21, 16, score >= 0.5 ? COL.grn : COL.mute);
   if (mini.announcer) smallWrap(mini.announcer, W / 2, y + h * k + 46, 19, 620, COL.gold, 'center', 2); small(below, W / 2, 530, 18, COL.mute, 'center');
