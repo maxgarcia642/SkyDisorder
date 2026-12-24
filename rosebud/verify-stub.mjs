@@ -333,9 +333,10 @@ check('the keyboard alone works every page: TAB reaches each thing that can be p
 check('a second ENTER never hires, benches or lets go the next one who moved up to that place, and TAB goes on from there', () => {
   const { st, UI } = probe, ids = Object.keys(probe.ARCHETYPE_STATS), people = () => JSON.stringify([st.money, st.roster, st.bench, (st.jobOffers || []).map(o => o.id)]);
   const open = (page, team) => { probe.startNewRun(1); st.money = 1e6; st.roster = ids.slice(0, team); st.bench = ids.slice(4, 7); for (const id of [...st.roster, ...st.bench]) st.teamStats[id] = { stamina: 100, morale: 75, loyalty: 50 }; st.screen = page; UI.mark = null; probe.drawScreen(); };
-  for (const [page, team, own] of [['jobfair', 4, 2], ['bench', 4, 1], ['bench', 3, 1]]) {                 // own: OTHERS and BACK, BACK. With three on the team there is room to ACTIVATE
-    open(page, team); const n = UI.stops().length, nobody = UI.stops().filter(b => !b.who).length;
-    if (nobody !== own) throw new Error(`${page}: ${nobody - own} buttons about a person do not say about whom`);
+  // about: a HIRE for everybody who has no job yet, nine at most; on the bench TO THE BENCH, SWING FIRST (not for the first), ACTIVATE (with three on the team there is room) and LET GO. own: OTHERS and BACK, BACK.
+  for (const [page, team, about, own] of [['jobfair', 4, Math.min(9, ids.length - 7), 2], ['bench', 4, 4 + 3 + 3, 1], ['bench', 3, 3 + 2 + 3 + 3, 1]]) {
+    open(page, team); const n = UI.stops().length, said = UI.stops().filter(b => b.who).length;
+    if (said !== about || n - said !== own) throw new Error(`${page}, ${team} on the team: ${said} buttons say about whom they are and ${n - said} do not; it should be ${about} and ${own}`);
     for (let i = 0; i < n; i++) {
       open(page, team); for (let k = 0; k <= i; k++) UI.tab(1);
       if (!UI.marked().who) continue;

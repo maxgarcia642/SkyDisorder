@@ -84,7 +84,7 @@ against what the plan and the audit ask of it, and these gaps were closed:
 |---|---|
 | `node verify-stub.mjs` | ALL CHECKS PASSED (32); 24 runs without a failure |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| 28 guarded lines broken one at a time | 27 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
+| 29 guarded lines broken one at a time | 28 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
 | Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
 | ESLint, recommended rules, on the joined script | 0 errors, 0 warnings |
 | Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |
