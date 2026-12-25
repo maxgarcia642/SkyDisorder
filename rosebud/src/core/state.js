@@ -8,9 +8,16 @@ function cloneEquipment() {
   return EQUIPMENT.map(item => ({ ...item }));
 }
 
+/** What a player gets who has not set anything here: less motion and stronger colours at once, if the system is already told to. */
 function defaultSettings() {
-  const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  return { music: true, sfx: true, steady: false, calm, slowText: false };
+  const asks = (query) => !!(window.matchMedia && window.matchMedia(query).matches);
+  return { music: true, sfx: true, steady: false, calm: asks('(prefers-reduced-motion: reduce)'), slowText: false, large: false, contrast: asks('(prefers-contrast: more)'), hold: false, level: 'normal', skipGames: false };
+}
+/** The settings out of a save. What is missing or damaged gets its usual value, and what only a later version knows is kept for it. */
+function soundSettings(saved) {
+  const usual = defaultSettings(), out = { ...usual, ...(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}) };
+  for (const key of Object.keys(usual)) if (typeof out[key] !== typeof usual[key]) out[key] = usual[key];
+  if (!Object.hasOwn(LEVELS, out.level)) out.level = usual.level; return out;
 }
 function getMetaDefaults() {
   return {
@@ -30,8 +37,8 @@ function getFreshState() {
   return {
     screen: 'menu',
     menuIndex: 0,
-    mouseX: W / 2,
-    mouseY: H / 2,
+    mouseX: -99,                                // nowhere until it has moved: whoever plays without a mouse sees nothing lit
+    mouseY: -99,
     time: 0,
     lastTime: 0,
     shake: 0,
@@ -198,7 +205,7 @@ function loadMeta() {
   if (!Array.isArray(merged.leaderboard)) merged.leaderboard = [];
   if (!merged.trainingBest) merged.trainingBest = {};
   if (!merged.arcadeBest) merged.arcadeBest = {};
-  merged.settings = { ...defaultSettings(), ...(merged.settings || {}) };
+  merged.settings = soundSettings(merged.settings);
   const rows = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), found = merged.discovered || {};          // a list that is missing or damaged starts empty: it must not stop the game at its door
   merged.discovered = { sponsors: rows(found.sponsors), competitors: rows(found.competitors), hires: rows(found.hires) };
   merged.uploadedRepos = rows(merged.uploadedRepos);

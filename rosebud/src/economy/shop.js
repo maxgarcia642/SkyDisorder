@@ -38,14 +38,14 @@ function toggleEquipment(id) {
 function drawShop() {
   const wear = st.shopTab === 'equipment', tab = (to) => () => { st.shopTab = to; playClick(); };
   page('MARKET', COL.gold, '', dollars(st.money));
-  UI.button(34, 60, 160, 30, 'FOR ONE HOLE', tab('powerups'), { px: 20, on: !wear, color: COL.cyan, key: 'ArrowLeft' }); UI.button(202, 60, 160, 30, 'TO KEEP', tab('equipment'), { px: 20, on: wear, color: COL.cyan, key: 'ArrowRight' });
-  small(wear ? 'Bought once. Click to take it off or put it on.' : 'Used up by the next hole that has use for it.', W - 38, 76, 18, COL.mute, 'right');
+  [['FOR ONE HOLE', 'powerups', 34, 'ArrowLeft'], ['TO KEEP', 'equipment', 202, 'ArrowRight']].forEach(([label, to, left, key]) => { const { x, y, w } = UI.at(left, 60, 160, 30, 8); UI.button(x, y, w, 30, label, tab(to), { px: 20, on: wear === (to === 'equipment'), color: COL.cyan, key }); });
+  UI.line(wear ? 'Bought once. Click to take it off or put it on.' : 'Used up by the next hole that has use for it.', W - 38, 76, 18, COL.mute, 'right');
   (wear ? st.equipment : st.powerups).forEach((it, i) => {
-    const x = 34 + (i % 2) * 344, y = 100 + (i >> 1) * 99, cost = wear ? it.cost : powerupCost(it), full = it.id === 'life' && st.maxStrikes >= STRIKES_MOST, can = st.money > cost && !full, act = () => (!wear ? buyPowerup(it.id) : it.owned ? toggleEquipment(it.id) : buyEquipment(it.id));
-    rect(x, y, 338, 92, it.owned ? 'rgba(74,222,128,.09)' : 'rgba(255,255,255,.05)', 8, it.owned ? COL.grn : 'rgba(255,255,255,.22)', 1.5);
-    small(it.icon, x + 32, y + 46, 34, '#fff', 'center'); small(it.name, x + 64, y + 19, 22, COL.yel); smallWrap(it.desc, x + 64, y + 42, 17, 178, COL.pale, 'left', 3);
+    const { x, y, w } = UI.at(34 + (i % 2) * 344, 100 + (i >> 1) * 99, 338, 92), cost = wear ? it.cost : powerupCost(it), full = it.id === 'life' && st.maxStrikes >= STRIKES_MOST, can = st.money > cost && !full, act = () => (!wear ? buyPowerup(it.id) : it.owned ? toggleEquipment(it.id) : buyEquipment(it.id));
+    rect(x, y, w, 92, it.owned ? 'rgba(74,222,128,.09)' : 'rgba(255,255,255,.05)', 8, it.owned ? COL.grn : 'rgba(255,255,255,.22)', 1.5);
+    small(it.icon, x + 32, y + 46, 34, '#fff', 'center'); small(it.name, x + 64, y + 19, 22, COL.yel); smallWrap(it.desc, x + 64, y + 42, 17, w - 160, COL.pale, 'left', 3);
     const label = full ? 'ENOUGH' : !it.owned ? dollars(cost) : !wear ? 'IN THE BAG' : it.equipped ? 'WORN' : 'PUT ON';
-    UI.button(x + 246, y + 28, 84, 36, label, act, { px: label.length > 7 ? 17 : 21, key: String(i + 1), on: it.owned ? wear && it.equipped : can, off: full || (it.owned ? !wear : !can), color: it.owned && !it.equipped ? COL.ora : COL.grn });
+    UI.button(x + w - 92, y + 28, 84, 36, label, act, { px: label.length > 7 ? 17 : 21, key: String(i + 1), on: it.owned ? wear && it.equipped : can, off: full || (it.owned ? !wear : !can), color: it.owned && !it.equipped ? COL.ora : COL.grn });
   });
   backButton();
 }

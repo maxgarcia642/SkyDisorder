@@ -20,9 +20,9 @@ function handleMiniInput(evt) { const mini = activeMini(); if (mini) mini.handle
 
 // ── mouse ────────────────────────────────────────────────────────────────────────────────
 /** On the course a press counts when the button goes down, not when it comes up: the meter is about moments. */
-function pressCourse(mx, my, touch) {
+function pressCourse(mx, my, touch, by) {
   ensureAudio(); if (st.transition > 0) return;
-  if (st.ledgerOverlayOpen) { if (!UI.click(mx, my)) closeLedger(); } else if (!dismissLine(mx, my)) Golf.down(mx, my, touch);   // lines are only up while the ball flies or lies: a tap on one is never a swing
+  if (st.ledgerOverlayOpen) { if (!UI.click(mx, my)) closeLedger(); } else if (!dismissLine(mx, my)) Golf.down(mx, my, touch, by);   // lines are only up while the ball flies or lies: a tap on one is never a swing
 }
 /** The golf has had this press: the click that follows it is not meant for the next screen. */
 let pressTaken = false;
@@ -33,38 +33,40 @@ C.addEventListener('mousedown', evt => {
   pressTaken = true; if (!evt.button) pressCourse(p.mx, p.my, false);
 });
 C.addEventListener('click', evt => { const p = trackPointer(evt), taken = pressTaken; pressTaken = false; if (p && !taken) onCanvasClick(p.mx, p.my); });
-window.addEventListener('mouseup', evt => { const p = getCanvasPointer(evt); if (!p) return; Golf.up(p.mx, p.my); handleMiniInput(evt); });
+window.addEventListener('mouseup', evt => { const p = getCanvasPointer(evt); if (!p) return; Golf.up(p.mx, p.my, evt.button ? '' : 'pointer'); handleMiniInput(evt); });
 C.addEventListener('mousemove', evt => {
   const p = trackPointer(evt); if (!p) return;
   if (st.screen === 'playing') Golf.drag(p.mx, p.my); else handleMiniInput(evt);
 });
 
+/** Scroll what is too long for the screen: the two long pages, and with LARGE TEXT every page. → false when there is nothing of the kind */
+function scrollPage(by) {
+  if (FLOW.live) return UI.scroll(by); const run = { footnotes: scrollFootnotes, said: scrollSaid }[st.screen]; if (run) run(by); return !!run;
+}
 let wheelAt = 0;
 C.addEventListener('wheel', evt => {
-  if (st.screen === 'footnotes') { evt.preventDefault(); scrollFootnotes(evt.deltaY); }
-  else if (st.screen === 'said') { evt.preventDefault(); scrollSaid(evt.deltaY); }
-  else if (st.screen === 'playing') { evt.preventDefault(); if (!st.ledgerOverlayOpen && Math.abs(evt.deltaY) > 3 && performance.now() - wheelAt > 130) { wheelAt = performance.now(); Golf.wheel(evt.deltaY); } }
+  if (scrollPage(evt.deltaY)) evt.preventDefault();
+  else if (st.screen === 'playing') { evt.preventDefault(); if (!FLOW.live && !st.ledgerOverlayOpen && Math.abs(evt.deltaY) > 3 && performance.now() - wheelAt > 130) { wheelAt = performance.now(); Golf.wheel(evt.deltaY); } }
 }, { passive: false });
 
 // ── touch ────────────────────────────────────────────────────────────────────────────────
-/** Where a finger went down on a page. Lifted at the same spot it is a click; moved, it scrolls. */
+/** Where a finger went down on a page. Lifted at the same spot it is a click; moved, it scrolls. On the course it counts when it goes down, but on a card that scrolls there. */
 let tap = null;
-const asMouse = (type, evt) => { const t = evt.changedTouches[0]; return { type, clientX: t.clientX, clientY: t.clientY, key: null }; };
+const asMouse = (type, evt) => { const t = evt.changedTouches[0]; return { type, clientX: t.clientX, clientY: t.clientY, key: null }; }, finger = (t) => `finger ${t.identifier}`;       // each finger has a name: a swing that is held ends with the one that began it
 C.addEventListener('touchstart', evt => {
   evt.preventDefault(); const like = asMouse('mousedown', evt), p = trackPointer(like); tap = null; if (!p) return;
-  if (st.screen === 'playing') { pressCourse(p.mx, p.my, true); return; }
-  tap = { x: p.mx, y: p.my, at: p.my, far: false }; handleMiniInput(like);
+  if (st.screen === 'playing' && !FLOW.live) { pressCourse(p.mx, p.my, true, finger(evt.changedTouches[0])); return; }
+  tap = { x: p.mx, y: p.my, at: p.my, far: false, course: st.screen === 'playing' }; handleMiniInput(like);
 }, { passive: false });
 C.addEventListener('touchmove', evt => {
   evt.preventDefault(); const like = asMouse('mousemove', evt), p = trackPointer(like); if (!p) return;
-  if (st.screen === 'playing') { Golf.drag(p.mx, p.my); return; }
+  if (st.screen === 'playing' && !tap) { Golf.drag(p.mx, p.my); return; }
   handleMiniInput(like); if (!tap) return;
-  if (st.screen === 'footnotes') scrollFootnotes(tap.at - p.my); else if (st.screen === 'said') scrollSaid(tap.at - p.my);
-  tap.at = p.my; if (Math.hypot(p.mx - tap.x, p.my - tap.y) > 14) tap.far = true;
+  scrollPage(tap.at - p.my); tap.at = p.my; if (Math.hypot(p.mx - tap.x, p.my - tap.y) > 14) tap.far = true;
 }, { passive: false });
 const touchOver = (evt) => {
   evt.preventDefault(); ensureAudio(); const like = asMouse('mouseup', evt), p = getCanvasPointer(like), was = tap; tap = null;
-  if (p && !was) Golf.up(p.mx, p.my); else if (was) { handleMiniInput(like); if (!was.far && evt.type === 'touchend') onCanvasClick(was.x, was.y); }
+  if (p && !was) { if (evt.type === 'touchcancel') Golf.letGo(); else for (const t of evt.changedTouches) Golf.up(p.mx, p.my, finger(t)); } else if (was) { handleMiniInput(like); if (!was.far && evt.type === 'touchend') { if (was.course && st.screen === 'playing') pressCourse(was.x, was.y, true); else if (!was.course) onCanvasClick(was.x, was.y); } }
   st.mouseX = st.mouseY = -99;
 };
 C.addEventListener('touchend', touchOver, { passive: false });
@@ -72,25 +74,23 @@ C.addEventListener('touchcancel', touchOver, { passive: false });
 
 // ── keys ─────────────────────────────────────────────────────────────────────────────────
 const isKey = (evt, ...names) => names.includes(evt.key.length === 1 ? evt.key.toLowerCase() : evt.key);
-/** On most screens a key presses the button that names it. */
-const pageKey = (evt) => { if (!evt.repeat) UI.key(evt.key); };
-const FOOTNOTE_KEYS = { ArrowUp: -60, ArrowDown: 60, PageUp: -340, PageDown: 340, Home: -1e6, End: 1e6 };
+const SCROLL_KEYS = { ArrowUp: -60, ArrowDown: 60, PageUp: -340, PageDown: 340, Home: -1e6, End: 1e6 };
+/** On most screens a key presses the button that names it. What no button wants scrolls a long page. */
+const pageKey = (evt) => { if (UI.named(evt.key)) { if (!evt.repeat) UI.key(evt.key); } else if (SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]); };
 
 const KEYS = {
   playing(evt) {
     if (st.ledgerOverlayOpen) { pageKey(evt); return; }
-    if (!Golf.key(evt.key, evt.repeat) && !evt.repeat && isKey(evt, 'p')) openPivot();
+    if (Golf.key(evt.key, evt.repeat)) return; if (FLOW.live && SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]); else if (!evt.repeat && isKey(evt, 'p')) openPivot();
   },
   menu(evt) {
-    const items = getMenuItems(), odd = items.length % 2, n = items.length + odd, slot = odd && st.menuIndex ? st.menuIndex + 1 : st.menuIndex, to = (i) => { st.menuIndex = (i + items.length) % items.length; playClick(); };
+    const items = getMenuItems(), odd = items.length % 2, n = items.length + odd, slot = odd && st.menuIndex ? st.menuIndex + 1 : st.menuIndex, to = (i) => { st.menuIndex = (i + items.length) % items.length; FLOW.want = items[st.menuIndex].action; playClick(); };
     const row = (by) => { const s = (slot + by + n) % n; to(odd ? Math.max(0, s - 1) : s); };                          // with an odd number of items the first one is two wide
     if (isKey(evt, 'ArrowUp')) row(-2); else if (isKey(evt, 'ArrowDown')) row(2); else if (isKey(evt, 'ArrowLeft')) to(st.menuIndex - 1); else if (isKey(evt, 'ArrowRight')) to(st.menuIndex + 1);
     else if (evt.shiftKey && isKey(evt, 'e')) menuAction('preview_epilogue'); else if (evt.shiftKey && isKey(evt, 's')) menuAction('preview_spoon');
     else if (isKey(evt, 'f')) to(items.findIndex(item => item.action === 'footnotes'));
-    else if (isKey(evt, 'Enter', ' ') && !evt.repeat) menuAction(items[clamp(st.menuIndex, 0, items.length - 1)].action);
+    else if (isKey(evt, 'Enter', ' ') && !evt.repeat) menuAction(items[clamp(st.menuIndex, 0, items.length - 1)].action); else if (SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]);
   },
-  footnotes(evt) { const by = FOOTNOTE_KEYS[evt.key]; if (by) scrollFootnotes(by); else pageKey(evt); },
-  said(evt) { const by = FOOTNOTE_KEYS[evt.key]; if (by) scrollSaid(by); else pageKey(evt); },
 };
 
 document.addEventListener('keydown', evt => {

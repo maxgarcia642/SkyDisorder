@@ -19,7 +19,7 @@ const Golf = (() => {
     /** Everything stands still behind an open panel. The board is called while the last putt is still being cheered: it waits for the result card to be put away. */
     get held() { return !!self.panel || st.ledgerOverlayOpen || (st.boardOpen && self.stage === 'none'); },
   };
-  let seed = 0, drawn = false, stamp = 0, ahead = 0, fade = 0, shake = 0, heading = 0, eye = null, grab = null, turning = 0, turned = 0, rockets = 0, rocketAt = 0, rocketGap = 0.35, sparks = 26;
+  let seed = 0, drawn = false, stamp = 0, ahead = 0, fade = 0, shake = 0, heading = 0, eye = null, grab = null, turning = 0, turned = 0, rockets = 0, rocketAt = 0, rocketGap = 0.35, sparks = 26, holding = '';      // holding: with HOLD TO SWING, the key or finger that keeps the swing going
   const keys = { left: false, right: false }, bits = [], P = {}, Q = {};
 
   // ── in and out ───────────────────────────────────────────────────────────────────────────
@@ -34,7 +34,7 @@ const Golf = (() => {
   const freshHole = (world, number) => ({ world, number, day: 1 + Math.floor(Math.random() * 9), seed: 1 + Math.floor(Math.random() * 999999), keep: null, counted: 0, lift: 0, drift: 0, warm: false, review: false, still: false, sharp: false });
 
   self.tee = () => {
-    st.screen = 'playing'; st.boardOpen = false; self.panel = ''; self.result = null; grab = null; turning = 0; keys.left = keys.right = false;
+    st.screen = 'playing'; st.boardOpen = false; self.panel = ''; self.result = null; grab = null; turning = 0; holding = ''; keys.left = keys.right = false;
     const world = getWorld(), cleared = (st.worldProgress[world.id] || 0) >= world.holes; if (cleared && world.id === WORLDS.length) { goPublic(); return; }
     const why = self.whyOver(); if (why) { endRun(why); return; } let g = st.golf;
     if (g && (g.world !== world.id || g.number !== st.holeInWorld)) g = st.golf = null;
@@ -62,7 +62,7 @@ const Golf = (() => {
     const form = (who ? 0.9 + clamp((who.base - 60) / 100, 0, 0.3) : 0.9) * (team && team.stamina < 25 ? 0.85 : 1);              // better people have a wider sweet spot, tired ones a narrower one
     return {
       speed: clamp((0.92 + (getWorld().difficulty - 1) * 0.24) * pace / 150, 0.7, 1.75), wide: form * (g.sharp ? 1.45 : 1) * (1 - Math.min(0.35, feud.anglePenalty / 70)), touch: on('putter') ? 1.35 : 1,
-      far: (on('driver') ? 1.06 : 1) * (1 - (1 - feud.powerMultiplier) * 0.35), still: g.still, steady: !!st.settings.steady, mulligans: has('mulligan') ? 1 : 0, lift: g.lift, drift: g.drift,
+      far: (on('driver') ? 1.06 : 1) * (1 - (1 - feud.powerMultiplier) * 0.35), still: g.still, steady: !!(st.settings.steady || st.settings.hold), hold: !!st.settings.hold, mulligans: has('mulligan') ? 1 : 0, lift: g.lift, drift: g.drift,
     };
   }
   function startRound() {
@@ -253,7 +253,7 @@ const Golf = (() => {
   }
   /** Now and then, once a hole at most, the ball has to wait in mid-air while somebody reviews it. */
   function maybeReview() {
-    const r = self.round, f = r.fly, g = st.golf; if (f.asked || f.club.putter || f.fast || g.review || !st.totalHolesCleared || self.since < 0.9 || r.airLeft > 0.6 || r.airLeft < 0.3) return;
+    const r = self.round, f = r.fly, g = st.golf; if (st.settings.skipGames || f.asked || f.club.putter || f.fast || g.review || !st.totalHolesCleared || self.since < 0.9 || r.airLeft > 0.6 || r.airLeft < 0.3) return;
     f.asked = true; if (Math.random() < 0.05 + getWorld().difficulty * 0.045) { g.review = true; startReview(); }
   }
   /** Slow machine: fewer pixels. If that does not help, it is not the pixels: put them back. */
@@ -273,7 +273,7 @@ const Golf = (() => {
       if (view.render(W, H, self.clock)) X.drawImage(view.canvas, 0, 0, W, H); else drawBackground();
       field();
     }
-    GolfHud.draw(self); if (fade > 0.01) rect(0, 0, W, H, `rgba(8,3,18,${Math.min(1, fade).toFixed(2)})`);
+    GolfHud.draw(self); UI.shut(); if (fade > 0.01) { X.fillStyle = `rgba(8,3,18,${Math.min(1, fade).toFixed(2)})`; X.fillRect(0, 0, W, H); }
   };
   /** The picture without the numbers, for the games that run in front of it. */
   self.backdrop = () => { if (self.step < READY || !self.view || !self.round) { drawBackground(); return; } Object.assign(self.view.camera, cam); if (self.view.render(W, H, self.clock)) X.drawImage(self.view.canvas, 0, 0, W, H); field(); };
@@ -298,12 +298,13 @@ const Golf = (() => {
       X.fillStyle = 'rgba(10,6,24,.55)'; X.beginPath(); X.ellipse(P.x, P.y + 1, s + 1.2, (s + 1.2) * 0.7, 0, 0, 7); X.fill(); X.fillStyle = roll && !r.putting ? '#9fe8ff' : '#fff36b'; X.beginPath(); X.ellipse(P.x, P.y, s, s * 0.7, 0, 0, 7); X.fill();
     }
     if (land && view.project(land.x, land.y, ground(land.x, land.y), P)) { const w = Math.max(7, P.k * 3), h = Math.max(2.5, w * tiltOf(P)); X.lineWidth = 4; X.strokeStyle = 'rgba(10,6,24,.5)'; X.beginPath(); X.ellipse(P.x, P.y, w, h, 0, 0, 7); X.stroke(); X.lineWidth = 2; X.strokeStyle = '#fff36b'; X.stroke(); }
-    if (!r.putting && view.project(end.x, end.y, ground(end.x, end.y), P)) small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, P.y - 12, 18, '#fff36b', 'left', true);
+    if (r.putting || !view.project(end.x, end.y, ground(end.x, end.y), P)) return; const big = large(), at = big ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12;      // in large letters under the ring, for over it stand the hints of the first hole, and the words after a shot instead of it
+    if (!big || !(self.toast || self.word)) small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);
   }
   function otherBall() {
     const { rival, round, view } = self; if (!rival || !rival.spots) return; const n = Math.min(round.shots.length, rival.spots.length); if (!n || self.look) return; const s = rival.spots[n - 1]; if (s.lie === 'cup') return;
     const z = ground(s.to.x, s.to.y); if (!view.project(s.to.x, s.to.y, z, P) || P.d < 2.5) return; const size = Math.max(2.4, P.k * 0.05);
-    X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(P.x + 1, P.y, size * 1.2, size * 0.5, 0, 0, 7); X.fill(); X.fillStyle = '#ff4b55'; X.beginPath(); X.arc(P.x, P.y - size, size, 0, 7); X.fill(); if (P.d < 90) small(rival.short, P.x, P.y - size * 2 - 11, 15, '#ff9aa0', 'center', true);
+    X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(P.x + 1, P.y, size * 1.2, size * 0.5, 0, 0, 7); X.fill(); X.fillStyle = '#ff4b55'; X.beginPath(); X.arc(P.x, P.y - size, size, 0, 7); X.fill(); if (P.d < 90) small(rival.short, P.x, P.y - size * 2 - sized(11), sized(15), '#ff9aa0', 'center', true);
   }
   function drawBall(p, color) {
     const { view, round } = self, low = ground(p.x, p.y); if (!view.project(p.x, p.y, low, P)) return; const s = Math.max(1.6, P.k * 0.05), up = p.z - low;
@@ -342,6 +343,13 @@ const Golf = (() => {
     if (self.stage === 'card') { self.go(); return; } if (self.stage === 'result') { self.next(); return; } if (self.stage !== 'play' || self.held) return;
     if (self.look) { self.look = null; toTheBall(); return; } const r = self.round; if (r.phase === 'power' || r.phase === 'timing') catchUp(); r.press(); if (r.phase === 'rest' && !r.over) r.wait = Math.min(r.wait, 0.05);
   };
+  /** HOLD TO SWING: whoever has just started the swing keeps it going. by: a key, the mouse ('pointer') or one finger of several. */
+  const keepUp = (by) => { const r = self.round; if (r && r.mods.hold && r.phase === 'power') holding = by; };
+  /** Letting go of it stops the swing, and the ball is hit. Let go at once, it was only a touch: the swing is taken back and costs nothing. */
+  function release(by) {
+    if (!holding || by !== holding) return; holding = ''; const r = self.round; if (!r || r.phase !== 'power') return; catchUp(); if (r.phase !== 'power') return;
+    if (r.pos < Math.min(0.15, r.plan.power / 2) || !r.press()) { r.cancel(); say('HOLD IT LONGER', 'Let go at the yellow mark', COL.white, 1.6); }
+  }
   self.club = (by) => { const r = self.round; if (self.stage === 'play' && !self.look && r.change(by)) { play('tick'); return true; } return false; };
   /** Start turning (−1 left, +1 right); 0 stops. */
   self.turn = (dir) => { if (dir && self.stage === 'play' && self.round.phase === 'ready' && !turning) { self.round.turn(dir * (self.round.putting ? 0.25 : 0.5)); turned = 0; } turning = dir; };
@@ -351,24 +359,24 @@ const Golf = (() => {
   }
   self.fly = () => { if (self.stage !== 'play' || self.round.phase !== 'ready') return; if (self.look) { self.look = null; toTheBall(); } else self.look = { t: 0, life: 6 }; };
 
-  self.down = (mx, my, touch = false) => {
+  self.down = (mx, my, touch = false, by = 'pointer') => {
     self.touch = touch; const r = self.round;
-    if (self.stage === 'play' && !self.held && r && (r.phase === 'power' || r.phase === 'timing')) { self.press(); return; }           // in the middle of a swing every spot is the button
-    if (UI.click(mx, my) || self.held || self.stage !== 'play' || !r) return;
+    if (self.stage === 'play' && !self.held && r && (r.phase === 'power' || r.phase === 'timing')) { if (!holding) self.press(); return; }           // in the middle of a swing every spot is the button, unless it is held: then only letting go counts
+    if (UI.click(mx, my)) { keepUp(by); return; } if (self.held || self.stage !== 'play' || !r) return;
     if (self.look || r.phase === 'flight' || r.phase === 'rest') self.press(); else if (r.phase === 'ready' && my > 44 && my < 486) grab = { x: mx, from: mx, y: my, at: self.clock, far: 0 };
   };
   self.drag = (mx, my) => {
     if (!grab || !self.round || self.round.phase !== 'ready') { grab = null; return; } const dx = mx - grab.x; grab.far = Math.max(grab.far, Math.abs(mx - grab.from), Math.abs(my - grab.y)); if (grab.far > 6) { self.round.turn(dx * (self.round.putting ? 0.035 : 0.09)); grab.x = mx; }
   };
-  self.up = (mx, my) => {
-    turning = 0; const g = grab; grab = null; if (!g || g.far > 6 || self.clock - g.at > 0.45 || !self.round || self.round.phase !== 'ready' || self.look) return;
+  self.up = (mx, my, by = 'pointer') => {
+    release(by); turning = 0; const g = grab; grab = null; if (!g || g.far > 6 || self.clock - g.at > 0.45 || !self.round || self.round.phase !== 'ready' || self.look) return;
     const p = self.view.ground(mx, my); if (p && Math.hypot(p.x - self.round.ball.x, p.y - self.round.ball.y) > 1.5) { self.round.aimAt(p.x, p.y); play('tick', { rate: 1.4 }); }
   };
   self.wheel = (by) => self.club(by > 0 ? 1 : -1);
   /** → true when the key was for the golf. */
   self.key = (key, repeat = false) => {
     const k = key.length === 1 ? key.toLowerCase() : key, r = self.round, playing = self.stage === 'play' && !self.held;
-    if (playing && (r.phase === 'power' || r.phase === 'timing') && k !== 'Escape') { if (!repeat && (k === ' ' || k === 'Enter')) self.press(); return true; }        // in a swing there is only the one button
+    if (playing && (r.phase === 'power' || r.phase === 'timing') && k !== 'Escape') { if (!repeat && !holding && (k === ' ' || k === 'Enter')) self.press(); return true; }        // in a swing there is only the one button
     if (k === 'Escape') { if (repeat) return true; if (self.panel) { self.panel = ''; playClick(); } else if (playing && self.look) self.fly(); else if (!(playing && r.cancel())) pauseGame(); return true; }
     if (playing) {
       const side = k === 'ArrowLeft' || k === 'a' ? 'left' : k === 'ArrowRight' || k === 'd' ? 'right' : '';
@@ -376,10 +384,11 @@ const Golf = (() => {
       if (k === 'ArrowUp' || k === 'w') { self.club(-1); return true; } if (k === 'ArrowDown' || k === 's') { self.club(1); return true; }
       if (k >= '1' && k <= '8' && k.length === 1) { if (!GolfRound.onGreen(self.hole, r.ball)) self.club(+k - 1 - r.clubNo); return true; }
     }
-    if (repeat) return k === ' ' || k === 'Enter'; if (playing && (k === ' ' || k === 'Enter')) { self.press(); return true; } return UI.key(k);
+    if (repeat) return k === ' ' || k === 'Enter'; if (playing && (k === ' ' || k === 'Enter')) { self.press(); keepUp(k); return true; } return UI.key(k);
   };
-  self.keyUp = (key) => { const k = key.length === 1 ? key.toLowerCase() : key; if (k === 'ArrowLeft' || k === 'a') keys.left = false; if (k === 'ArrowRight' || k === 'd') keys.right = false; };
-  self.letGo = () => { keys.left = keys.right = false; turning = 0; grab = null; };
+  self.keyUp = (key) => { const k = key.length === 1 ? key.toLowerCase() : key; release(k); if (k === 'ArrowLeft' || k === 'a') keys.left = false; if (k === 'ArrowRight' || k === 'd') keys.right = false; };
+  /** Nothing is pressed any more, because the window lost the keyboard or a finger was taken away: a swing that was being held is not hit, it is taken back. */
+  self.letGo = () => { keys.left = keys.right = false; turning = 0; grab = null; if (holding) { holding = ''; if (self.round) self.round.cancel(); } };
 
   Object.assign(self, { say, feet, yards, READY, MPH, cam });
   return self;

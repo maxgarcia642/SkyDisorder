@@ -1,11 +1,12 @@
 // SkyDisorder — The games around a shot: the warm-up before the tee shot, and the review while the ball hangs in the air.
 
+const miniWindow = () => (large() ? MINI_LARGE : MINI_WINDOW);
 /** The window every cabinet runs in. */
 function drawMiniWindow(title, mini) {
-  const skin = getMiniWindowSkin(mini), { x, y, w, h, k } = MINI_WINDOW;
+  const skin = getMiniWindowSkin(mini), { x, y, w, h, k } = miniWindow(), big = large();
   X.save(); X.translate(x, y); X.scale(k, k);
-  rect(5, 5, w, h + 18, 'rgba(0,0,0,.45)', 8); rect(-6, -6, w + 12, h + 28, skin.shell, 8, skin.border, 2); rect(0, 0, w, h, skin.fill, 4);
-  X.save(); X.beginPath(); X.rect(0, 0, w, h); X.clip(); mini.render(); X.restore(); small(title, w / 2, h + 10, 15, skin.label, 'center'); X.restore();
+  if (big) rect(-3, -1.3, w + 6, h + 2.6, skin.shell, 3, skin.border, 1); else { rect(5, 5, w, h + 18, 'rgba(0,0,0,.45)', 8); rect(-6, -6, w + 12, h + 28, skin.shell, 8, skin.border, 2); } rect(0, 0, w, h, skin.fill, 4);
+  X.save(); X.beginPath(); X.rect(0, 0, w, h); X.clip(); mini.render(); X.restore(); if (!big) small(title, w / 2, h + 10, 15, skin.label, 'center'); X.restore();
 }
 
 /**
@@ -56,27 +57,44 @@ function finishReview(counts = true) {
 
 // ── both on the screen ───────────────────────────────────────────────────────────────────
 /** The cabinet that is being played, wherever that is. */
-function activeMini() { return st.screen === 'pregate' ? st.pregateMini : st.screen === 'chaos' ? st.chaosMini : st.screen === 'training' ? st.trainingMini : st.screen === 'arcade' && st.arcadePhase === 'play' ? st.arcadeMini : null; }
+function activeMini() { const mini = miniOnScreen(); return miniWaits(mini) ? null : mini; }
+function miniOnScreen() { return st.screen === 'pregate' ? st.pregateMini : st.screen === 'chaos' ? st.chaosMini : st.screen === 'training' ? st.trainingMini : st.screen === 'arcade' && st.arcadePhase === 'play' ? st.arcadeMini : null; }
 
 function updateShotGames(dt) {
+  if (miniWaits(miniOnScreen())) return;
   if (st.screen === 'pregate') { const m = st.pregateMini; if (m) m.update(dt); if (!m || m.isDone()) finishWarmup(); }
   if (st.screen === 'chaos') { const m = st.chaosMini; if (m) m.update(dt); if (!m || m.isDone()) finishReview(); }
 }
 /** The course in the background, the window, how much time is left, and how far it is to a pass. */
 function drawShotGame(mini, title, below) {
-  Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.62)'); txt(title, W / 2, 22, 14, COL.yel); drawMiniWindow(miniDisplayLabel(mini, 'GAME'), mini);
-  const { x, y, w, h, k } = MINI_WINDOW, wide = w * k, share = mini.left / mini.seconds, score = perfToScalar(mini.getPerformance()) / 100;          // the number the game is judged by, not the rounded one: 49.5 has not passed
-  rect(x, y - 38, wide, 8, 'rgba(255,255,255,.15)', 4); rect(x, y - 38, wide * share, 8, share > 0.4 ? COL.cyan : share > 0.2 ? COL.ora : COL.red, 4); small('time', x - 8, y - 34, 16, COL.mute, 'right');
-  rect(x, y - 25, wide, 8, 'rgba(255,255,255,.15)', 4); if (score > 0.01) rect(x, y - 25, wide * score, 8, score >= 0.5 ? COL.grn : COL.gold, 4); rect(x + wide / 2 - 1, y - 28, 2, 14, '#fff'); small('score', x - 8, y - 21, 16, COL.mute, 'right'); small(score >= 0.5 ? 'passed' : 'the line passes', x + wide + 8, y - 21, 16, score >= 0.5 ? COL.grn : COL.mute);
+  const big = large(), { x, y, w, h, k } = miniWindow(), wide = w * k; Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.62)'); if (!big) txt(title, W / 2, 22, 14, COL.yel); drawMiniWindow(miniDisplayLabel(mini, 'GAME'), mini);
+  const share = mini.left / mini.seconds, score = perfToScalar(mini.getPerformance()) / 100, passed = score >= 0.5, track = 'rgba(255,255,255,.15)';          // the number the game is judged by, not the rounded one: 49.5 has not passed
+  const line = (x, y, wide, high, part, color) => { rect(x, y, wide, high, track, 4); if (part > 0.01) rect(x, y, wide * part, high, color, 4); }, left = share > 0.4 ? COL.cyan : share > 0.2 ? COL.ora : COL.red, got = passed ? COL.grn : COL.gold;
+  if (big) { small('time', 26, 16, 24, COL.mute); line(72, 10, 250, 12, share, left); small(passed ? 'passed' : 'score', 402, 16, 24, passed ? COL.grn : COL.mute, 'right'); line(410, 10, 313, 12, score, got); rect(565, 6, 3, 20, '#fff'); return; }
+  line(x, y - 38, wide, 8, share, left); small('time', x - 8, y - 34, 16, COL.mute, 'right');
+  line(x, y - 25, wide, 8, score, got); rect(x + wide / 2 - 1, y - 28, 2, 14, '#fff'); small('score', x - 8, y - 21, 16, COL.mute, 'right'); small(passed ? 'passed' : 'the line passes', x + wide + 8, y - 21, 16, passed ? COL.grn : COL.mute);
   if (mini.announcer) smallWrap(mini.announcer, W / 2, y + h * k + 46, 19, 620, COL.gold, 'center', 2); small(below, W / 2, 530, 18, COL.mute, 'center');
 }
+/** The buttons under the window; run gets how high they are. */
+function underMini(run) { if (large()) UI.grow(W / 2, 482, W / 2, 510, () => run(30)); else run(34); }
+
+// With LARGE TEXT a cabinet fills the screen. What stands around it otherwise is a page of its own, and the game waits until that has been read.
+const miniWaits = (mini) => !!mini && large() && !mini.begun;
+function beginMini(mini) { mini.begun = true; playClick(); }
+/** label, leave: the button for whoever does not want to play. */
+function drawMiniPage(mini, title, below, label, leave) {
+  const name = miniDisplayLabel(mini, 'GAME'), say = (text, px, color) => UI.line(text, 0, 0, px, color, 'center'); Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.62)'); plate(3, 3, W - 6, H - 6, COL.yel, COL.night, 10); largeHead(title, COL.yel, title.length > 22 ? 14 : 18);
+  if (!name.toUpperCase().endsWith(title)) say(name, 28, COL.cyan); say(mini.how, 25, '#fff'); say(`${Math.round(mini.seconds)} seconds at most. Above the game stand the time and thy score: from the white line on it counts as passed.`, 20, COL.pale); say(below, 20, COL.pale); if (mini.announcer) say(mini.announcer, 19, COL.gold);
+  UI.foot(0, 0, 0, 0, 'START', () => beginMini(mini), { on: true, px: 26, key: ' |Enter' }); UI.foot(0, 0, 0, 0, label, leave, { px: 23, key: 'Escape', color: COL.cyan });
+}
+
 function drawPregate() {
-  UI.begin(); const m = st.pregateMini; if (!m) { Golf.backdrop(); return; }
-  drawShotGame(m, 'WARM-UP', 'A good one adds up to 6% distance. A bad one makes the first ball drift.');
-  UI.button(W / 2 - 168, 482, 160, 34, 'LOCK IT IN [L]', () => { finishWarmup(); playClick(); }, { on: true, px: 21, key: 'l' }); UI.button(W / 2 + 8, 482, 160, 34, 'WALK AWAY', () => { finishWarmup(false); playClick(); }, { px: 23, key: 'Escape', color: COL.cyan });   // every other key is the cabinet's
+  UI.begin(); const m = st.pregateMini; if (!m) { Golf.backdrop(); return; } const title = 'WARM-UP', below = 'A good one adds up to 6% distance. A bad one makes the first ball drift.', skip = () => { finishWarmup(false); playClick(); };
+  if (miniWaits(m)) { drawMiniPage(m, title, `${below} Without one nothing changes.`, 'SKIP', skip); return; } drawShotGame(m, title, below);
+  underMini(high => { UI.button(W / 2 - 168, 482, 160, high, 'LOCK IT IN [L]', () => { finishWarmup(); playClick(); }, { on: true, px: 21, key: 'l' }); UI.button(W / 2 + 8, 482, 160, high, 'SKIP [ESC]', skip, { px: 21, key: 'Escape', color: COL.cyan }); });          // every other key is the cabinet's
 }
 function drawChaos() {
-  UI.begin(); const m = st.chaosMini; if (!m) { Golf.backdrop(); return; }
-  drawShotGame(m, 'BALL PAUSED PENDING REVIEW', 'Pass, and the ball comes down closer to the pin. Fail, and it lands further off.');
-  UI.button(W / 2 - 90, 482, 180, 34, 'WAIVE REVIEW', () => { finishReview(false); playClick(); }, { px: 23, key: 'Escape', color: COL.cyan });
+  UI.begin(); const m = st.chaosMini; if (!m) { Golf.backdrop(); return; } const title = 'BALL PAUSED PENDING REVIEW', below = 'Pass, and the ball comes down closer to the pin. Fail, and it lands further off.', skip = () => { finishReview(false); playClick(); };
+  if (miniWaits(m)) { drawMiniPage(m, title, `${below} Skipped, it flies on as it was hit.`, 'SKIP', skip); return; } drawShotGame(m, title, below);
+  underMini(high => UI.button(W / 2 - 90, 482, 180, high, 'SKIP [ESC]', skip, { px: 21, key: 'Escape', color: COL.cyan }));
 }

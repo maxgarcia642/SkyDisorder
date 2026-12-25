@@ -43,9 +43,9 @@ function spawnPopup(text, x, y, opts = {}) {
   st.popups.push(p);
 }
 
-/** Words that float up. On the course, and whenever there is more to say than fits, they go into the band instead. */
+/** Words that float up. On the course, with LARGE TEXT, and whenever there is more to say than fits, they go into the band instead. */
 function addPopup(text, x, y, color = COL.white, size = 14, life = 1.6, world = true) {
-  if (BAND.caught || st.screen === 'playing' || text.length > 30) { sayLine(text, color); return; }
+  if (BAND.caught || st.screen === 'playing' || large() || text.length > 30) { sayLine(text, color); return; }
   spawnPopup(text, x, y, { color, size, life, world });
 }
 function clearPopups() { while (st.popups.length) popupPool.release(st.popups.pop()); }
