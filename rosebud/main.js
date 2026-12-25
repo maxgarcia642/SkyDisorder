@@ -29,22 +29,23 @@ function resumeGame() { st.returnTo = null; st.screen = 'playing'; playClick(); 
 
 const CONTROLS = [['SPACE, ENTER or a click', 'swing, stop, hit'], ['LEFT RIGHT, A D or drag', 'turn the aim'], ['UP DOWN, wheel or 1 to 8', 'another club'], ['tap the grass or the map', 'aim there'], ['ESCAPE', 'step back from a backswing']];
 function drawPaused() {
-  UI.begin(); Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.7)'); plate(135, 60, 480, 440, COL.yel, COL.night, 10); txt('PAUSED', W / 2, 94, 22, COL.yel);
+  const big = large(), lost = 'NOT SAVED: this browser\'s storage is full or blocked.', kept = 'The run is saved after every shot.', keys = st.settings.hold ? [[CONTROLS[0][0], 'hold, and let go to hit'], ...CONTROLS.slice(1)] : CONTROLS;
+  UI.begin(); Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.7)'); if (big) { plate(3, 3, W - 6, H - 6, COL.yel, COL.night, 10); largeHead('PAUSED', COL.yel, 22); } else { plate(135, 60, 480, 440, COL.yel, COL.night, 10); txt('PAUSED', W / 2, 94, 22, COL.yel); }
   const visit = (screen) => () => { st.returnTo = 'paused'; playClick(); transitionTo(screen); };
-  UI.button(165, 122, 420, 44, 'RESUME', resumeGame, { on: true, px: 28, key: ' |Enter|Escape' });
+  UI.foot(165, 122, 420, 44, 'RESUME', resumeGame, { on: true, px: 28, key: ' |Enter|Escape' });
   [['MARKET', visit('shop'), 'm'], ['BENCH', visit('bench'), 'b'], ['JOB FAIR', visit('jobfair'), 'j'], ['WORLD MAP', visit('worldmap'), 'w'], ['SETTINGS', visit('settings'), 's'], ['QUIT TO MENU', () => { st.returnTo = null; playClick(); transitionTo('menu'); }, 'q']]
-    .forEach(([label, act, key], i) => UI.button(165 + (i % 2) * 215, 178 + (i >> 1) * 44, 205, 36, label, act, { px: 23, key, color: i === 5 ? COL.red : COL.cyan }));
-  CONTROLS.forEach(([keys, what], i) => { small(keys, 165, 334 + i * 24, 20, COL.yel); small(what, 585, 334 + i * 24, 20, COL.pale, 'right'); });
-  if (UNSAVED.size) small('NOT SAVED: this browser\'s storage is full or blocked.', W / 2, 474, 18, COL.red, 'center'); else small('The run is saved after every shot.', W / 2, 474, 18, COL.mute, 'center');
+    .forEach(([label, act, key], i) => { const { x, y, w } = UI.at(165 + (i % 2) * 215, 178 + (i >> 1) * 44, 205, 36); UI.button(x, y, w, 36, label, act, { px: 23, key, color: i === 5 ? COL.red : COL.cyan }); });
+  keys.forEach(([name, what], i) => { if (big) { UI.pair(name, what, COL.pale, COL.yel, 20); return; } small(name, 165, 334 + i * 24, 20, COL.yel); small(what, 585, 334 + i * 24, 20, COL.pale, 'right'); });
+  UI.line(UNSAVED.size ? lost : kept, W / 2, 474, 18, UNSAVED.size ? COL.red : COL.mute, 'center');
 }
 
 // ── the loop ─────────────────────────────────────────────────────────────────────────────
 function drawScreen() {
-  X.save(); UI.begin();
+  X.save(); UI.begin(); FLOW.live = false;
   if (st.shake > 0 && !st.settings.calm) X.translate(rand(-st.shake, st.shake), rand(-st.shake, st.shake));
   (DRAW[st.screen] || Golf.draw)();
   if (st.screen === 'playing' && st.ledgerOverlayOpen) drawLedger();
-  UI.ring(); drawFx(); drawBand();
+  UI.shut(); UI.ring(); drawFx(); drawBand();
   if (st.transition > 0) { X.globalAlpha = clamp(st.transition, 0, 1); X.fillStyle = COL.bg; X.fillRect(0, 0, W, H); X.globalAlpha = 1; }
   X.restore();
 }
@@ -63,6 +64,7 @@ function gameLoop(ts) {
   X.setTransform(C.width / W, 0, 0, C.height / H, 0, 0); X.globalAlpha = 1;
   try { if (st.screen !== 'paused') updateAll(dt); drawScreen(); faults = 0; }
   catch (err) {
+    const { width } = C; C.width = width;                                         // writing it puts the canvas back to its start: what was cut out or drawn larger when it broke must not stay like that
     if (++faults === 1) console.error(`[SkyDisorder] ${st.screen}:`, err);
     if (faults > 90) { faults = 0; Golf.leave(); Object.assign(st, { screen: 'menu', transition: 0, boardOpen: false, ledgerOverlayOpen: false }); }
   }

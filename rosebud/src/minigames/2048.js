@@ -35,7 +35,7 @@ function buildTwentyForty(ctx) {
         rect(0, 0, CAB.W, CAB.H, '#1a1409'); rect(X0 - 4, Y0 - 4, 4 * S + 8, 4 * S + 8, '#4d4232', 6); for (let i = 0; i < 16; i++) rect(X0 + (i % 4) * S + 2, Y0 + (i >> 2) * S + 2, S - 4, S - 4, 'rgba(255,255,255,.07)', 4);
         for (const t of tiles) {
           if (t.gone && slide >= 1) continue; const k = slide * (2 - slide), x = X0 + (t.fc + (t.c - t.fc) * k) * S + S / 2, y = Y0 + (t.fr + (t.r - t.fr) * k) * S + S / 2, z = t.met ? 1 + Math.sin(t.pop * Math.PI) * 0.14 : 0.5 + 0.5 * t.pop, s = (S - 4) * z;
-          rect(x - s / 2, y - s / 2, s, s, TILES_2048[t.v] || '#c084f5', 4); small(String(t.v), x, y + 0.5, t.v > 99 ? 22 : 27, t.v > 4 && t.v < 128 ? '#fff' : '#4a3f33', 'center');
+          rect(x - s / 2, y - s / 2, s, s, TILES_2048[t.v] || '#c084f5', 4); small(String(t.v), x, y + 0.5, t.v > 99 ? 22 : 27, t.v > 4 && t.v < 128 && !st.settings.contrast ? '#fff' : '#4a3f33', 'center');
         }
         HIERARCHY_2048.slice(1, 9).forEach((name, i) => { const mine = 2 ** (i + 1) <= best; small(name, 8, 196 - i * 19, 16, mine ? '#fff1ad' : '#7c6d50'); });
       },

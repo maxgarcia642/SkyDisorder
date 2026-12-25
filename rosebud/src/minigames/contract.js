@@ -128,7 +128,7 @@ const KAREN_NAMES = [
 
 /** A click or touch in the cabinet's own coordinates. */
 function getMiniPointer(evt) {
-  const p = getCanvasPointer(evt), { x, y, k } = MINI_WINDOW;
+  const p = getCanvasPointer(evt), { x, y, k } = miniWindow();
   return p && { x: (p.mx - x) / k, y: (p.my - y) / k };
 }
 

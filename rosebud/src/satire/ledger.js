@@ -119,19 +119,25 @@ function drawStandings(ledger, x, y, wide, step) {
 
 // The page over the course: all eleven, and what moved the one under the pointer last.
 let ledgerPick = '';
+/** What there is between thee and a faction, and what a feud with it costs. → [text, color] */
+function ledgerWord(key) {
+  const note = st.ledgerNotes[key], feud = st.ledger[key] <= COLLAPSE_THRESHOLD;
+  return [`${FACTIONS[key].name}: ${note ? `${signed(note.delta)} last time. ${note.text}` : 'nothing between you yet.'} ${feud ? 'The feud costs' : 'A feud would cost'} thee ${FEUD_COST[key] || 'a slightly faster meter'}.`, feud ? '#ffb0a0' : '#e6dcc0'];
+}
 function drawLedger() {
-  UI.begin(); rect(0, 0, W, H, 'rgba(6,8,6,.82)'); plate(45, 18, 660, 524, '#c8a84b', 'rgba(24,17,8,.97)', 10);
-  txt('THE LEDGER OF QUILLHAVEN', W / 2, 44, 15, '#e6c766'); small('At −60 a faction declares a feud, and that costs thee on the course. Patrons stand at +60.', W / 2, 68, 17, '#c4b083', 'center');
-  const x = 60, wide = 630, high = 33.5; let told = FACTIONS[ledgerPick] ? ledgerPick : st.ledgerLast;
+  const wax = '#e6c766', rule = 'At −60 a faction declares a feud, and that costs thee on the course. Patrons stand at +60.', pick = FACTIONS[ledgerPick] ? ledgerPick : FACTIONS[st.ledgerLast] ? st.ledgerLast : 'Vastcart'; let told = pick;
+  UI.begin(); rect(0, 0, W, H, 'rgba(6,8,6,.82)');
+  if (large()) { plate(3, 3, W - 6, H - 6, '#c8a84b', 'rgba(24,17,8,.97)', 10); largeHead('THE LEDGER OF QUILLHAVEN', wax, 15); UI.pin(76, () => { const [text, color] = ledgerWord(pick); smallWrap(text, LARGE.wide / 2, 10, 18, LARGE.wide, color, 'center', 4, 17); }); }
+  else { plate(45, 18, 660, 524, '#c8a84b', 'rgba(24,17,8,.97)', 10); txt('THE LEDGER OF QUILLHAVEN', W / 2, 44, 15, wax); small(rule, W / 2, 68, 17, '#c4b083', 'center'); }
+  const [x, wide, bar, half, number] = FLOW.on ? [0, LARGE.wide, 270, 57, 367] : [60, 630, 350, 105, 502], high = 33.5;
   Object.keys(FACTIONS).forEach((key, i) => {
-    const f = FACTIONS[key], v = st.ledger[key] || 0, band = bandOf(v), y = 84 + i * high, mid = y + high / 2 - 0.5, over = st.mouseX > x && st.mouseX < x + wide && st.mouseY > y && st.mouseY < y + high; if (over) told = key;
-    rect(x, y + 1, wide, high - 3, over || ledgerPick === key ? 'rgba(200,168,75,.22)' : i % 2 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.045)', 5); rect(x + 8, mid - 7, 11, 15, f.color, 3);
-    small(f.short, x + 28, mid, Math.min(21, 200 / (f.short.length * readWide)), '#f0dfb0'); standingBar(v, x + 350, mid, 105); small(signed(v), x + 502, mid, 21, v < 0 ? '#ff9a9a' : '#9ff0b4', 'right'); small(band, x + wide - 10, mid, 20, BAND_COLORS[band] || COL.pale, 'right');
+    const f = FACTIONS[key], v = st.ledger[key] || 0, band = bandOf(v), y = FLOW.on ? UI.take(high, 0) : 84 + i * high, mid = y + high / 2 - 0.5, over = UI.over(x, y, wide, high); if (over) told = key;
+    rect(x, y + 1, wide, high - 3, over || ledgerPick === key ? 'rgba(200,168,75,.22)' : i % 2 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.045)', 5); rect(x + 8, mid - 7, 11, 15, f.color, 3, st.settings.contrast ? COL.pale : null);
+    small(f.short, x + 28, mid, Math.min(21, 200 / (f.short.length * readWide)), '#f0dfb0'); standingBar(v, x + bar, mid, half); small(signed(v), x + number, mid, 21, v < 0 ? '#ff9a9a' : '#9ff0b4', 'right'); small(band, x + wide - 10, mid, 20, BAND_COLORS[band] || COL.pale, 'right');
     UI.area(x, y, wide, high, () => { ledgerPick = key; playClick(); });
   });
-  if (!FACTIONS[told]) told = 'Vastcart'; const { name } = FACTIONS[told], note = st.ledgerNotes[told], cost = FEUD_COST[told] || 'a slightly faster meter', feud = st.ledger[told] <= COLLAPSE_THRESHOLD;
-  smallWrap(`${name}: ${note ? `${signed(note.delta)} last time. ${note.text}` : 'nothing between you yet.'} ${feud ? 'The feud costs' : 'A feud would cost'} thee ${cost}.`, W / 2, 466, 18, 624, feud ? '#ffb0a0' : '#e6dcc0', 'center', 2);
-  UI.button(W / 2 - 90, 502, 180, 32, 'CLOSE', closeLedger, { px: 23, key: 'l|Escape|Enter| ', color: '#e6c766' });
+  if (FLOW.on) { UI.take(4); UI.text(rule, 0, 0, 18, 0, '#c4b083', 'center'); } else { const [text, color] = ledgerWord(told); smallWrap(text, W / 2, 466, 18, 624, color, 'center', 2); }
+  UI.foot(W / 2 - 90, 502, 180, 32, 'CLOSE', closeLedger, { px: 23, key: 'l|Escape|Enter| ', color: wax });
 }
 
 function closeLedger() {

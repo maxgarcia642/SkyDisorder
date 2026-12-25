@@ -11,8 +11,9 @@ const SCREEN = Object.freeze({
   LEADERBOARD:'leaderboard', CREDITS:'credits', FOOTNOTES:'footnotes', IPO: 'ipo', EPILOGUE:'epilogue'
 });
 
-// Every cabinet has a screen of 310 × 210, shown one and a half times as large.
+// Every cabinet has a screen of 310 × 210, shown one and a half times as large, and with LARGE TEXT half as large again.
 const MINI_WINDOW = Object.freeze({ x: 142, y: 84, w: 310, h: 210, k: 1.5 });
+const MINI_LARGE = Object.freeze({ x: 26, y: 32, w: 310, h: 210, k: 2.25 });
 const MINI_WINDOW_SKINS = Object.freeze({
   default: Object.freeze({ shell:'#25152b', border:'#5a3060', fill:'#041610', glow:'rgba(120,255,180,0.06)', vignette:'rgba(0,0,0,0.18)', footer:'#3d2045', label:'#ffe066' }),
   pong: Object.freeze({ shell:'#10263d', border:'#4cc9f0', fill:'#07131f', glow:'rgba(76,201,240,0.12)', vignette:'rgba(0,10,20,0.22)', footer:'#16314d', label:'#bff4ff' }),

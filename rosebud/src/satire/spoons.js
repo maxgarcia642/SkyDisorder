@@ -157,10 +157,11 @@ function triggerSpoonCeremony(spoon) { st.currentSpoon = spoon; st.screen = 'spo
 function drawSpoonCeremony() {
   const spoon = st.currentSpoon; if (!spoon) { backToCourse(); return; }
   const c = getSpoonCeremonyCopy(spoon), tint = getRarityColor(c.rarity), icon = loadSprite('assets/icon_ceremonial_spoon.webp'); let y = 238;
-  sheet('CEREMONIAL AWARD', COL.gold); small(c.label, W / 2, 80, 20, tint, 'center'); if (icon.complete && icon.naturalWidth) X.drawImage(icon, W / 2 - 34, 92, 68, 68);
-  small(spoon.name, W / 2, 180, Math.min(33, 620 / (spoon.name.length * readWide)), COL.yel, 'center'); small(`for: ${spoon.unlock}`, W / 2, 206, Math.min(20, 620 / ((spoon.unlock.length + 5) * readWide)), COL.cyan, 'center');
-  for (const [text, color] of [[c.intro, COL.pale], [c.decree, '#fff'], [spoon.flavor, COL.gold], [c.closing, COL.mute]]) y += smallWrap(text, W / 2, y, 20, 610, color, 'center', 4) * 18.4 + 8;
-  UI.button(W / 2 - 110, 474, 220, 40, 'ACCEPT THE SPOON', onSpoonCeremonyResolved, { on: true, color: COL.gold, px: 24, key: ' |Enter|Escape' });
+  const fits = (most, letters) => (large() ? most : Math.min(most, 620 / (letters * readWide)));          // in the column a long name takes two lines
+  sheet('CEREMONIAL AWARD', COL.gold); UI.line(c.label, W / 2, 80, 20, tint, 'center'); if (icon.complete && icon.naturalWidth) X.drawImage(icon, (FLOW.on ? LARGE.wide : W) / 2 - 34, FLOW.on ? UI.take(68) : 92, 68, 68);
+  UI.line(spoon.name, W / 2, 180, fits(33, spoon.name.length), COL.yel, 'center'); UI.line(`for: ${spoon.unlock}`, W / 2, 206, fits(20, spoon.unlock.length + 5), COL.cyan, 'center');
+  for (const [text, color] of [[c.intro, COL.pale], [c.decree, '#fff'], [spoon.flavor, COL.gold], [c.closing, COL.mute]]) y += UI.text(text, W / 2, y, 20, 610, color, 'center', 4) * 18.4 + 8;
+  UI.foot(W / 2 - 110, 474, 220, 40, 'ACCEPT THE SPOON', onSpoonCeremonyResolved, { on: true, color: COL.gold, px: 24, key: ' |Enter|Escape' });
 }
 
 function onSpoonCeremonyResolved() {

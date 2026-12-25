@@ -75,22 +75,24 @@ function watchBall(w, i) {
 function drawWatch() {
   if (!st.watch) createWatchMatch(); const w = st.watch, F = WATCH, betting = w.phase === 'betting';
   page('WATCH MODE', COL.pink, w.phase === 'result' ? 'the match is over' : `hole ${w.hole} of 3`, dollars(st.money));
-  [[w.teamA, 34, COL.cyan, 'A'], [w.teamB, 380, COL.pink, 'B']].forEach(([team, x, color, side]) => {
-    rect(x, 60, 336, 120, 'rgba(255,255,255,.05)', 8, w.betOn === side ? '#fff' : color, w.betOn === side ? 2.5 : 1.5); small(team.name, x + 14, 78, 23, color); txt(String(team.score), x + 306, 82, 24, color, true);
-    team.ids.forEach((id, i) => { const who = ARCHETYPE_STATS[id]; drawFaceOf(id, x + 14 + i * 66, 98, 50); small(who.name.split(' ')[1] || who.name, x + 39 + i * 66, 161, 16, COL.pale, 'center'); });
+  const teams = () => [[w.teamA, 34, COL.cyan, 'A'], [w.teamB, 380, COL.pink, 'B']].forEach(([team, left, color, side]) => {
+    const { x, y, w: wide } = UI.at(left, 60, 336, 120), step = FLOW.on ? 96 : 66; rect(x, y, wide, 120, 'rgba(255,255,255,.05)', 8, w.betOn === side ? '#fff' : color, w.betOn === side ? 2.5 : 1.5); small(team.name, x + 14, y + 18, 23, color); txt(String(team.score), x + wide - 30, y + 22, 24, color, true);
+    team.ids.forEach((id, i) => { const who = ARCHETYPE_STATS[id]; drawFaceOf(id, x + 14 + i * step, y + 38, 50); small(who.name.split(' ')[1] || who.name, x + 39 + i * step, y + 101, 16, COL.pale, 'center'); });
   });
+  // In the column the match comes first, as wide as the column is. The words in it keep their size.
+  const k = FLOW.on ? LARGE.wide / F.w : 1; X.save(); if (FLOW.on) { X.translate(0, UI.take(F.h * k)); X.scale(k, k); X.translate(-F.x, -F.y); } else teams();
   const world = getWorld(), sky = loadSprite(GolfCourse.STYLES[world.id].sky), [light] = GolfCourse.STYLES[world.id].fairway; X.save(); roundRectPath(X, F.x, F.y, F.w, F.h, 8); X.clip();
   X.fillStyle = world.sky[1]; X.fillRect(F.x, F.y, F.w, F.h); if (sky.complete && sky.naturalWidth) drawCover(sky, F.x, F.y, F.w, F.h); X.fillStyle = light; X.beginPath(); X.ellipse(F.x + F.w / 2, F.turf + 130, F.w * 0.75, 142, 0, 0, 7); X.fill();
   X.fillStyle = GolfCourse.STYLES[world.id].green[0]; X.beginPath(); X.ellipse(F.pin, F.turf + 6, 84, 11, 0, 0, 7); X.fill(); X.fillStyle = '#14240f'; X.beginPath(); X.ellipse(F.pin, F.turf, 7, 2.6, 0, 0, 7); X.fill(); GolfArt.flag(X, F.pin, F.turf, 62, st.time);
   if (w.phase === 'sim') {
     const now = Math.min(1, w.act), team = now ? w.teamB : w.teamA, id = team.ids[(w.hole - 1) % 4], hop = w.act < 2 && w.t < F.swing ? Math.sin(w.t / F.swing * Math.PI) * 16 : 0; if (w.act < 2) drawFaceOf(id, F.tee - 40, F.turf - 52 - hop, 48, now ? COL.pink : COL.cyan);
-    [0, 1].forEach(i => { if (w.act < i) return; const b = watchBall(w, i), high = F.turf - 4 - b.y; X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(b.x, F.turf, 6, 2.2, 0, 0, 7); X.fill(); X.fillStyle = '#160c26'; X.beginPath(); X.arc(b.x, b.y, 7, 0, 7); X.fill(); X.fillStyle = i ? '#ff8fc7' : '#9fe8ff'; X.beginPath(); X.arc(b.x, b.y, 5.6, 0, 7); X.fill(); if (b.k === 1 && high < 1) small(`${Math.round(w.lands[i].far / 5)} ft`, b.x, F.turf + 20 + i * 15, 17, i ? '#ff8fc7' : '#9fe8ff', 'center', true); });
+    [0, 1].forEach(i => { if (w.act < i) return; const b = watchBall(w, i), high = F.turf - 4 - b.y; X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(b.x, F.turf, 6, 2.2, 0, 0, 7); X.fill(); X.fillStyle = '#160c26'; X.beginPath(); X.arc(b.x, b.y, 7, 0, 7); X.fill(); X.fillStyle = i ? '#ff8fc7' : '#9fe8ff'; X.beginPath(); X.arc(b.x, b.y, 5.6, 0, 7); X.fill(); if (b.k === 1 && high < 1) small(`${Math.round(w.lands[i].far / 5)} ft`, b.x, F.turf + (k < 1 ? 14 + i * 20 : 20 + i * 15), 17 / k, i ? '#ff8fc7' : '#9fe8ff', 'center', true); });
   }
-  X.restore(); rect(F.x, F.y, F.w, F.h, 'rgba(0,0,0,0)', 8, 'rgba(255,255,255,.3)', 1.5); smallWrap(w.commentary, W / 2, 410, 21, 660, COL.gold, 'center', 2);
+  X.restore(); rect(F.x, F.y, F.w, F.h, 'rgba(0,0,0,0)', 8, 'rgba(255,255,255,.3)', 1.5); X.restore(); UI.text(w.commentary, W / 2, 410, 21, 660, COL.gold, 'center', 2);
   if (betting) {
-    [['A', 34, COL.cyan], ['B', 380, COL.pink]].forEach(([side, x, color], row) => [500, 1000].forEach((base, i) => { const stake = Math.round(base * purseScale() / 100) * 100; UI.button(x + i * 172, 440, 164, 48, dollars(stake), () => placeWatchBet(stake, side), { px: 24, color, off: st.money <= stake, hint: `brings ${dollars(Math.round(stake * watchPays(side) / 10) * 10)}`, key: String(row * 2 + i + 1) }); }));
-    UI.button(34, 502, 190, 32, 'JUST WATCH', () => placeWatchBet(0, null), { px: 21, color: COL.pale, key: ' |Enter' });
-  } else if (w.phase === 'sim') UI.button(W / 2 - 90, 444, 180, 38, 'SKIP TO THE END', skipWatch, { px: 21, key: ' |Enter', color: COL.cyan });
-  else UI.button(W / 2 - 90, 444, 180, 38, 'ANOTHER MATCH', () => { createWatchMatch(); playClick(); }, { px: 22, on: true, key: ' |Enter', color: COL.grn });
-  backButton();
+    [['A', 34, COL.cyan], ['B', 380, COL.pink]].forEach(([side, left, color], row) => { if (FLOW.on) UI.line(`On ${(side === 'A' ? w.teamA : w.teamB).name}`, 0, 0, 20, color); [500, 1000].forEach((base, i) => { const stake = Math.round(base * purseScale() / 100) * 100, { x, y, w: wide } = UI.at(left + i * 172, 440, 164, 48, 8); UI.button(x, y, wide, 48, dollars(stake), () => placeWatchBet(stake, side), { px: 24, color, off: st.money <= stake, hint: `brings ${dollars(Math.round(stake * watchPays(side) / 10) * 10)}`, key: String(row * 2 + i + 1) }); }); });
+    UI.foot(34, 502, 190, 32, 'JUST WATCH', () => placeWatchBet(0, null), { px: 21, color: COL.pale, key: ' |Enter' });
+  } else if (w.phase === 'sim') UI.foot(W / 2 - 90, 444, 180, 38, 'SKIP TO THE END', skipWatch, { px: 21, key: ' |Enter', color: COL.cyan });
+  else UI.foot(W / 2 - 90, 444, 180, 38, 'ANOTHER MATCH', () => { createWatchMatch(); playClick(); }, { px: 22, on: true, key: ' |Enter', color: COL.grn });
+  if (FLOW.on) teams(); backButton();
 }

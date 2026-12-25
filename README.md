@@ -18,19 +18,33 @@ performance reviews, pitches, official letters, ceremonial spoons, the pivot tab
   The dotted line shows where the ball goes; on the green it shows the break.
 - One rival a world plays the same hole. Win holes, keep thy equity.
 - Twelve arcade cabinets (Pong, Breakout, Tetris, 2048 and others) as warm-ups, reviews
-  in mid-air, training and an arcade of their own. All are short and can be skipped.
+  in mid-air, training and an arcade of their own. All are short and can be skipped, one
+  at a time or all of them for good, and they come easy, normal or hard.
 - Mouse, keyboard or touch. With the keyboard alone, TAB walks over a page and ENTER
   presses what is marked. The run is saved after every shot. If the browser has no
   WebGL, the course is shown from above and plays the same.
-- Settings for STEADY SWING (no timing press), CALM MOTION (no shaking, blinking or
-  fly-over) and SLOW READING, and a page with the last 80 lines that were said.
+
+**Accessibility settings.** They stand on the page SETTINGS, which opens from the menu and, in
+the middle of a hole, from the pause page. They are saved.
+- LARGE TEXT: everything half as large again. Long pages scroll.
+- HIGH CONTRAST: bright letters on black, at least 7 to 1, and clear edges. The picture of
+  the course keeps its colours.
+- HOLD TO SWING: one press a shot. Hold a key, the mouse or a finger, let go at the mark.
+- STEADY SWING: two presses instead of three, none of them for the timing.
+- MINI-GAMES: easy, normal or hard. SKIP MINI-GAMES: no warm-up and no review in mid-air,
+  and nothing is lost by it.
+- CALM MOTION: no shaking, blinking or fly-over. SLOW READING: every line stays twice as
+  long, and a page keeps the last 80 lines that were said.
+
+What is not there yet: words for a screen reader, and a check of the colours for people who
+see colours differently.
 
 **Run it.** Serve the folder and open it, for example `npx serve rosebud`.
 
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 35 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
+node rosebud/verify-stub.mjs     # 44 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, the accessibility settings on every page
 node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```
