@@ -429,6 +429,23 @@ check('the crashed drone never blinks more than three times in a second, and not
   if (onsets(true).length !== 1) throw new Error(`with CALM MOTION the drone goes pale ${onsets(true).length} times instead of once`);
   if (probe.droneFaint(0, true) || probe.droneFaint(0, false)) throw new Error('a drone that has recovered is still pale');
 });
+/** The whole game once more, on a storage of its own. → what `ask` gives there */
+const startOn = (data, ask) => {
+  const box = { ...sandbox, requestAnimationFrame: noop, localStorage: { getItem: k => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; } } };
+  box.window = box.globalThis = box; vm.createContext(box);
+  for (const f of files) vm.runInContext(readFileSync(join(here, f), 'utf8'), box, { filename: f });
+  return vm.runInContext(ask, box);
+};
+check('what the old game has saved is taken over once and stays as it was, so a step back to that game finds it again', () => {
+  const run = JSON.stringify({ version: 4, money: 4321, currentWorld: 2, worldsUnlocked: [1, 2], roster: ['fayetteville_fran'] }), old = { skydisorder_v5_run: run, skydisorder_v4_meta: JSON.stringify({ unlockedWorlds: [1, 2], wealth: 99, leaderboard: [{ score: 7 }] }) }, data = { ...old };
+  const first = startOn(data, '({ got: [st.money, st.wealth, st.worldsUnlocked.length, st.leaderboard.length].join(), play: () => { st.money = 5; saveRun(); saveMeta(); } })');
+  if (first.got !== '4321,99,2,1') throw new Error(`money, wealth, worlds and records arrive as ${first.got}`); first.play();
+  const second = startOn(data, '({ money: st.money, end: () => { st.runActive = false; clearRun(); saveMeta(); } })'); if (second.money !== 5) throw new Error(`the second start has ${second.money} and not its own run`); second.end();
+  if (startOn(data, 'st.runActive')) throw new Error('the old run comes back when the new one has ended');
+  if (Object.keys(old).some(key => data[key] !== old[key])) throw new Error('the old game no longer finds its save as it was');
+  if (startOn({ skydisorder_v4_run: run }, 'st.money') !== 4321) throw new Error('a run under the oldest name is not found');
+  const none = {}; startOn(none, '0'); if (Object.keys(none).length) throw new Error(`something is written before anybody has played: ${Object.keys(none)}`);
+});
 check('a browser that will not save is survived, and says so: once in a line, and on the pages for as long as it lasts', () => {
   const { st, UNSAVED, BAND } = probe, real = sandbox.localStorage.setItem; probe.startNewRun(1); probe.clearLines(); BAND.log.length = 0;
   try {

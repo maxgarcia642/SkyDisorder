@@ -85,6 +85,7 @@ const COL = {
   dim: '#778089', pale: '#d9d2ea', mute: '#a99fc0', line: 'rgba(255,255,255,.16)', night: 'rgba(12,7,26,.94)'
 };
 
-const SAVE_KEY = 'skydisorder_v5_run';
-const SAVE_KEY_LEGACY_V4 = 'skydisorder_v4_run';
-const META_KEY = 'skydisorder_v4_meta';
+// The run and the records have names of their own. The game before the real golf used the old ones: they are read once, at
+// the first start, and never written, so whoever goes back to it finds everything as it was.
+const SAVE_KEY = 'skydisorder_v6_run', META_KEY = 'skydisorder_v6_meta';
+const OLD_SAVE_KEYS = ['skydisorder_v5_run', 'skydisorder_v4_run'], OLD_META_KEY = 'skydisorder_v4_meta';

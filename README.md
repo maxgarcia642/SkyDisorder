@@ -30,7 +30,7 @@ performance reviews, pitches, official letters, ceremonial spoons, the pivot tab
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 34 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
+node rosebud/verify-stub.mjs     # 35 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
 node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```

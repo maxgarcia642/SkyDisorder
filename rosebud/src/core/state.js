@@ -193,7 +193,7 @@ function getFreshState() {
 }
 
 function loadMeta() {
-  const merged = { ...getMetaDefaults(), ...(safeGet(META_KEY) || {}) };
+  const merged = { ...getMetaDefaults(), ...(safeGet(META_KEY) || safeGet(OLD_META_KEY) || {}) };
   if (!Array.isArray(merged.unlockedWorlds) || merged.unlockedWorlds.length === 0) merged.unlockedWorlds = [1];
   if (!Array.isArray(merged.leaderboard)) merged.leaderboard = [];
   if (!merged.trainingBest) merged.trainingBest = {};
@@ -246,3 +246,5 @@ let meta = loadMeta();
 let st = getFreshState();
 applyMetaToState();
 loadRun();
+if (takeOver && (st.runActive || safeGet(OLD_META_KEY))) { saveMeta(); saveRun(); }      // now it has its own
+takeOver = false;

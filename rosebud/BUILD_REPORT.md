@@ -36,7 +36,8 @@ The golf could not be played. Measured on the build before this pass, with simul
   grow slowly (1,500 to 7,000 a hole), so the shop, the job fair and the burn rate matter from the first
   hole to the bell. When a number is missing for the next world, one of the three strategies on offer
   always helps with it.
-- **Saves.** Version 5, with the old keys migrated. Saved keys were not renamed or reshaped.
+- **Saves.** Version 5, under names of their own (`skydisorder_v6_run` and `skydisorder_v6_meta`). The first
+  start takes over what the old game had saved and leaves that as it was.
 - **Names.** In everything a player reads, real names of companies, people and places were replaced
   by the fiction's own (Vastcart, Quillhaven, Forgeharvest and so on). Internal ids such as
   `bentonville_chad` and picture file names keep their old spelling, because saved runs refer to them.
@@ -55,7 +56,7 @@ The golf could not be played. Measured on the build before this pass, with simul
 
 ### Review and gap pass (2026-12-24)
 
-Fifteen findings of the review on the pull request were fixed, and later ten more that had been
+Fifteen findings of the review on the pull request were fixed, and later eleven more that had been
 overlooked at first (marked *later* below). Beyond the review, the build was held against what the plan
 and the audit ask of it, and these gaps were closed:
 
@@ -75,7 +76,9 @@ and the audit ask of it, and these gaps were closed:
   apart). *Later:* the outline around the button to press next holds still as well.
 - **Saving.** When the browser will not store anything (storage full or blocked) the game says so, once
   as a line and for as long as it lasts on the pause and settings pages, instead of losing the run
-  without a word.
+  without a word. *Later:* the run stood under the old game's name, in a shorter form. After a step back
+  to the old build, 16 things in its shop had no name and no price. The run has a name of its own now,
+  and the old game finds its save as it left it.
 - **Sound.** The tune stops while the page is out of sight and does not come back as a burst of notes.
   *Later:* also when the page is gone again before the browser has woken the sound; it played on.
 - **Letters.** Both fonts drew "fi", "fl" and "ff" as one letter in one cell. They are kept apart now.
@@ -92,9 +95,9 @@ and the audit ask of it, and these gaps were closed:
 
 | Check | Result |
 |---|---|
-| `node verify-stub.mjs` | ALL CHECKS PASSED (34); 24 runs without a failure |
+| `node verify-stub.mjs` | ALL CHECKS PASSED (35); 24 runs without a failure |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| 42 faults put in on purpose, one at a time | 41 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
+| 45 faults put in on purpose, one at a time | 44 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
 | Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
 | ESLint, recommended rules (unused parameters and `catch` names allowed), on the joined script | 0 errors, 0 warnings |
 | Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |
@@ -103,7 +106,7 @@ and the audit ask of it, and these gaps were closed:
 | Simulated people, 14 rounds on every hole, strokes to par a hole | first-timer +0.51, casual −0.03, regular −0.54, expert −1.03 |
 | 40 whole simulated runs, tee to bell (10 for each kind of player) | all 40 reach the IPO, after 36 (expert) to 39 (first-timer) holes on average; 0 errors. Before the review fixes: 39 of 40, one first-timer out on strikes |
 | Cost of a frame on a laptop GPU (update and draw, mean of two runs) | menu 0.8 ms, at the ball 1.9 ms, in flight 1.5 ms, a cabinet 1.0 ms. The version before this pass, measured in turn with it: 1.0, 2.6, 1.8 and 1.2 ms, so nothing became slower. With the processor slowed to a quarter: 6 ms, 12 to 16 ms, 14 to 16 ms and 8 to 9 ms, of the 16.7 ms a frame has |
-| A save written by the old game | loads with all 21 compared values the same; a cut-off file starts clean |
+| A save written by the old game | loads with all 21 compared values the same; a cut-off file starts clean. The old game, started again afterwards, finds its save as it was |
 
 ### Known limits
 

@@ -56,14 +56,10 @@ function saveRun() {
   }));
 }
 
-/** The saved run, moved over from the older key when that is all there is. */
-function readRun() {
-  const save = safeGet(SAVE_KEY);
-  if (save) return save;
-  const old = safeGet(SAVE_KEY_LEGACY_V4);
-  if (old) { safeSet(SAVE_KEY, old); try { localStorage.removeItem(SAVE_KEY_LEGACY_V4); } catch (err) { /* harmless */ } }
-  return old;
-}
+/** The first start: nothing of its own is there yet. Only then is the old game's run taken over, or one that has ended would come back. */
+let takeOver = !safeGet(META_KEY);
+/** The saved run. */
+const readRun = () => safeGet(SAVE_KEY) || (takeOver && OLD_SAVE_KEYS.map(key => safeGet(key)).find(Boolean)) || null;
 
 /** Put the saved run back into the state. The screen stays as it is. → true when there was one */
 function loadRun() {
@@ -114,5 +110,5 @@ function loadRun() {
 }
 
 function clearRun() {
-  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_LEGACY_V4); } catch (err) { /* nothing to clear */ }
+  try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* nothing to clear */ }
 }
