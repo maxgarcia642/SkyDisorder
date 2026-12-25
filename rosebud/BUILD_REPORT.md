@@ -1,5 +1,79 @@
 # SkyDisorder — BUILD REPORT
 
+## ACCESSIBILITY SETTINGS (2026-12-25)
+
+The plan asks for text that can be read at 150 %, a set of colours with high contrast, a swing with
+one button held down, and minigames that can be made easier and skipped. The pass below left all four
+open. They are five more rows under SETTINGS now, saved with the others.
+
+### What changed
+
+- **LARGE TEXT.** Everything is drawn half as large again. The picture keeps its 750 by 560, so a page
+  that no longer fits becomes one column that scrolls, between a head and a foot that stand still: by
+  wheel, finger, arrows, PAGE UP and PAGE DOWN, HOME and END, or the buttons UP and DOWN in the foot, and
+  TAB brings what it marks into sight. On the course each part of the numbers grows out of its own corner.
+  A cabinet fills the screen; what stands around it otherwise (the rules, what is at stake) is a page
+  before the game, and the game waits for START.
+- **HIGH CONTRAST.** Letters are bright and solid on black, or black on a bright button; edges can be seen,
+  and nothing shines through a box. Every text stands out at least 7 to 1. It is done in one place
+  (`render/draw.js`), so a new page gets it by itself; only four cabinets have colours of their own for it.
+  The picture of the course stays as it is; words on it have a black rim. Whoever has asked the whole
+  computer for more contrast gets it from the first start.
+- **HOLD TO SWING.** Pressing starts the swing, letting go hits the ball: with SPACE, ENTER, the mouse or
+  a finger. Like STEADY SWING it takes away the press for the timing. Too short a touch hits nothing and
+  costs nothing, and neither does a finger that is taken away or a window that loses the keyboard in
+  the middle of it. STEADY SWING stays as it was, with two presses.
+- **MINI-GAMES: easy, normal or hard,** everywhere a cabinet stands. Each game changes by its own means:
+  speed, the length of a paddle, the width of a gap, how long the cards are shown, how well the other side
+  plays; and what a point is worth. NORMAL plays as before. Every level keeps its own best scores.
+- **SKIP.** Every warm-up and every review in mid-air has a button for it (ESCAPE as well), and it changes
+  nothing: no metre more or less, no strike. With SKIP MINI-GAMES none comes at all; the arcade and the
+  training camp stay.
+- **The rest stays.** SETTINGS has two columns, WALK AWAY and WAIVE REVIEW are called SKIP, and a button
+  in the middle of a page is no longer lit before a mouse has moved. At the JOB FAIR one line that was cut
+  off is whole, and a very long folder name no longer runs out of its card. Nothing else looks different
+  at the usual settings. A save from before loads as it was.
+- **For whoever adds a page.** A page says once where a text stands at the usual size (`UI.line`, `UI.text`,
+  `UI.at`, `UI.foot` in `ui/kit.js`); with LARGE TEXT the column places it. `tests/pages.mjs` holds two lists
+  that `verify-stub.mjs` goes through: the pages, and the lines, letters and jokes of which a page shows
+  one at a time. What is new belongs in them.
+
+### Measured
+
+| Check | Result |
+|---|---|
+| `node verify-stub.mjs` | ALL CHECKS PASSED (44, nine of them new), 10 runs out of 10 |
+| `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
+| 28 faults put in on purpose, one at a time | all 28 are caught by the new checks |
+| 85 states of the pages, at both sizes and with HIGH CONTRAST: 16,530 texts, looked at by a script | with LARGE TEXT none cut off, covered, wider than its box or on another one, the smallest letters of every page half as large again, and every button can be scrolled to; with HIGH CONTRAST none below 7 to 1 |
+| 1,400 lines, letters, pitches, jokes, names and clocks of which a page shows one at a time, each put on its page with LARGE TEXT and HIGH CONTRAST | none cut off, covered, wider than its box or on another text, and none below 7 to 1 |
+| The same 85 states at the usual size, against the version before | 77 are drawn exactly the same. The other 8 are meant: SETTINGS (2), the word SKIP (4), and the job fair (2: the same picture in another order) |
+| The same 1,400 things at the usual settings, against the version before | 1,367 are drawn exactly the same. The other 33 stand on the new SETTINGS (24) and at the job fair (9) |
+| Chromium, with a real mouse and real keys, and with finger events made by a script | every page looked at, at 100 % and at 150 %, and with HIGH CONTRAST 48 of the 85 states at 100 % and all of them at 150 %. Shots held and let go by key, mouse and finger; long pages scrolled by wheel, button, key, TAB and finger |
+| The one-file build in Chromium | starts, a whole hole played with one press a shot, all five settings still there after a reload, nothing in the console |
+| 16 holes with HOLD TO SWING, simulated | 41 strokes with 41 presses |
+| Simulated players in the nine cabinets, 12 to 240 games on each level, mean score easy / normal / hard | pong 93 / 79 / 60, breakout 89 / 78 / 65, catch 96 / 66 / 53, flappy 81 / 53 / 40, memory 99 / 75 / 68, rock-paper-scissors 78 / 72 / 67, tetris 93 / 75 / 63, tic-tac-toe 73 / 60 / 51, 2048 75 / 53 / 43 |
+| Cost of a frame, the version before and this one in turn, the picture 1239 by 925, only the game's own code | menu 0.4 and 0.4 ms, at the ball 2.6 and 2.4 ms, in flight 2.3 and 2.2 ms, a cabinet 1.7 and 1.7 ms: no difference beyond the noise. With LARGE TEXT and HIGH CONTRAST on, a page full of words takes 2.9 ms instead of 0.8 ms until the graphics card is through as well, of the 16.7 ms a frame has |
+
+### Known limits
+
+- Not tried on a real phone, in Safari or in Firefox.
+- How hard the levels are was measured with simulated players, not with people.
+- LARGE TEXT knows one size. 16 titles and labels that were large already grow by less than half.
+- HIGH CONTRAST changes words, buttons, boxes and cabinets, not the picture of the course.
+- A message over a ball in the air is shortened when it is long, at every size. The whole of it stands
+  under WHAT WAS SAID.
+- At the usual size some long lines are still shortened, as before this pass: 39 notes of the LEDGER, 17 on
+  the ARCHITECT'S DESK of the menu, 12 on the BENCH and 2 in the REVIEW. Four run out of their place: a long
+  feud on THE FIRM (under PIVOT), five feuds at once on THE PIVOT TABLE, the longest motto of the menu, and
+  on REPO DISCOVERY a very long folder name, which touches the languages and ends after 40 letters. With
+  LARGE TEXT all of them are whole.
+- In the usual colours two titles of the verdict can hardly be read, as before this pass: ADJUNCT OF THE
+  PANOPTICON and BLUE-CHIP CONTRARIAN ASSET are dark on dark. With HIGH CONTRAST they are bright.
+- There are no words for a screen reader: the game is one picture, and nothing in it is told in any other
+  way.
+- No filter for colour blindness was used, and ESLint was not run on this pass.
+
 ## REAL GOLF PASS (2026-12-23) — v6
 
 The sections further down describe the build as it was before this pass. Where they speak of one
@@ -113,11 +187,10 @@ was held against what the plan and the audit ask of it, and these gaps were clos
 
 - Not played on a real phone, in Safari or in Firefox: all browser checks ran in Chromium.
 - The sounds were checked as numbers (none clips or is silent), not by ear.
-- Text cannot be made larger than the window makes it, and there is no high-contrast set of colours:
-  the layout is fixed at 750 by 560 and scales as a whole. Both are asked for by the plan and are open.
+- Larger text, a high-contrast set of colours and a swing with one button held down were open after this
+  pass. They came with the accessibility settings (above).
 - Factions are told apart by their names; their colour is only a patch beside the name. This was read
   in the code, not checked with a colour-blindness filter.
-- STEADY SWING takes two presses (start, power). A swing by holding one button down is not built.
 - The ESLint configuration and the browser test scripts are not part of this repository.
 - The simulated players never shop or hire, so the money they end with says little about a real run.
 - The audit script that reads the joined file reports three "duplicate functions" and two "missing
