@@ -316,7 +316,7 @@ function fileScore() {
 }
 function endRun(msg = '') {
   st.runActive = false;
-  st.boardMessage = msg;
+  st.boardMessage = msg; if (msg) keepLine({ text: msg, color: COL.red });          // a visitor between two holes can end a run too: then there was no card that said why
 
   // Liquidation check
   if (st.ventureDebt?.active && (st.money <= 0 || st.runway <= 0)) {

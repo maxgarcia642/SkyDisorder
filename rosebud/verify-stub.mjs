@@ -329,9 +329,11 @@ check('SLOW READING doubles the time of a line everywhere, and what stood on the
   for (let i = 1; i <= 200; i++) probe.catchLines(() => probe.sayLine(`Line ${i}.`));
   if (probe.saidPage().list.length !== 80 || probe.saidPage().list[0].line.text !== 'Line 200.') throw new Error('it does not keep the newest 80 lines');
   probe.startNewRun(1); BAND.log.length = 0; st.strikes = st.maxStrikes;                              // a real card, of the hole that ends a run: why it is over stands on top of it
-  const { lines } = probe.finishHole({ strokes: 5, overPar: 0, pickedUp: false, ace: false }, { who: 'Somebody', strokes: 5, win: 'Won.', lose: 'Lost.' }), again = probe.saidPage().list.map(a => a.line.text);
+  const { lines, after } = probe.finishHole({ strokes: 5, overPar: 0, pickedUp: false, ace: false }, { who: 'Somebody', strokes: 5, win: 'Won.', lose: 'Lost.' }), again = probe.saidPage().list.map(a => a.line.text);
   if (!/strikes/.test(lines[0].text)) throw new Error(`the card does not say why the run is over: ${lines[0].text}`);
   for (const { text } of lines) if (!again.includes(text)) throw new Error(`it stands on the card and can not be read again: ${text}`);
+  const told = () => BAND.log.filter(l => /strikes/.test(l.text)).length; after(); if (told() !== 1) throw new Error(`why the run is over can be read again ${told()} times`);
+  probe.startNewRun(1); BAND.log.length = 0; st.strikes = st.maxStrikes; Golf.tee(); if (told() !== 1) throw new Error('a run that ended between two holes does not say why when it is read again');
   probe.startNewRun(1); BAND.log.length = 0; probe.clearLines(); st.screen = 'menu';
 });
 check('the keyboard alone works every page: TAB reaches each thing that can be pressed and ENTER presses it, but never a button behind a cabinet', () => {
