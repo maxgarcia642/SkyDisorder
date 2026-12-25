@@ -33,11 +33,13 @@ const UI = {
   /** act runs on a click, or when its key is pressed ('a|b': either of them). on: filled; off: grey, does nothing. who: the one person this button is about, in a list that moves up. */
   button(x, y, w, h, label, act, { color = COL.yel, on = false, off = false, key = '', px = 19, hint = '', pulse = false, who } = {}) {
     const hover = !off && st.mouseX > x && st.mouseX < x + w && st.mouseY > y && st.mouseY < y + h, tint = off ? '#6b6478' : color;
-    if (pulse && !off) { X.save(); X.globalAlpha = 0.35 + 0.25 * Math.sin(st.time * 5); rect(x - 3, y - 3, w + 6, h + 6, 'rgba(0,0,0,0)', 9, tint, 3); X.restore(); }
+    if (pulse && !off) { X.save(); X.globalAlpha = UI.glow(); rect(x - 3, y - 3, w + 6, h + 6, 'rgba(0,0,0,0)', 9, tint, 3); X.restore(); }
     rect(x, y, w, h, on ? (hover ? '#ffffff' : tint) : hover ? 'rgba(74,54,116,.97)' : 'rgba(18,10,36,.9)', 6, hover ? '#fff' : tint, 2);
     small(label, x + w / 2, y + h / 2 - (hint ? 6 : -0.5), px, on ? '#140a24' : hover ? '#fff' : tint, 'center'); if (hint) small(hint, x + w / 2, y + h / 2 + px * 0.5, Math.max(13, px * 0.7), on ? 'rgba(20,10,36,.75)' : '#a99fc0', 'center');
     if (!off) UI.list.push({ x, y, w, h, act, key, who });
   },
+  /** How strong the outline is around the button to press next: it breathes, and with CALM MOTION it holds still. */
+  glow: () => (st.settings.calm ? 0.5 : 0.35 + 0.25 * Math.sin(st.time * 5)),
   /** An area that reacts to clicks without being drawn. */
   area(x, y, w, h, act, key = '') { UI.list.push({ x, y, w, h, act, key }); },
   /** A key without a button. */
@@ -78,19 +80,22 @@ function backButton(act = () => { playClick(); transitionTo('menu'); }, label = 
 
 // ── messages ─────────────────────────────────────────────────────────────────────────────
 const BAND = { queue: [], now: null, t: 0, rest: 0, caught: null, down: 0, box: null, log: [] };                           // down: how far down it reaches at the moment; box: where it stands, for a tap; log: what was said, to be read again
-const PICTOGRAMS = /[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, SAID_MOST = 80, BRIEF = { lines: 2, life: 5, slowLife: 8 };
-/** Put a line into the band. who: whose picture stands beside it. Whatever is said can be read again under SETTINGS, WHAT WAS SAID. */
+const PICTOGRAMS = /[\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, SAID_MOST = 80, BRIEF = { lines: 2, life: 5 }, HURRY = 1.1;
+/** How many times as long a line stays up. */
+const slowReading = () => (st.settings.slowText ? 2 : 1);
+/** Remember a line, to be read again under SETTINGS, WHAT WAS SAID: the newest SAID_MOST of them. */
+function keepLine(line) { const { log } = BAND; if (log[log.length - 1]?.text === line.text) return; log.push(line); if (log.length > SAID_MOST) log.shift(); }
+/** Put a line into the band. who: whose picture stands beside it. */
 function sayLine(text, color = COL.white, { who = null, life = 0 } = {}) {
-  text = text.replace(PICTOGRAMS, '').trim(); if (!text) return;
-  if (BAND.caught) { BAND.caught.push({ text, color, who }); return; }
+  text = text.replace(PICTOGRAMS, '').trim(); if (!text) return; const line = { text, color, who };
+  if (BAND.caught) { keepLine(line); BAND.caught.push(line); return; }                  // it stands on the card after a hole, which has room for seven
   if (BAND.now?.text === text || BAND.queue.some(q => q.text === text)) return;
-  if (BAND.log[BAND.log.length - 1]?.text !== text) { BAND.log.push({ text, color, who }); if (BAND.log.length > SAID_MOST) BAND.log.shift(); }
-  BAND.queue.push({ text, color, who, at: st.time, life: (life || clamp(1.6 + text.length * 0.045, 2.4, 12)) * (st.settings.slowText ? 2 : 1) }); if (BAND.queue.length > 5) BAND.queue.shift();
+  keepLine(line); BAND.queue.push({ ...line, at: st.time, life: (life || clamp(1.6 + text.length * 0.045, 2.4, 12)) * slowReading() }); if (BAND.queue.length > 5) BAND.queue.shift();
 }
 /** Over a ball in the air a line is short: two lines, five seconds, and a tap puts it away. The rest of it stands in the log. */
 const bandBrief = () => st.screen === 'playing' && Golf.stage === 'play';
-/** How long the line that is up may stay. */
-function bandLife() { const m = BAND.now; return bandBrief() ? Math.min(st.settings.slowText ? BRIEF.slowLife : BRIEF.life, m.life) : BAND.queue.length && st.screen !== 'playing' ? Math.min(1.1, m.life) : m.life; }
+/** How long the line that is up may stay. On a page it makes room when the next one waits. */
+function bandLife() { const m = BAND.now; return Math.min(m.life, slowReading() * (bandBrief() ? BRIEF.life : BAND.queue.length && st.screen !== 'playing' ? HURRY : Infinity)); }
 /** A tap on the line that is up puts it away. → true when there was one under this spot */
 function dismissLine(mx, my) { const b = BAND.box; if (!BAND.now || !b || mx < b.x || mx > b.x + b.w || my < b.y || my > b.y + b.h) return false; BAND.now = BAND.box = null; BAND.rest = 0.3; return true; }
 /** Run something and get its messages as a list instead of on the screen. */
@@ -104,7 +109,7 @@ function updateBand(dt) {
     if (BAND.t > bandLife() || quiet) { BAND.now = null; BAND.rest = course ? 1.6 : 0.1; } return;
   }
   BAND.rest -= dt; if (quiet || BAND.rest > 0) return;
-  while (BAND.queue.length && st.time - BAND.queue[0].at > 14) BAND.queue.shift();
+  while (BAND.queue.length && st.time - BAND.queue[0].at > 14 * slowReading()) BAND.queue.shift();                         // yesterday's news. Who reads slowly sees as many lines as everybody
   if (BAND.queue.length) { BAND.now = BAND.queue.shift(); BAND.t = 0; }
 }
 /** Beside the card before a hole, over the course between the weather and the map, on top of every other page. */

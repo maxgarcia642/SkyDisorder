@@ -33,9 +33,10 @@ function duckSfx(targetVolume = 0.25, duration = 1.2) {
   sfx.gain.linearRampToValueAtTime(0.8, now + duration);
 }
 
+let soundOn = false;                                      // somebody has pressed something: from now on there is something to hear
 function ensureAudio() {
   if (!AC) return;
-  if (AC.state === 'suspended') AC.resume().catch(() => {});
+  soundOn = true; if (AC.state === 'suspended') AC.resume().catch(() => {});
   startMusic(); // JUICE — music starts on first user gesture, idempotent
 }
 
@@ -121,11 +122,15 @@ function startMusic() {
 
 // A page that cannot be seen is silent: the game stands still there, and the tune went on without it.
 let hushed = false;
-/** hidden: the page went out of sight; otherwise it is back. → what was done: 'hushed', 'woken' or '' */
+/**
+ * hidden: the page went out of sight; otherwise it is back. → what was done: 'hushed', 'woken' or ''
+ * AC.state does not say whether to hush: a browser needs a moment to wake the sound and calls it 'suspended'
+ * until then. A page that was gone again by that time played on out of sight.
+ */
 function hushAudio(hidden) {
-  if (!AC) return '';
+  if (!AC || !AC.suspend || AC.state === 'closed') return '';
   const quietly = (p) => { if (p && p.catch) p.catch(() => {}); };
-  if (hidden) { if (AC.state !== 'running' || !AC.suspend) return ''; hushed = true; quietly(AC.suspend()); return 'hushed'; }
+  if (hidden) { if (!soundOn) return ''; hushed = true; quietly(AC.suspend()); return 'hushed'; }
   if (!hushed) return ''; hushed = false; quietly(AC.resume()); MUSIC.nextTime = AC.currentTime + 0.1; return 'woken';
 }
 document.addEventListener('visibilitychange', () => hushAudio(document.hidden));

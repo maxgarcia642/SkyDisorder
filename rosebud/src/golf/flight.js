@@ -115,7 +115,7 @@ const GolfFlight = (() => {
         this.say(t.solid ? 'clang' : 'tree', { tree: t });
       }
     }
-    /** A rolling ball does not go through a rock either: it comes back off it with a third of the speed it went in with, once a rock. */
+    /** A rolling ball does not go through a rock either. What went straight at it comes back with a third of that speed; what was going past it goes on past it. Once a rock. */
     _rocks() {
       const { trees, treeRows } = this.hole, near = treeRows ? treeRows[Math.floor(this.y / 8) + 8] : trees; if (!near) return;
       for (const t of near) {

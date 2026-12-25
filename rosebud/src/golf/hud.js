@@ -3,7 +3,7 @@
  * before and after a hole. Only reads the game; what a button does is written beside the button.
  */
 const GolfHud = (() => {
-  const { METER } = GolfRound, DIM = '#a99fc0', PALE = '#d9d2ea', LINE = 'rgba(255,255,255,.16)';
+  const { METER } = GolfRound, DIM = COL.mute, PALE = COL.pale, LINE = COL.line;
   const yards = (m) => Math.round(m / GolfFlight.YD), feet = (m) => Math.max(1, Math.round(m / 0.3048)), toPar = (n) => (n === 0 ? 'EVEN' : n > 0 ? `+${n}` : `−${-n}`);
 
   /** A picture in a square. Whole figures are cut to head and shoulders. */
@@ -137,7 +137,7 @@ const GolfHud = (() => {
     small(`Sponsor: ${sponsor.name}`, 396, 224, 20, getRarityColor(sponsor.rarity)); small(`${sponsor.rarity === 'legendary' ? '+25%' : sponsor.rarity === 'epic' ? '+15%' : '+5%'} on every purse`, 396, 241, 16, '#8d83a8'); if (debt && debt.active) small(`Venture debt ${dollars(debt.principal)} at ${(debt.rate * 100).toFixed(0)}%, due Q${debt.dueQuarter}`, 396, 264, 18, COL.ora); else small('No debt. The lenders are worried', 396, 264, 18, '#8d83a8');
     const acts = st.activeInitiatives.slice(0, 3); small('STRATEGIES AT WORK', 396, 290, 17, DIM); if (!acts.length) small('None. Pick one on the world map', 396, 308, 18, '#8d83a8'); acts.forEach((a, i) => small(`${a.title}: ${a.duration} more`, 396, 308 + i * 18, 18, COL.yel)); rect(60, 366, W - 120, 1, LINE);
     st.roster.slice(0, 4).forEach((id, i) => { const who = ARCHETYPE_STATS[id], t = st.teamStats[id], x = 62 + i * 160; if (!who || !t) return; face(faceOf(id), x, 378, 46, i ? LINE : COL.yel); small(who.name.split(' ')[1] || who.name, x + 54, 388, 19, i ? PALE : COL.yel); bar(x + 54, 401, 88, t.stamina / 100, health(t.stamina)); bar(x + 54, 412, 88, t.morale / 100, COL.cyan); small(i ? '' : 'swings', x + 54, 426, 15, DIM); });
-    small('Green bar: strength. Blue bar: morale. The first of the team swings; change the order on the Bench.', 62, 446, 16, '#8d83a8'); const feuds = Object.keys(st.ledger).filter(k => st.ledger[k] <= COLLAPSE_THRESHOLD); if (feuds.length) smallWrap(`Blood feud: ${feuds.map(k => FACTIONS[k].short).join(', ')}. ${feudText(feud)}`, 62, 468, 18, 420, COL.red, 'left', 2); else small(`Caddy: ${st.caddy.name}. "${getCurrentCaddyTip()}"`, 62, 470, 17, COL.gold);
+    small('Upper bar: strength. Lower bar: morale. The first of the team swings; set the order on the Bench.', 62, 446, 16, '#8d83a8'); const feuds = Object.keys(st.ledger).filter(k => st.ledger[k] <= COLLAPSE_THRESHOLD); if (feuds.length) smallWrap(`Blood feud: ${feuds.map(k => FACTIONS[k].short).join(', ')}. ${feudText(feud)}`, 62, 468, 18, 420, COL.red, 'left', 2); else small(`Caddy: ${st.caddy.name}. "${getCurrentCaddyTip()}"`, 62, 470, 17, COL.gold);
     UI.button(W - 178, 484, 118, 34, 'CLOSE', () => { self.panel = ''; playClick(); }, { on: true, px: 23, key: 'c| |Enter', hint: '' }); UI.button(W - 306, 484, 118, 34, 'PIVOT', () => { self.panel = ''; openPivot(); }, { px: 23, key: 'p', color: COL.pink });
   }
   /** What the feuds do to the golf, in plain words. */

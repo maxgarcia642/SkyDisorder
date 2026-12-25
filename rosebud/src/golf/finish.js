@@ -53,7 +53,7 @@ function finishHole(o, rival) {
   const stats = [{ label: 'Score', text: `+${commas(st.score - was.score)}`, color: COL.pink }], change = (label, key, good = 1, unit = '') => { const d = Math.round(st[key] - was[key]); if (d) stats.push({ label, text: `${d > 0 ? '+' : '−'}${Math.abs(d)}${unit}`, color: d * good > 0 ? COL.grn : COL.red }); };
   change('Strikes', 'strikes', -1); change('Runway, holes', 'runway'); change('Reputation', 'reputation'); change('Hype', 'hype'); change('Compliance', 'compliance'); change('Audit risk', 'auditRisk', -1); change('Equity', 'equity', 1, '%');
 
-  st.golf = null; const why = last ? '' : Golf.whyOver(); if (why) lines.unshift({ text: why, color: COL.red }); saveMeta(); saveRun();
+  st.golf = null; const why = last ? '' : Golf.whyOver(); if (why) { const end = { text: why, color: COL.red }; keepLine(end); lines.unshift(end); } saveMeta(); saveRun();
   return { name, color, quality, crit, rows, stats, lines: lines.slice(0, 7), rival: { who: rival.who, strokes: rival.strokes, state, line: state === 'won' ? rival.lose : rival.win }, after: last ? goPublic : why ? () => endRun(why) : null };
 }
 

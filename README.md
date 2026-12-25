@@ -3,7 +3,7 @@
 ## `rosebud/` — The Quillhaven Build (current)
 
 The playable game lives in [`rosebud/`](rosebud/). It needs no build step: `index.html`,
-62 small scripts in `rosebud/src/` that share one global scope, `main.js` to wire them
+61 small scripts in `rosebud/src/` that share one global scope, `main.js` to wire them
 together, and 62 pictures.
 
 **What it is.** A golf arcade in the manner of the 1996 Neo Geo classics, set in the
@@ -23,14 +23,14 @@ performance reviews, pitches, official letters, ceremonial spoons, the pivot tab
   presses what is marked. The run is saved after every shot. If the browser has no
   WebGL, the course is shown from above and plays the same.
 - Settings for STEADY SWING (no timing press), CALM MOTION (no shaking, blinking or
-  fly-over) and SLOW READING, and a page where everything that was said can be read again.
+  fly-over) and SLOW READING, and a page with the last 80 lines that were said.
 
 **Run it.** Serve the folder and open it, for example `npx serve rosebud`.
 
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 32 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
+node rosebud/verify-stub.mjs     # 34 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, calm motion
 node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```

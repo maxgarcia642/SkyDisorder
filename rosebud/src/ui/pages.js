@@ -23,7 +23,7 @@ function drawSettings() {
 }
 
 // ── what was said ────────────────────────────────────────────────────────────────────────
-/** Every line the band has shown, the newest on top, to be read in peace. → { list: [{ line, lines, y, h }], most: how far it scrolls } */
+/** What was said, the newest on top, to be read in peace. → { list: [{ line, lines, y, h }], most: how far it scrolls } */
 function saidPage() {
   let y = 8; const { w, px, step } = NOTES;
   const list = BAND.log.slice().reverse().map(line => { const lines = wrapLines(line.text, Math.floor((w - 74) / (px * readWide))), at = { line, lines, y, h: 14 + lines.length * step }; y += at.h + 6; return at; });
@@ -33,7 +33,7 @@ function scrollSaid(by) { st.saidScroll = clamp((st.saidScroll || 0) + by, 0, sa
 function drawSaid() {
   const { list, most } = saidPage(), { x, y, w, h, px, step } = NOTES, by = st.saidScroll = clamp(st.saidScroll || 0, 0, most);
   page('WHAT WAS SAID', COL.cyan, `${list.length} line${list.length === 1 ? '' : 's'}`, 'newest first');
-  small('Every line the game has shown since it was opened, whole.', W / 2, 64, 19, COL.mute, 'center'); plate(x, y, w, h, COL.cyan, 'rgba(10,14,26,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
+  small(list.length < SAID_MOST ? 'Every line since the game was opened, whole.' : `The last ${SAID_MOST} lines, whole. Older ones are not kept.`, W / 2, 64, 19, COL.mute, 'center'); plate(x, y, w, h, COL.cyan, 'rgba(10,14,26,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
   for (const at of list) { const top = y + at.y - by; if (top + at.h < y || top > y + h) continue; rect(x + 10, top, w - 40, at.h, 'rgba(255,255,255,.045)', 6); at.lines.forEach((text, i) => small(text, x + 24, top + 7 + step / 2 + i * step, px, at.line.color)); }
   X.restore(); if (!list.length) small('Nothing has been said yet.', W / 2, 280, 26, COL.pale, 'center');
   if (most > 0) { const long = Math.max(30, h * h / (most + h)); rect(x + w - 20, y + 8, 7, h - 16, 'rgba(255,255,255,.1)', 3); rect(x + w - 20, y + 8 + (h - 16 - long) * by / most, 7, long, COL.cyan, 3); }

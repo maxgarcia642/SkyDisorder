@@ -104,7 +104,7 @@ const probe = vm.runInContext(`({
   createWatchMatch, placeWatchBet, updateWatch, watchBall, WATCH, createMinigameInstance, onMinigameResolve, finishReview, MINI_WINDOW, scoreToPerformance, perfToScalar,
   footnotePage, scrollFootnotes, ARCHITECT_FOOTNOTES, NOTES, musicTick, startMusic, saveRun, loadRun, getFreshState, UI, Golf, W, H,
   changesOf, applyChoice, FACTIONS, loadMeta, META_KEY, resolvePostHole, soundWatch, startArcade, leaveArcadeGame,
-  BAND, sayLine, clearLines, bandLife, dismissLine, saidPage, UNSAVED, saveMeta, AC, MUSIC, hushAudio, ARCHETYPE_STATS, startWarmup, droneFaint, apart, wrapLines, menuAction, QUARTERLY_TEMPLATES
+  BAND, sayLine, catchLines, clearLines, updateBand, bandLife, finishHole, dismissLine, saidPage, UNSAVED, saveMeta, AC, MUSIC, ensureAudio, hushAudio, ARCHETYPE_STATS, startWarmup, droneFaint, apart, wrapLines, menuAction, QUARTERLY_TEMPLATES
 })`, context);
 
 const results = [];
@@ -246,13 +246,18 @@ check('six holes in a row: every visitor can be answered, and the board meets af
   if (st.totalHolesCleared < 6) throw new Error(`stuck after ${st.totalHolesCleared} holes: ${st.screen}, ${Golf.stage}, ${Golf.round && Golf.round.phase}`);
   if (!met) throw new Error('the board never met');
 });
-check('a bet on a match is still on after the game was closed, and a damaged match is not taken up', () => {
-  const { st } = probe; probe.startNewRun(1); probe.createWatchMatch(); const had = st.money, stake = 500; probe.placeWatchBet(stake, 'A');
-  if (st.money !== had - stake || st.watch.phase !== 'sim') throw new Error('the bet was not placed');
-  Object.assign(st, probe.getFreshState()); if (!probe.loadRun()) throw new Error('nothing was saved');
-  const w = st.watch; if (!w || w.phase !== 'sim' || w.bet !== stake || w.betOn !== 'A' || st.money !== had - stake) throw new Error(`the money is gone (${st.money}) and the match with it: ${JSON.stringify(w)}`);
-  for (let i = 0; i < 3000 && w.phase === 'sim'; i++) probe.updateWatch(1 / 60);
-  if (w.phase !== 'result' || (st.money !== had - stake && st.money !== had - stake + w.pays)) throw new Error(`the match ended in ${w.phase} with ${st.money}`);
+check('a bet on a match is still on after the game was closed and pays only when its side wins, and a damaged match is not taken up', () => {
+  const { st, WATCH } = probe, near = { far: 5, x: WATCH.pin - 5 }, far = { far: 60, x: WATCH.pin - 60 }; let w;
+  for (const winner of ['A', 'B']) {                                                                  // the bet is on A both times. Who wins is settled here and not by luck
+    probe.startNewRun(1); probe.createWatchMatch(); const had = st.money, stake = 500; probe.placeWatchBet(stake, 'A');
+    if (st.money !== had - stake || st.watch.phase !== 'sim') throw new Error('the bet was not placed');
+    Object.assign(st, probe.getFreshState()); if (!probe.loadRun()) throw new Error('nothing was saved');
+    w = st.watch; if (!w || w.phase !== 'sim' || w.bet !== stake || w.betOn !== 'A' || st.money !== had - stake) throw new Error(`the money is gone (${st.money}) and the match with it: ${JSON.stringify(w)}`);
+    for (let i = 0; i < 3000 && w.phase === 'sim'; i++) { w.lands ||= winner === 'A' ? [near, far] : [far, near]; probe.updateWatch(1 / 60); }
+    const due = had - stake + (winner === 'A' ? w.pays : 0);
+    if (w.phase !== 'result' || (w.teamA.score > w.teamB.score) !== (winner === 'A')) throw new Error(`${winner} should have won: ${w.phase}, ${w.teamA.score} to ${w.teamB.score}`);
+    if (!(w.pays > stake) || st.money !== due) throw new Error(`a bet of ${stake} on A pays ${w.pays}; ${winner} won, and that leaves ${st.money}, not ${due}`);
+  }
   if (probe.soundWatch(w) !== w) throw new Error('a finished match does not pass as sound');
   for (const bad of [{ ...w, teamA: { ...w.teamA, ids: ['nobody', 'at', 'all', 'here'] } }, { ...w, hole: 2.5 }, { ...w, phase: 'sim', act: 1, lands: null }, { ...w, bet: -100 }, 'match', 7])
     if (probe.soundWatch(bad) !== null) throw new Error(`taken up although damaged: ${JSON.stringify(bad)}`);
@@ -300,6 +305,35 @@ check('nobody talks into an aim or a swing; over a flying ball a line is two lin
   probe.clearLines(); probe.sayLine('One more word, for a slow reader, that is a little longer than the one before it was!'); if (!(slow > BAND.queue[0].life * 1.9)) throw new Error('SLOW READING does not make a line stay longer');
   probe.clearLines(); st.screen = 'menu';
 });
+check('SLOW READING doubles the time of a line everywhere, and what stood on the card after a hole can be read again as well', () => {
+  const { st, Golf, BAND } = probe, stage = Golf.stage;
+  try {
+    for (const [name, screen, waiting] of [['over a flying ball', 'playing', 0], ['on a page', 'settings', 0], ['on a page where the next line waits', 'settings', 1]]) {
+      probe.clearLines(); st.screen = screen; Golf.stage = 'play'; st.settings.slowText = false; const stays = [];
+      for (const slow of [false, true]) {
+        st.settings.slowText = slow; probe.clearLines(); probe.sayLine('A line of the usual length for this game, neither short nor long, and then a few words more so that it would like to stay.');
+        BAND.now = BAND.queue.shift(); if (waiting) probe.sayLine('The next one.'); stays.push(probe.bandLife());
+      }
+      if (Math.abs(stays[1] - 2 * stays[0]) > 0.001) throw new Error(`${name}: ${stays[0]} s become ${stays[1]} s`);
+    }
+    const seen = (slow) => {                                                                          // beside the card before a hole: how many of five that come at once are ever up. One that waits too long is dropped
+      st.settings.slowText = slow; st.screen = 'playing'; Golf.stage = 'card'; probe.clearLines(); BAND.rest = 0; const up = new Set();
+      for (let i = 1; i <= 5; i++) probe.sayLine(`Word ${i} of five that come at once.`, undefined, { life: 5 });
+      for (let i = 0; i < 900; i++) { st.time += 0.1; probe.updateBand(0.1); if (BAND.now) up.add(BAND.now.text); } return up.size;
+    };
+    const usual = seen(false), slowly = seen(true); if (usual < 2 || usual > 4 || slowly !== usual) throw new Error(`of five lines ${usual} are up, and ${slowly} with SLOW READING`);
+  } finally { st.settings.slowText = false; Golf.stage = stage; }
+  probe.clearLines(); BAND.log.length = 0; const card = probe.catchLines(() => { for (let i = 1; i <= 9; i++) probe.sayLine(`Word ${i} after the hole.`); });
+  if (card.length !== 9 || BAND.queue.length || BAND.now) throw new Error('the lines of the card are in the band as well');
+  if (probe.saidPage().list.length !== 9) throw new Error(`${probe.saidPage().list.length} of the 9 lines of a card can be read again`);
+  for (let i = 1; i <= 200; i++) probe.catchLines(() => probe.sayLine(`Line ${i}.`));
+  if (probe.saidPage().list.length !== 80 || probe.saidPage().list[0].line.text !== 'Line 200.') throw new Error('it does not keep the newest 80 lines');
+  probe.startNewRun(1); BAND.log.length = 0; st.strikes = st.maxStrikes;                              // a real card, of the hole that ends a run: why it is over stands on top of it
+  const { lines } = probe.finishHole({ strokes: 5, overPar: 0, pickedUp: false, ace: false }, { who: 'Somebody', strokes: 5, win: 'Won.', lose: 'Lost.' }), again = probe.saidPage().list.map(a => a.line.text);
+  if (!/strikes/.test(lines[0].text)) throw new Error(`the card does not say why the run is over: ${lines[0].text}`);
+  for (const { text } of lines) if (!again.includes(text)) throw new Error(`it stands on the card and can not be read again: ${text}`);
+  probe.startNewRun(1); BAND.log.length = 0; probe.clearLines(); st.screen = 'menu';
+});
 check('the keyboard alone works every page: TAB reaches each thing that can be pressed and ENTER presses it, but never a button behind a cabinet', () => {
   const { st, UI } = probe; probe.startNewRun(1);
   const second = Object.keys(probe.ARCHETYPE_STATS).find(id => !st.roster.includes(id)), team = () => { st.roster = [st.roster[0], second]; st.bench = []; st.teamStats[second] = { stamina: 100, morale: 75, loyalty: 50 }; };
@@ -324,6 +358,11 @@ check('the keyboard alone works every page: TAB reaches each thing that can be p
   st.screen = 'arcade'; st.arcadePhase = 'select'; st.arcadeMini = null; UI.mark = null; probe.drawScreen(); UI.tab(1); UI.tab(1); probe.drawScreen(); UI.key('Enter');
   if (st.arcadePhase !== 'play' || !st.arcadeMini || st.arcadeSelection !== 1) throw new Error(`TAB, TAB, ENTER does not start the second cabinet: ${st.arcadePhase}, ${st.arcadeSelection}`);
   for (const k of [' ', 'Enter']) { UI.key(k); probe.drawScreen(); if (st.arcadePhase !== 'play' || !st.arcadeMini) throw new Error(`${k === ' ' ? 'SPACE' : 'ENTER'} in a cabinet pressed a button of the page`); }
+  probe.leaveArcadeGame();
+  // The mark and the arrow keys make one choice between them: ENTER starts the cabinet that says PLAY, whichever of the two came last.
+  UI.mark = null; st.arcadeSelection = 0; probe.drawScreen(); for (let i = 0; i < 3; i++) UI.tab(1); probe.drawScreen(); if (st.arcadeSelection !== 2) throw new Error(`TAB marks the third cabinet, and PLAY stands on number ${st.arcadeSelection + 1}`);
+  UI.key('ArrowRight'); probe.drawScreen(); if (UI.marked() || st.arcadeSelection !== 3) throw new Error(`after an arrow key PLAY stands on number ${st.arcadeSelection + 1}, and ${UI.marked() ? 'TAB\'s mark is still there' : 'the mark is gone'}`);
+  UI.key('Enter'); if (st.arcadePhase !== 'play' || st.arcadeSelection !== 3) throw new Error(`TAB, then an arrow key, then ENTER starts number ${st.arcadeSelection + 1} instead of the fourth`);
   probe.leaveArcadeGame();
   // The warm-up before a tee shot: its score can be taken early with a key of its own.
   probe.startNewRun(1); probe.startWarmup(); if (st.screen !== 'pregate' || !st.pregateMini) throw new Error(`no warm-up: ${st.screen}`);
@@ -358,6 +397,11 @@ check('with CALM MOTION a holed ball throws half the paper and at most two rocke
   }
   if (Golf.party({ overPar: 1 }, false).paper || Golf.party({ overPar: 1 }, false).rockets) throw new Error('a bogey is celebrated');
   if (Golf.party({ overPar: -3, ace: true }, false).rockets !== 9) throw new Error('an ace no longer gets its nine rockets');
+});
+check('the outline of the button to press next breathes, and holds still with CALM MOTION', () => {
+  const { st, UI } = probe, was = [st.settings.calm, st.time], glows = (calm) => { st.settings.calm = calm; return [0, 0.3, 0.6, 0.9].map(t => { st.time = t; return UI.glow().toFixed(3); }); };
+  const loud = glows(false), calm = glows(true); [st.settings.calm, st.time] = was;
+  if (new Set(loud).size !== 4 || new Set(calm).size !== 1 || !(calm[0] > 0.3)) throw new Error(`otherwise ${loud.join()}, calm ${calm.join()}`);
 });
 check('every quarterly review has its own id, so "not the one from last time" leaves all the others', () => {
   const ids = probe.QUARTERLY_TEMPLATES.map(t => t.id), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -398,11 +442,17 @@ check('a browser that will not save is survived, and says so: once in a line, an
   probe.clearLines(); st.screen = 'menu';
 });
 check('a page out of sight is silent, wakes again, and a late timer does not play every missed note at once', () => {
-  const { AC, MUSIC, st } = probe; st.settings.music = true; probe.startMusic();
+  const { AC, MUSIC, st } = probe; st.settings.music = true; vm.runInContext('soundOn = false', context); AC.state = 'suspended';     // a page nobody has pressed anything on yet
+  if (probe.hushAudio(true) !== '' || probe.hushAudio(false) !== '' || AC.state !== 'suspended') throw new Error('coming back woke a sound that was never on');
+  probe.ensureAudio(); if (AC.state !== 'running') throw new Error('the first press does not wake the sound');
   if (probe.hushAudio(true) !== 'hushed' || AC.state !== 'suspended') throw new Error('the sound goes on behind another tab');
   if (probe.hushAudio(false) !== 'woken' || AC.state !== 'running') throw new Error('the sound does not come back');
-  AC.state = 'suspended';                                                                             // a page nobody has pressed anything on yet
-  if (probe.hushAudio(true) !== '' || probe.hushAudio(false) !== '' || AC.state !== 'suspended') throw new Error('coming back woke a sound that was never on');
+  probe.hushAudio(true); let asleep = 0; const { suspend } = AC; AC.resume = () => Promise.resolve();   // now a browser that takes its time: back, and gone again before the sound has woken
+  try {
+    AC.suspend = function () { asleep++; return suspend.call(this); }; probe.hushAudio(false);
+    if (AC.state !== 'suspended' || probe.hushAudio(true) !== 'hushed' || asleep !== 1) throw new Error('a page that is gone again before its sound has woken plays on');
+  } finally { delete AC.resume; delete AC.suspend; }
+  probe.hushAudio(false);
   AC.state = 'running'; AC.currentTime = 100; MUSIC.nextTime = 70; const before = AC.made; probe.musicTick();
   if (AC.made - before > 12) throw new Error(`${AC.made - before} notes at once after a late timer`);
   if (MUSIC.nextTime < AC.currentTime) throw new Error('the tune is still behind');

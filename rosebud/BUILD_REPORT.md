@@ -55,40 +55,50 @@ The golf could not be played. Measured on the build before this pass, with simul
 
 ### Review and gap pass (2026-12-24)
 
-Fifteen findings of the review on the pull request were fixed. Beyond the review, the build was held
-against what the plan and the audit ask of it, and these gaps were closed:
+Fifteen findings of the review on the pull request were fixed, and later ten more that had been
+overlooked at first (marked *later* below). Beyond the review, the build was held against what the plan
+and the audit ask of it, and these gaps were closed:
 
 - **Reading.** Nobody talks into an aim or a swing. A line over a flying ball is two lines at most and
-  five seconds (eight with SLOW READING, a new setting), a click puts it away, and everything that was
-  said can be read again under SETTINGS, WHAT WAS SAID.
+  five seconds, a click puts it away, and the last 80 lines can be read again under SETTINGS, WHAT WAS
+  SAID. SLOW READING, a new setting, doubles the time of every line. *Later:* over the course it gave
+  eight seconds instead of ten, and on a page with more lines waiting nothing at all. The lines on the
+  card after a hole were missing under WHAT WAS SAID, and the page promised every line since the start.
 - **The keyboard alone.** TAB and SHIFT+TAB walk over everything a page offers, ENTER or SPACE presses
   what is marked, and a white ring shows it. The menu keeps its arrows, the course and the cabinets
   their own keys, and while a cabinet runs nothing behind it can be pressed. LOCK IT IN has the key L.
   A second ENTER does not hire, bench or let go the next one who moved up; TAB goes on from there.
+  *Later:* at the cabinets TAB and the arrow keys make one choice. ENTER used to start the cabinet
+  that TAB had marked, although PLAY stood on another.
 - **CALM MOTION** now also covers the crashed drone (it does not blink; without the setting it blinks
   less than three times a second) and the party at the hole (half the paper, at most two rockets, well
-  apart).
+  apart). *Later:* the outline around the button to press next holds still as well.
 - **Saving.** When the browser will not store anything (storage full or blocked) the game says so, once
   as a line and for as long as it lasts on the pause and settings pages, instead of losing the run
   without a word.
 - **Sound.** The tune stops while the page is out of sight and does not come back as a burst of notes.
+  *Later:* also when the page is gone again before the browser has woken the sound; it played on.
 - **Letters.** Both fonts drew "fi", "fl" and "ff" as one letter in one cell. They are kept apart now.
 - **Small things.** Two quarterly reviews shared one id. Four lines of the commentator called the
   player "he". The name of a screen that does not exist (the CAMP tile of an older build) led to a
   course nobody could leave; it leads to the menu now. The arcade counts its cabinets instead of
-  naming a number.
+  naming a number. *Later:* the page about the firm called its two bars green and blue, although the
+  first changes its colour. It says upper and lower now. The README counted one script too many, and three
+  colours stood in the code twice.
+- **A check that could not fail.** *Later:* the check of a bet took either balance for right. It now
+  settles who wins and expects the money only then.
 
 ### Measured
 
 | Check | Result |
 |---|---|
-| `node verify-stub.mjs` | ALL CHECKS PASSED (32); 24 runs without a failure |
+| `node verify-stub.mjs` | ALL CHECKS PASSED (34); 24 runs without a failure |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| 29 guarded lines broken one at a time | 28 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
+| 42 faults put in on purpose, one at a time | 41 are caught by `verify-stub.mjs`; the other one (the wiring of the TAB key) only by the browser check below |
 | Shared-scope check of the 62 scripts (same name in two files, use before load) | 0 problems |
-| ESLint, recommended rules, on the joined script | 0 errors, 0 warnings |
+| ESLint, recommended rules (unused parameters and `catch` names allowed), on the joined script | 0 errors, 0 warnings |
 | Browser smoke test on the one-file build | boot and 15 of 15 screens, 0 errors |
-| Real keys and a real mouse in Chromium: settings, the page of what was said, TAB on the bench, the training page and the world map, a second ENTER on the bench and at the job fair, a drill started and left, messages while aiming and in flight, a refused save, sound behind a hidden page | 40 of 40 |
+| Real keys and a real mouse in Chromium: settings, the page of what was said, TAB on the bench, the training page and the world map, a second ENTER on the bench and at the job fair, TAB and the arrow keys at the cabinets, a drill started and left, messages while aiming, in flight and on the card, a refused save, sound behind a hidden page | 48 of 48. The version before the later fixes fails 6 of them |
 | A whole hole in a real browser: desktop with a GPU and with software drawing, phone sideways (touch only), phone upright, without WebGL; then every visitor's page, both endings and the cabinets | played to the result each time, 0 page errors (played again after this pass) |
 | Simulated people, 14 rounds on every hole, strokes to par a hole | first-timer +0.51, casual −0.03, regular −0.54, expert −1.03 |
 | 40 whole simulated runs, tee to bell (10 for each kind of player) | all 40 reach the IPO, after 36 (expert) to 39 (first-timer) holes on average; 0 errors. Before the review fixes: 39 of 40, one first-timer out on strikes |
