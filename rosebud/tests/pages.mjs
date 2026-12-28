@@ -87,7 +87,7 @@ const touch = (a, b, by = 2) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b
 const parts = (c) => { if (typeof c !== 'string') return null; if (c[0] === '#') return [...(c.length < 6 ? [1, 2, 3].map(i => parseInt(c[i] + c[i], 16)) : [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))), 1]; const n = (c.match(/[\d.]+/g) || []).map(Number); return n.length > 2 ? [n[0], n[1], n[2], n[3] ?? 1] : null; };
 const solid = (f) => f.alpha * (f.kind === 'image' ? 1 : parts(f.color)?.[3] ?? 1), covers = (e) => e.kind === 'fill' || e.kind === 'image';
 /** A text to be read: not a picture out of the font, not a word that floats up from a game and is gone at once, and not the shadow a title throws. */
-export const reads = (log) => log.filter((e, i) => e.kind === 'text' && e.alpha > 0.3 && /[\p{L}\p{N}]/u.test(e.text) && !/^[+−]\d+$/.test(e.text) && !log.slice(i + 1, i + 3).some(n => n.kind === 'text' && n.text === e.text && n.x !== e.x && Math.hypot(n.x - e.x, n.y - e.y) < 8));
+export const reads = (log) => log.filter((e, i) => e.kind === 'text' && e.alpha > 0.02 && /[\p{L}\p{N}]/u.test(e.text) && !/^[+−]\d+$/.test(e.text) && !log.slice(i + 1, i + 3).some(n => n.kind === 'text' && n.text === e.text && n.x !== e.x && Math.hypot(n.x - e.x, n.y - e.y) < 8));
 
 /** What is cut off, covered, or lies on something else. → [what is wrong, …] */
 export function faults(log) {
@@ -104,13 +104,13 @@ export function faults(log) {
 }
 
 const light = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, ratio = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-/** Every text that stands out less than `least` to 1 from what is painted right under it (the ratio the web's rules for accessibility use). A text over a picture counts only with a black rim. */
+/** Every text that stands out less than `least` to 1 from what is painted right under it (the ratio the web's rules for accessibility use), or from its rim if it has one. A text over a picture needs a rim. */
 export function faint(log, least) {
   const weak = new Set(), text = new Set(reads(log));
   log.forEach((e, i) => {
     if (!text.has(e)) return; const x = e.x + e.w / 2, y = e.y + e.h / 2; if ((e.clip && !on(e.clip, x, y)) || log.slice(i + 1).some(f => covers(f) && solid(f) > 0.6 && holds(f, e, 2))) return; let under = [0, 0, 0], picture = false;
     for (const f of log.slice(0, i)) { if (!covers(f) || !on(f, x, y) || (f.clip && !on(f.clip, x, y))) continue; const p = f.kind === 'fill' && parts(f.color); if (!p) { picture = true; continue; } const a = p[3] * f.alpha; if (a > 0.985) picture = false; under = under.map((v, k) => v + (p[k] - v) * a); }
-    const p = parts(e.color), rim = log[i - 1]?.kind === 'outline' && log[i - 1].text === e.text, got = !p ? 1 : rim ? ratio(p, [0, 0, 0]) : picture ? 1 : ratio(under.map((v, k) => v + (p[k] - v) * p[3] * e.alpha), under); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
+    const p = parts(e.color), line = log[i - 1], edge = line?.kind === 'outline' && line.text === e.text && line.x === e.x && line.y === e.y && parts(line.color), rim = edge && edge[3] * line.alpha > 0.85, got = !p ? 1 : rim ? ratio(p, edge) : picture ? 1 : ratio(under.map((v, k) => v + (p[k] - v) * p[3] * e.alpha), under); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
   });
   return [...weak];
 }
@@ -122,10 +122,20 @@ export function openPages(options) {
 }
 /** Opens a page, at the usual size. */
 export function openPage(stage, name) { stage.roll(7); stage.run(`Object.assign(st.settings, defaultSettings(), { level: 'normal' }); FLOW.key = FLOW.want = ''; UI.mark = null; st.mouseX = st.mouseY = -99; ${PAGES[name]}`); }
-/** Looks at the page that is open from its beginning to its end. look(log, at) gets every picture, and how far down the page it is. → how far the page scrolls */
+/** Looks at the page that is open from its beginning to its end, and gets on with the button DOWN. look(log, at) gets every picture, and how far down the page it is. → how far the page scrolls */
 export function tour(stage, { large = false, contrast = false }, look) {
-  stage.roll(9); stage.run(`Object.assign(st.settings, { large: ${large}, contrast: ${contrast} }); FLOW.key = ''; drawScreen(); drawScreen()`); const { most, step } = stage.run('({ most: FLOW.live ? FLOW.most : 0, step: Math.max(40, FLOW.room - 60) })');
-  for (let at = 0; ; at = Math.min(most, at + step)) { look(stage.draw(`FLOW.at = ${at}; drawScreen()`), at); if (at >= most) return most; }
+  stage.roll(9); stage.run(`Object.assign(st.settings, { large: ${large}, contrast: ${contrast} }); FLOW.key = ''; drawScreen(); drawScreen(); FLOW.at = 0`); const most = stage.run('FLOW.live ? FLOW.most : 0');
+  for (let at = 0; ;) { const log = stage.draw('drawScreen()'); look(log, at); if (at >= most) return most; const down = log.filter(e => e.text === 'DOWN').pop(), to = stage.run(`${down ? `UI.click(${down.x + down.w / 2}, ${down.y + down.h / 2})` : ''}; FLOW.at`); if (!(to > at)) throw new Error(`the button DOWN leads from ${at} to ${to} of ${most}`); at = to; }
+}
+/** Every page once more as somebody sees it whose browser cannot get at the font of the game (it takes one with wider letters) nor at a single picture. → the words that do not stand where they stand otherwise, or need more room, as "page: what", and how many there were */
+export function bare() {
+  const rich = openPages(), poor = openPages({ letter: 0.6, pictures: false }), moved = new Set(), low = (e) => e.y + e.h * 0.55; let texts = 0;
+  for (const name of Object.keys(PAGES)) for (const large of [false, true]) {
+    const [want, got] = [rich, poor].map(s => { const all = new Map(); openPage(s, name); try { tour(s, { large }, (log, at) => { for (const e of log) if (e.kind === 'text') { const key = `${at} ${e.text}`; if (all.has(key)) all.get(key).push(e); else all.set(key, [e]); } }); } catch (err) { moved.add(`${name}: ${err.message}`); } return all; });
+    const said = rich.run('BAND.now ? BAND.now.text : ""');                                                                   // what somebody says takes the room of the portrait beside it when there is none
+    for (const [key, all] of want) for (const e of all) { texts++; if (!said.includes(e.text) && !got.get(key)?.some(g => g.x > e.x - 0.6 && g.x + g.w < e.x + e.w + 0.6 && Math.abs(low(g) - low(e)) < 0.6)) moved.add(`${name}, ${large ? 150 : 100} %: ${short(e)}`); }
+  }
+  return { moved: [...moved], texts };
 }
 /** This one runs inside the game, on the page that is open: is a click in the middle of every button meant for that button? Do TAB, and on the menu the arrows, reach all of them and bring them into sight whole? */
 function walk() {
@@ -148,6 +158,7 @@ export function inspect(stage) {
       if (least < 2) bad.push(`shows only ${least} texts`);
       tell('laid', name, bad.filter(what => !(name === 'golf, flight' && what.endsWith('is shortened'))));                         // over a ball in the air a line is short on purpose, at every size: the rest of it stands under WHAT WAS SAID
       if (px[1] < px[0] * 1.5 - 0.05) tell('small', name, [`the smallest letters are ${px[1].toFixed(1)} high, and ${px[0].toFixed(1)} at the usual size`]); tell('faint', name, weak); tell('lost', name, stage.run(`(${walk})()`));
+      stage.run('FLOW.at = 0; drawScreen()'); stage.fire('document', 'keydown', { key: 'PageDown' }); const { most, at, room } = stage.run('({ most: FLOW.live ? FLOW.most : 0, at: FLOW.at, room: FLOW.room })'); if (most && !(at > 0 && at < room)) tell('lost', name, [`the key PAGE DOWN goes ${Math.round(at)} on, and ${Math.round(room)} are in sight`]);
     } catch (err) { tell('laid', name, [err.message]); }
   }
   return found;

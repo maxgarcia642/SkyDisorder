@@ -1,8 +1,9 @@
 /**
- * Nine simple players, one for each mini-game, to measure how hard EASY, NORMAL and HARD are. They know nothing of a game but what it
- * paints: they see it a little late, think as long as people do, and do not hit the middle of everything.
+ * Nine simple players, one for each mini-game, to measure how hard EASY, NORMAL and HARD are, and to have whole games to look at. They know
+ * nothing of a game but what it paints: they see it a little late, think as long as people do, and do not hit the middle of everything.
  */
 import { dice } from './stage.mjs';
+import { faint, openPage, reads } from './pages.mjs';
 
 const near = (a, b, by = 0.6) => Math.abs(a - b) <= by, mid = (e) => e.x + e.w / 2, deep = (e) => e.y + e.h / 2;
 const fills = (log, color) => log.filter(e => e.kind === 'fill' && e.color === color), words = (log) => log.filter(e => e.kind === 'text');
@@ -64,17 +65,30 @@ const PLAYERS = {
 };
 const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-/** One game, from the first second to the last. → its score, 0 … 100 */
-export function playMini(stage, id, level, seed, seconds) {
+/** One game, from the first second to the last. look(game): somebody who watches it, three times a second. → its score, 0 … 100 */
+export function playMini(stage, id, level, seed, seconds, look) {
   const { createMinigameInstance, miniWindow } = stage.run('({ createMinigameInstance, miniWindow })'), player = PLAYERS[id], rnd = dice(seed * 7919 + 13), me = {}, seen = []; stage.roll(seed);
   const mini = createMinigameInstance(id, { worldId: 1, level, seconds }), { x, y, k } = miniWindow(), at = (px, py) => ({ clientX: x + px * k, clientY: y + py * k });
   const hand = { key(key) { mini.handleInput({ type: 'keydown', key }); mini.handleInput({ type: 'keyup', key }); }, move(px, py) { mini.handleInput({ type: 'mousemove', ...at(px, py) }); }, press(px, py) { mini.handleInput({ type: 'mousemove', ...at(px, py) }); mini.handleInput({ type: 'mousedown', ...at(px, py) }); mini.handleInput({ type: 'mouseup', ...at(px, py) }); } };
-  mini.wait = 0; for (let t = 0, next = 0; t < 90 && !mini.isDone(); t += 1 / 60) {
+  mini.wait = 0; for (let t = 0, next = 0, looked = 0; t < 90 && !mini.isDone(); t += 1 / 60) {
+    if (look && t >= looked) { looked += 1 / 3; look(mini); }
     if (!mini.over && t >= next) { next += player.every; seen.push([t, stage.draw(() => mini.render())]); while (seen.length > 1 && seen[1][0] <= t - player.late + 1e-6) seen.shift(); player.act(seen[0][1], hand, rnd, me); }
     mini.update(1 / 60);
   }
   return mini.getScore();
 }
 export const PLAYED = Object.keys(PLAYERS);
+/** A whole game in every cabinet, watched on its page with HIGH CONTRAST and at both sizes. → what stays too faint from one look to the next (a ball that passes behind a name is gone by then), and everything that was read */
+export function watch(stage) {
+  const weak = new Set(), read = new Set();
+  for (const id of PLAYED) {
+    const last = [[], []]; openPage(stage, 'arcade'); stage.run(`startArcade(ARCADE_GAME_IDS.indexOf('${id}'))`);
+    playMini(stage, id, 'normal', 1, undefined, (mini) => [100, 150].forEach((size, i) => {
+      mini.begun = true; stage.run('st').arcadeMini = mini; stage.run(`Object.assign(st.settings, { large: ${size > 100}, contrast: true }); drawScreen()`); const log = stage.draw('drawScreen()'), now = faint(log, 7); stage.run('Object.assign(st.settings, { large: false, contrast: false })');
+      for (const e of reads(log)) read.add(`${id}: ${e.text}`); for (const what of now) if (last[i].includes(what)) weak.add(`${id}, ${size} %: ${what}`); last[i] = now;
+    }));
+  }
+  return { weak: [...weak], read };
+}
 /** How a simple player does on each level. → { easy, normal, hard }: its mean score, 0 … 100 */
 export const measure = (stage, id) => Object.fromEntries(['easy', 'normal', 'hard'].map(level => { const { games, seconds } = PLAYERS[id]; let sum = 0; for (let i = 1; i <= games; i++) sum += playMini(stage, id, level, i, seconds); return [level, sum / games]; }));
