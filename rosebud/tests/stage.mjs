@@ -16,7 +16,7 @@ let scripts = null; const allScripts = () => (scripts ||= [...readFileSync(join(
 /** Random numbers that come out the same every time. */
 export function dice(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-/** A 2D context with a log. An entry: { kind: text, outline, fill, stroke or image; x, y, w, h: the box on the canvas; clip: the box it can be seen in, or null; alpha; and for a text: text, px, color }. */
+/** A 2D context with a log. An entry: { kind: text, outline, fill, stroke or image; x, y, w, h: the box on the canvas; clip: the box it can be seen in, or null; alpha; and for a text: text, px, color, mid: how far down its middle line is }. */
 function recorder(letter) {
   const log = [], kept = [], gradient = { addColorStop: noop }; let path = [], s = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, clip: null, alpha: 1, font: '10px sans-serif', align: 'start', fill: '#000', stroke: '#000' };
   const at = (x, y) => [s.a * x + s.c * y + s.e, s.b * x + s.d * y + s.f];
@@ -28,9 +28,11 @@ function recorder(letter) {
   const fonts = new Map(), widths = new Map(), font = () => { let f = fonts.get(s.font); if (!f) fonts.set(s.font, f = { px: Number(/([\d.]+)px/.exec(s.font)[1]), press: /Press Start/.test(s.font) }); return f; };
   const letters = (text) => { let n = widths.get(text); if (!n) { n = [0, 0]; for (const c of text) if (!/[\u200C\u200D\uFE0F]/.test(c)) n[/\p{Extended_Pictographic}/u.test(c) ? 1 : 0]++; widths.set(text, n); } return n; };
   const measure = (text) => { const { px, press } = font(), [plain, pictures] = letters(String(text)); return { px, press, w: ((press ? 1 : letter()) * plain + (press ? 2.75 : 1.1) * pictures) * px }; };
+  /** How far a text reaches above and below its middle line, as a share of its size, as measured in the browser: quotation marks and brackets stand higher than the letters, and tails and commas go lower. */
+  const reach = (text, press) => (press ? [0.5, 0.5] : [/["'`()[\]{}|/\\$@é²°]/.test(text) ? 0.34 : 0.26, /[gjpqyQ,;]/.test(text) ? 0.46 : /[()[\]{}|/\\$]/.test(text) ? 0.38 : 0.3]);
   const write = (kind, text, x, y) => {
-    const { px, press, w } = measure(text), left = s.align === 'center' ? x - w / 2 : s.align === 'right' ? x - w : x, up = press ? 0.5 : 0.33, down = press ? 0.5 : 0.27;      // what the letters really cover above and below the middle line
-    note(kind, box(left, y - up * px, w, (up + down) * px), { text: String(text).replace(/\u200C/g, ''), px: px * Math.hypot(s.a, s.b), color: kind === 'text' ? s.fill : s.stroke, turned: Math.abs(s.b) > 0.01 });
+    const { px, press, w } = measure(text), left = s.align === 'center' ? x - w / 2 : s.align === 'right' ? x - w : x, [up, down] = reach(String(text), press);
+    note(kind, box(left, y - up * px, w, (up + down) * px), { text: String(text).replace(/\u200C/g, ''), px: px * Math.hypot(s.a, s.b), mid: at(x, y)[1], color: kind === 'text' ? s.fill : s.stroke, turned: Math.abs(s.b) > 0.01 });
   };
   const self = {
     log, on: false,
