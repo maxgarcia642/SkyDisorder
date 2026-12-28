@@ -1,6 +1,6 @@
 # SkyDisorder — BUILD REPORT
 
-## ACCESSIBILITY SETTINGS (2026-12-25)
+## ACCESSIBILITY SETTINGS (2026-12-25, measured again 2026-12-28)
 
 The plan asks for text that can be read at 150 %, a set of colours with high contrast, a swing with
 one button held down, and minigames that can be made easier and skipped. The pass below left all four
@@ -11,12 +11,13 @@ open. They are five more rows under SETTINGS now, saved with the others.
 - **LARGE TEXT.** Everything is drawn half as large again. The picture keeps its 750 by 560, so a page
   that no longer fits becomes one column that scrolls, between a head and a foot that stand still: by
   wheel, finger, arrows, PAGE UP and PAGE DOWN, HOME and END, or the buttons UP and DOWN in the foot, and
-  TAB brings what it marks into sight. On the course each part of the numbers grows out of its own corner.
+  TAB brings what it marks into sight. On the course each part of the numbers grows out of its own corner,
+  and the middle has room for one thing at a time: what has just happened goes first, then the hint.
   A cabinet fills the screen; what stands around it otherwise (the rules, what is at stake) is a page
   before the game, and the game waits for START.
 - **HIGH CONTRAST.** Letters are bright and solid on black, or black on a bright button; edges can be seen,
   and nothing shines through a box. Every text stands out at least 7 to 1. It is done in one place
-  (`render/draw.js`), so a new page gets it by itself; only four cabinets have colours of their own for it.
+  (`render/draw.js`), so a new page gets it by itself; only five cabinets have colours of their own for it.
   The picture of the course stays as it is; words on it have a black rim. Whoever has asked the whole
   computer for more contrast gets it from the first start.
 - **HOLD TO SWING.** Pressing starts the swing, letting go hits the ball: with SPACE, ENTER, the mouse or
@@ -29,10 +30,16 @@ open. They are five more rows under SETTINGS now, saved with the others.
 - **SKIP.** Every warm-up and every review in mid-air has a button for it (ESCAPE as well), and it changes
   nothing: no metre more or less, no strike. With SKIP MINI-GAMES none comes at all; the arcade and the
   training camp stay.
+- **Without the font of the game.** It comes over the network. Where it does not arrive, the browser takes
+  a font with wider letters, and words lay on each other or ran out of their boxes, before this pass as
+  well: in 55 of the 88 states below with Consolas, in 71 with Courier New. Such a font is drawn smaller
+  now, by as much as its letters are too wide (`measureFonts` in `ui/kit.js`), so every word keeps its
+  place. As soon as the real one arrives, however late, it is drawn at its full size.
 - **The rest stays.** SETTINGS has two columns, WALK AWAY and WAIVE REVIEW are called SKIP, and a button
   in the middle of a page is no longer lit before a mouse has moved. At the JOB FAIR one line that was cut
-  off is whole, and a very long folder name no longer runs out of its card. Nothing else looks different
-  at the usual settings. A save from before loads as it was.
+  off is whole, and a very long folder name no longer runs out of its card. A finger that is not quite
+  steady taps, and no longer moves a page that scrolls as well. With the font of the game nothing else
+  looks different at the usual settings. A save from before loads as it was.
 - **For whoever adds a page.** A page says once where a text stands at the usual size (`UI.line`, `UI.text`,
   `UI.at`, `UI.foot` in `ui/kit.js`); with LARGE TEXT the column places it. `tests/pages.mjs` holds two lists
   that `verify-stub.mjs` goes through: the pages, and the lines, letters and jokes of which a page shows
@@ -42,14 +49,17 @@ open. They are five more rows under SETTINGS now, saved with the others.
 
 | Check | Result |
 |---|---|
-| `node verify-stub.mjs` | ALL CHECKS PASSED (44, nine of them new), 10 runs out of 10 |
+| `node verify-stub.mjs` | ALL CHECKS PASSED (45, ten of them new), 10 runs out of 10 |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| 28 faults put in on purpose, one at a time | all 28 are caught by the new checks |
-| 85 states of the pages, at both sizes and with HIGH CONTRAST: 16,530 texts, looked at by a script | with LARGE TEXT none cut off, covered, wider than its box or on another one, the smallest letters of every page half as large again, and every button can be scrolled to; with HIGH CONTRAST none below 7 to 1 |
+| 47 faults put in on purpose, one at a time | all 47 are caught by the new checks |
+| 88 states of the pages, at both sizes and with HIGH CONTRAST: 16,645 texts, looked at by a script | with LARGE TEXT none cut off, covered, wider than its box or on another one, the smallest letters of every page half as large again, and every button can be scrolled to; with HIGH CONTRAST none below 7 to 1 |
 | 1,400 lines, letters, pitches, jokes, names and clocks of which a page shows one at a time, each put on its page with LARGE TEXT and HIGH CONTRAST | none cut off, covered, wider than its box or on another text, and none below 7 to 1 |
-| The same 85 states at the usual size, against the version before | 77 are drawn exactly the same. The other 8 are meant: SETTINGS (2), the word SKIP (4), and the job fair (2: the same picture in another order) |
+| A whole game in each of the nine cabinets with HIGH CONTRAST, watched at both sizes: 524 different texts | none below 7 to 1 |
+| The 88 states at both sizes without the font of the game and without a single picture: 17,052 words | each stands where it stands otherwise, and none needs more room |
+| The same 88 states at the usual size, against the version before | 77 are drawn exactly the same. The other 11 are meant: SETTINGS (2), the word SKIP (4), the job fair (2: the line that was cut off, and the same picture in another order) and HOLD TO SWING, switched on (3) |
 | The same 1,400 things at the usual settings, against the version before | 1,367 are drawn exactly the same. The other 33 stand on the new SETTINGS (24) and at the job fair (9) |
-| Chromium, with a real mouse and real keys, and with finger events made by a script | every page looked at, at 100 % and at 150 %, and with HIGH CONTRAST 48 of the 85 states at 100 % and all of them at 150 %. Shots held and let go by key, mouse and finger; long pages scrolled by wheel, button, key, TAB and finger |
+| Players that press at random: keys, buttons, fingers, the wheel, settings switched in the middle, several keys within one picture; 109,500 presses | no error and nothing stuck; in 53,313 pictures with LARGE TEXT no text is cut off or covered that is not meant to be (a card that turns, the band over a finished game) |
+| Chromium, with a real mouse and real keys, and with finger events made by a script | every page looked at, at 100 % and at 150 %, and with HIGH CONTRAST 51 of the 88 states at 100 % and all of them at 150 %. Shots held and let go by key, mouse and finger; long pages scrolled by wheel, button, key, TAB and finger. Six of the pages also without the font of the game |
 | The one-file build in Chromium | starts, a whole hole played with one press a shot, all five settings still there after a reload, nothing in the console |
 | 16 holes with HOLD TO SWING, simulated | 41 strokes with 41 presses |
 | Simulated players in the nine cabinets, 12 to 240 games on each level, mean score easy / normal / hard | pong 93 / 79 / 60, breakout 89 / 78 / 65, catch 96 / 66 / 53, flappy 81 / 53 / 40, memory 99 / 75 / 68, rock-paper-scissors 78 / 72 / 67, tetris 93 / 75 / 63, tic-tac-toe 73 / 60 / 51, 2048 75 / 53 / 43 |
@@ -68,8 +78,15 @@ open. They are five more rows under SETTINGS now, saved with the others.
   feud on THE FIRM (under PIVOT), five feuds at once on THE PIVOT TABLE, the longest motto of the menu, and
   on REPO DISCOVERY a very long folder name, which touches the languages and ends after 40 letters. With
   LARGE TEXT all of them are whole.
+- At the usual size the distance at the ring often lies on the words after a shot for a moment, as before
+  this pass. With LARGE TEXT or HOLD TO SWING it waits until they are gone.
 - In the usual colours two titles of the verdict can hardly be read, as before this pass: ADJUNCT OF THE
-  PANOPTICON and BLUE-CHIP CONTRARIAN ASSET are dark on dark. With HIGH CONTRAST they are bright.
+  PANOPTICON and BLUE-CHIP CONTRARIAN ASSET are dark on dark. The small numbers on the whiteboard of
+  tic-tac-toe are pale. With HIGH CONTRAST all of them are clear.
+- CALM MOTION stops the shaking, the fly-over and the blinking, but the word for a score still comes in
+  large and shrinks to its size, as before this pass.
+- Two tabs of the game at once: the one that saves last wins, also for settings and best scores. That was
+  so before this pass.
 - There are no words for a screen reader: the game is one picture, and nothing in it is told in any other
   way.
 - No filter for colour blindness was used, and ESLint was not run on this pass.
