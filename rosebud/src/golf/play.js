@@ -298,8 +298,8 @@ const Golf = (() => {
       X.fillStyle = 'rgba(10,6,24,.55)'; X.beginPath(); X.ellipse(P.x, P.y + 1, s + 1.2, (s + 1.2) * 0.7, 0, 0, 7); X.fill(); X.fillStyle = roll && !r.putting ? '#9fe8ff' : '#fff36b'; X.beginPath(); X.ellipse(P.x, P.y, s, s * 0.7, 0, 0, 7); X.fill();
     }
     if (land && view.project(land.x, land.y, ground(land.x, land.y), P)) { const w = Math.max(7, P.k * 3), h = Math.max(2.5, w * tiltOf(P)); X.lineWidth = 4; X.strokeStyle = 'rgba(10,6,24,.5)'; X.beginPath(); X.ellipse(P.x, P.y, w, h, 0, 0, 7); X.stroke(); X.lineWidth = 2; X.strokeStyle = '#fff36b'; X.stroke(); }
-    if (r.putting || !view.project(end.x, end.y, ground(end.x, end.y), P)) return; const big = large(), at = big ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12;      // in large letters under the ring, for over it stand the hints of the first hole
-    if (!(big || r.mods.hold) || !(self.toast || self.word)) small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // a word that is up goes first: in large letters it needs the room, and with HOLD TO SWING one comes while somebody is aiming
+    if (r.putting || self.toast || self.word || !view.project(end.x, end.y, ground(end.x, end.y), P)) return;      // words that are up go first: they stand where the distance would, and are gone in a moment
+    const at = large() ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12; small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // in large letters under the ring, for over it stand the hints of the first hole
   }
   function otherBall() {
     const { rival, round, view } = self; if (!rival || !rival.spots) return; const n = Math.min(round.shots.length, rival.spots.length); if (!n || self.look) return; const s = rival.spots[n - 1]; if (s.lie === 'cup') return;
