@@ -37,7 +37,7 @@ function buildTwentyForty(ctx) {
           if (t.gone && slide >= 1) continue; const k = slide * (2 - slide), x = X0 + (t.fc + (t.c - t.fc) * k) * S + S / 2, y = Y0 + (t.fr + (t.r - t.fr) * k) * S + S / 2, z = t.met ? 1 + Math.sin(t.pop * Math.PI) * 0.14 : 0.5 + 0.5 * t.pop, s = (S - 4) * z;
           rect(x - s / 2, y - s / 2, s, s, edgeOf(TILES_2048[t.v] || '#c084f5'), 4); small(String(t.v), x, y + 0.5, t.v > 99 ? 22 : 27, t.v > 4 && t.v < 128 && !st.settings.contrast ? '#fff' : '#4a3f33', 'center');
         }
-        HIERARCHY_2048.slice(1, 9).forEach((name, i) => { const mine = 2 ** (i + 1) <= best; small(name, 8, 196 - i * 19, 16, mine ? '#fff1ad' : '#7c6d50'); });
+        HIERARCHY_2048.slice(1, 9).forEach((name, i) => { const mine = 2 ** (i + 1) <= best; small(name, 4, 196 - i * 19, 16, mine ? '#fff1ad' : '#7c6d50'); });                      // the longest of them ends just before the board
       },
     };
   });

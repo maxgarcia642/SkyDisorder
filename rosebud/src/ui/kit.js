@@ -32,6 +32,13 @@ function smallWrap(text, x, y, px, wide, color, align = 'left', most = 9, step =
   for (let i = 0; i < n; i++) small(i === n - 1 && lines.length > n ? lines[i].slice(0, -1) + '…' : lines[i], x, y + i * step, px, color, align);
   return n;
 }
+/** A paragraph for a place that has so much room and no more: in letters of px, or in smaller ones when it is longer. Only what does not fit in letters of 16 is cut, with three dots. One line is 0.8 of its size high, from the quotation marks down to the tails. → { px, step, lines } */
+function fitted(text, px, wide, high) {
+  for (;; px = Math.max(16, px - 1)) {
+    const step = px * 0.92, most = Math.max(1, Math.floor((high - px * 0.8) / step + 1)), lines = smallLines(text, px, wide); if (lines.length <= most) return { px, step, lines };
+    if (px <= 16) return { px, step, lines: [...lines.slice(0, most - 1), lines[most - 1].slice(0, -1) + '…'] };
+  }
+}
 /** The dark glass behind the numbers. */
 function plate(x, y, w, h, edge = 'rgba(255,255,255,.22)', fill = 'rgba(12,7,26,.84)', r = 7) { rect(x, y, w, h, fill, r, edge, 1.5); }
 
@@ -140,6 +147,10 @@ const UI = {
   },
   /** One line as given, or a paragraph in the column. */
   line(text, x, y, px, color, align = 'left') { if (FLOW.on) UI.text(text, x, y, px, 0, color, align); else small(text, x, y, px, color, align); },
+  /** A paragraph of which nobody knows how long it is, for a place so wide and so high with its middle at y: it gets smaller before it leaves its place. In the column it is a paragraph like any other. */
+  fit(text, x, y, px, wide, high, color, align = 'center') {
+    if (FLOW.on) { UI.text(text, x, y, px, wide, color, align); return; } const f = fitted(text, px, wide, high); f.lines.forEach((line, i) => small(line, x, y + (i - (f.lines.length - 1) / 2) * f.step, f.px, color, align));
+  },
   /** In the column: a word on the left and its number on the right, or the number under the word when they do not fit beside each other. */
   pair(label, value, tint = '#fff', color = COL.pale, px = 21) {
     value = String(value); const lines = smallLines(label, px, LARGE.wide), beside = lines[lines.length - 1].length + value.length + 2 <= LARGE.wide / (px * readWide), n = lines.length + (beside ? 0 : 1), y = UI.take(n * px, 3) + px / 2;
@@ -169,12 +180,14 @@ function largeHead(title, color, size, left = '', right = '') {
   if (left) { const all = smallLines(left, 28.5, W - 44); all.forEach((text, i) => small(text, 22, y + 5 + i * 27, 28.5, COL.pale)); y += (all.length - 1) * 27; if (right && wide(all[all.length - 1], 28.5) + wide(right, 36) > W - 70) y += 32; }
   if (right) small(right, W - 22, y + 5, 36, COL.grn, 'right'); UI.open(title, y + (left || right ? 26 : -4));
 }
+/** The middle line of the head of a page. While a message is up it makes way for the strip that stands in: three units are free between the two. What a page shows begins at 54 at the earliest. */
+const headLine = () => { const at = bandShape(); return 30 + (at && at.strip ? at.slide * (at.y + at.strip + 3 + 8.5 - 30) : 0); };
 /** The world behind dark glass, a title, and a word on either side of it. */
 function page(title, color = COL.yel, left = '', right = '') {
   UI.begin(); drawBackground(); rect(0, 0, W, H, 'rgba(8,4,20,.82)'); if (large()) { largeHead(title, color, 17, left, right); return; }
-  txt(title, W / 2, 30, 17, color); if (left) small(left, 36, 31, 19, COL.pale); if (right) small(right, W - 36, 31, 24, COL.grn, 'right');
+  const y = headLine(); txt(title, W / 2, y, 17, color); if (left) small(left, 36, y + 1, 19, COL.pale); if (right) small(right, W - 36, y + 1, 24, COL.grn, 'right');
 }
-/** The same, with everything in one frame. */
+/** The same, with everything in one frame. The title is low enough for the strip above it: from 35 on. */
 function sheet(title, color = COL.yel, x = 40, y = 30, wide = W - 80) {
   UI.begin(); drawBackground(); rect(0, 0, W, H, 'rgba(8,4,20,.74)'); if (large()) { plate(3, 3, W - 6, H - 6, color, COL.night, 10); largeHead(title, color, title.length > 22 ? 14 : 18); return; }
   plate(x, y, wide, H - 2 * y, color, COL.night, 10); txt(title, W / 2, y + 26, title.length > 22 ? 14 : 18, color);
@@ -215,28 +228,30 @@ function updateBand(dt) {
   while (BAND.queue.length && st.time - BAND.queue[0].at > 14 * slowReading()) BAND.queue.shift();                         // yesterday's news. Who reads slowly sees as many lines as everybody
   if (BAND.queue.length) { BAND.now = BAND.queue.shift(); BAND.t = 0; }
 }
-/** Beside the card before a hole, over the course between the weather and the map, on top of every other page. With LARGE TEXT a page ends above it (foot). */
+/** Beside the card before a hole, over the course between the weather and the map, and on every other page in a strip that hangs from the upper edge, so low that the title stays in sight under it (strip: how high it is; its own upper edge is out of sight). With LARGE TEXT a page ends above it (foot). */
 function bandPlace() {
   if (large()) return bandBrief() ? { x: 199, y: 112, w: 392, most: 4 } : { x: LARGE.x, y: 0, w: W - 2 * LARGE.x, most: 9, foot: LARGE.end };
   if (st.screen === 'arcade' && st.arcadePhase === 'result') return { x: 95, y: 484, w: 560, most: 3 };
-  if (st.screen !== 'playing') return { x: 95, y: 12, w: 560, most: 5 };
+  if (st.screen !== 'playing') return { x: 10, y: -3, w: W - 20, most: 2, strip: 35 };
   return Golf.stage === 'card' ? { x: 372, y: 62, w: 366, most: 9 } : Golf.stage === 'offer' ? { x: 95, y: 5, w: 560, most: 3 } : { x: 134, y: 78, w: 468, most: Golf.stage === 'play' ? BRIEF.lines : 5 };
 }
-/** The lines of a text as the band shows them: smaller letters before anything is cut, and three dots where something was. → { px, lines } */
-function bandLines(text, room, most) {
-  const k = large() ? LARGE.k : 1, wide = (px) => Math.max(6, Math.floor(room / (px * readWide))); let px = 20 * k, lines = wrapLines(text, wide(px)); if (lines.length > Math.min(3, most)) { px = 18 * k; lines = wrapLines(text, wide(px)); }
+/** The lines of a text as the band shows them: smaller letters before anything is cut, and three dots where something was. In the strip one line, or two in small letters. → { px, lines } */
+function bandLines(text, room, { most, strip }) {
+  const k = large() ? LARGE.k : 1, wide = (px) => Math.max(6, Math.floor(room / (px * readWide))), sizes = strip ? [[20, 1], [18, 1], [17, most], [16, most]] : [[20, Math.min(3, most)], [18, most]];
+  const [size] = sizes.find(([size, n]) => wrapLines(text, wide(size * k)).length <= n) || sizes[sizes.length - 1], px = size * k; let lines = wrapLines(text, wide(px));
   if (lines.length > most) { lines = lines.slice(0, most); lines[most - 1] = lines[most - 1].slice(0, wide(px) - 2).replace(/[\s.,;:!?…-]+$/, '') + ' …'; }
   return { px, lines };
 }
-/** The line that is up, as it stands on the canvas, or null. */
+/** The line that is up, as it stands on the canvas, or null. slide: how far it has come in, 0 … 1. The strip has no room for a face. */
 function bandShape() {
-  const m = BAND.now; if (!m || st.screen === 'paused') return null; const k = large() ? LARGE.k : 1, at = bandPlace(), face = m.who && getPortrait(m.who), pic = face && face.complete && face.naturalWidth ? face : null;
-  const { px, lines } = bandLines(m.text, at.w - 28 * k - (pic ? 44 * k : 0), at.most), step = px * 0.95, h = Math.max(pic ? 52 * k : 0, lines.length * step + 16 * k); return { ...at, y: at.foot ? at.foot - h : at.y, h, k, px, lines, step, pic };
+  const m = BAND.now; if (!m || st.screen === 'paused') return null; const k = large() ? LARGE.k : 1, at = bandPlace(), face = !at.strip && m.who && getPortrait(m.who), pic = face && face.complete && face.naturalWidth ? face : null;
+  const { px, lines } = bandLines(m.text, at.w - (at.strip ? 16 : 28 * k) - (pic ? 44 * k : 0), at), step = px * (at.strip ? 0.92 : 0.95), h = at.strip || Math.max(pic ? 52 * k : 0, lines.length * step + 16 * k);
+  return { ...at, y: at.foot ? at.foot - h : at.y, h, k, px, lines, step, pic, slide: clamp(Math.min(BAND.t * 6, (bandLife() - BAND.t) * 6), 0, 1) };
 }
 function drawBand() {
   const m = BAND.now, at = bandShape(); BAND.down = 0; BAND.box = null; if (!at) return;
-  const { x, w, h, k, px, lines, step, pic } = at, slide = Math.min(1, BAND.t * 6, (bandLife() - BAND.t) * 6), y = at.y - (1 - slide) * (at.foot ? 0 : 14); BAND.down = at.y + h; BAND.box = { x, y: at.y - 14, w, h: h + 14 };
-  X.save(); X.globalAlpha = clamp(slide, 0, 1); plate(x, y, w, h, m.color, 'rgba(14,8,30,.94)'); if (pic) X.drawImage(pic, x + 6 * k, y + (h - 40 * k) / 2, 40 * k, 40 * k);
+  const { x, w, h, k, px, lines, step, pic, slide } = at, y = at.y - (1 - slide) * (at.foot ? 0 : 14); BAND.down = at.y + h; BAND.box = { x, y: at.y - 14, w, h: h + 14 };
+  X.save(); X.globalAlpha = slide; plate(x, y, w, h, m.color, 'rgba(14,8,30,.94)'); if (pic) X.drawImage(pic, x + 6 * k, y + (h - 40 * k) / 2, 40 * k, 40 * k);
   lines.forEach((line, i) => small(line, x + (pic ? 54 * k : w / 2), y + h / 2 + (i - (lines.length - 1) / 2) * step, px, m.color, pic ? 'left' : 'center')); X.restore();
 }
 

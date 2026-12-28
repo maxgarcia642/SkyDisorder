@@ -30,7 +30,8 @@ function drawLedgerSpeaks(c) {
 function drawVerdict(c) {
   const { title, desc, color } = c.identity, glow = st.settings.calm ? 0.7 : 0.55 + 0.25 * Math.sin(st.time * 1.8); let y = 134;
   const big = large(), edge = `rgba(230,199,102,${glow.toFixed(2)})`, k = big ? LARGE.k : 1; UI.begin(); drawBackground(); rect(0, 0, W, H, 'rgba(8,4,20,.82)'); X.save(); X.globalAlpha = 0.14; X.fillStyle = color; X.fillRect(0, 0, W, H); X.restore(); if (big) plate(3, 3, W - 6, H - 6, edge, 'rgba(14,9,6,.6)', 10); else plate(48, 40, W - 96, 436, edge, 'rgba(14,9,6,.6)', 10);
-  small('QUILLHAVEN HATH JUDGED THEE', W / 2, big ? 32 : 76, 27 * k, '#e6c766', 'center'); if (big) y = 78; for (const line of wrapLines(title, 24)) { txt(line, W / 2, y, 19 * k, color); y += 32 * (big ? 1.2 : 1); }
+  small('QUILLHAVEN HATH JUDGED THEE', W / 2, big ? 32 : 76, 27 * k, '#e6c766', 'center'); if (big) y = 78;
+  const ink = st.settings.contrast ? color : `rgb(${lifted(colorParts(color), 0.18).join(',')})`; for (const line of wrapLines(title, 24)) { txt(line, W / 2, y, 19 * k, ink); y += 32 * (big ? 1.2 : 1); }                // some of these colours are as dark as the page: the glass keeps them as they are, the letters stand out at least 4.5 to 1
   if (big) UI.open('verdict', y - 4); y += 14; y += UI.text(desc, W / 2, y, 24, 560, '#e6d6a6', 'center', 8) * 22 + 14;
   if (c.patrons.length) y += UI.text(`Allied: ${c.patrons.join(', ')}`, W / 2, y, 19, 580, COL.grn, 'center', 2) * 17.5 + 4; if (c.feuds.length) UI.text(`Enemies: ${c.feuds.join(', ')}`, W / 2, y, 19, 580, COL.red, 'center', 2);
   if (!st.runActive) UI.foot(W / 2 - 205, 492, 200, 40, 'NEW RUN', () => startNewRun(1), { px: 26, key: 'n', color: COL.grn }); UI.foot(st.runActive ? W / 2 - 100 : W / 2 + 5, 492, 200, 40, 'TO THE MENU', leaveCeremony, { on: true, px: 25, key: ' |Enter|Escape', color: COL.gold });
