@@ -111,9 +111,10 @@ const GolfHud = (() => {
   const MIDDLE = { x: 396, wide: 258 };
   function note(text, px, color, edge) { const lines = smallLines(text, px, MIDDLE.wide - 14), step = px * 0.92; UI.grow(0, 0, MIDDLE.x, 114, () => { plate(-MIDDLE.wide / 2, 0, MIDDLE.wide, lines.length * step + 12, edge); lines.forEach((t, i) => small(t, 0, 6 + (i + 0.5) * step, px, color, 'center')); }); }
   function shout(text, px, color, sub, low) { let y = px / 2; for (const t of wrapLines(text, Math.floor(MIDDLE.wide / px))) { txt(t, 0, y, px, color); y += px + 5; } if (sub) smallLines(sub, low, MIDDLE.wide).forEach((t, i) => small(t, 0, y + 8 + i * low * 0.92, low, '#fff', 'center', true)); }
+  /** With LARGE TEXT there is room for one thing at a time in the middle: what has just happened goes first, and a hint waits until that is gone (free). */
   function words(self) {
-    const big = large(), h = hint(self); if (h) { if (big) note(h, 22, COL.yel, COL.yel); else { const w = h.length * 9 + 36; plate(W / 2 - w / 2 - 6, 78, w, 28, COL.yel); small(h, W / 2 - 6, 92, 22, COL.yel, 'center'); } }
-    const cost = !h && self.round.phase === 'ready' && !self.look ? feudText(computeCrisisDebuff()) : '', edge = 'rgba(255,90,80,.6)'; if (cost) { if (big) note('A feud costs thee: see FIRM', 20, '#ff9a94', edge); else { const n = Math.min(2, wrapLines(cost, Math.floor(376 / (17 * readWide))).length); plate(134, 50, 392, 8 + n * 16, edge); smallWrap(cost, 330, 62, 17, 376, '#ff9a94', 'center', 2); } }
+    const big = large(), free = !(self.toast || self.word), h = hint(self); if (h) { if (big) { if (free) note(h, 22, COL.yel, COL.yel); } else { const w = h.length * 9 + 36; plate(W / 2 - w / 2 - 6, 78, w, 28, COL.yel); small(h, W / 2 - 6, 92, 22, COL.yel, 'center'); } }
+    const cost = !h && self.round.phase === 'ready' && !self.look ? feudText(computeCrisisDebuff()) : '', edge = 'rgba(255,90,80,.6)'; if (cost) { if (big) { if (free) note('A feud costs thee: see FIRM', 20, '#ff9a94', edge); } else { const n = Math.min(2, wrapLines(cost, Math.floor(376 / (17 * readWide))).length); plate(134, 50, 392, 8 + n * 16, edge); smallWrap(cost, 330, 62, 17, 376, '#ff9a94', 'center', 2); } }
     const low = BAND.down ? Math.max(0, BAND.down - (big ? 116 : 138)) : 0; X.save(); X.translate(0, low);                  // a long message pushes the words down
     const t = self.toast; if (t && !self.word) { const k = Math.min(1, t.t * 8, (t.life - t.t) * 5), px = t.text.length > 22 ? 13 : 17; X.save(); X.globalAlpha = clamp(k, 0, 1); if (big) UI.grow(0, 0, MIDDLE.x, 126, () => shout(t.text, px, t.color, t.sub, 23)); else { txt(t.text, W / 2 - 6, 158 - (1 - k) * 8, px, t.color); if (t.sub) small(t.sub, W / 2 - 6, 184, 23, '#fff', 'center', true); } X.restore(); }
     const w = self.word; if (w) { const k = Math.min(1, w.t * 5), pop = 1 + Math.pow(1 - k, 2) * 1.6; X.save(); X.globalAlpha = clamp(Math.min(k, (2.4 - w.t) * 4), 0, 1); if (big) { X.translate(MIDDLE.x, 150); X.scale(pop * LARGE.k, pop * LARGE.k); shout(w.text, 24, w.color, w.sub, 26); } else { X.translate(W / 2, 176); X.scale(pop, pop); txt(w.text, 0, 0, w.text.length > 11 ? 24 : 32, w.color); if (w.sub) small(w.sub, 0, 36, 26, '#fff', 'center', true); } X.restore(); } X.restore();
@@ -186,7 +187,8 @@ const GolfHud = (() => {
   }
 
   function draw(self) {
-    UI.begin(); const { stage } = self, ready = self.step >= Golf.READY && self.round;
+    UI.begin(); if (large() && st.ledgerOverlayOpen) return;                         // the ledger lies over all of it then, and two pages would take the place in the column from each other
+    const { stage } = self, ready = self.step >= Golf.READY && self.round;
     if (stage === 'offer') offerCard(self); else if (stage === 'card') holeCard(self);
     else if (ready) { part(0, 0, 0, 0, () => strip(self)); if (stage === 'play') { part(8, 50, 8, 74, () => weather(self)); map(self); controls(self); part(W - 8, 48, W - 8, 74, () => corner(self)); words(self); } else if (stage === 'result' && self.result) resultCard(self); }
     if (self.panel === 'firm') firm(self); if (st.boardOpen && stage === 'none') board();

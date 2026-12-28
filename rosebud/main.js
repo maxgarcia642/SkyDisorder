@@ -40,14 +40,14 @@ function drawPaused() {
 }
 
 // ── the loop ─────────────────────────────────────────────────────────────────────────────
-function drawScreen() {
+function drawScreen(again = false) {
   X.save(); UI.begin(); FLOW.live = false;
   if (st.shake > 0 && !st.settings.calm) X.translate(rand(-st.shake, st.shake), rand(-st.shake, st.shake));
   (DRAW[st.screen] || Golf.draw)();
   if (st.screen === 'playing' && st.ledgerOverlayOpen) drawLedger();
   UI.shut(); UI.ring(); drawFx(); drawBand();
   if (st.transition > 0) { X.globalAlpha = clamp(st.transition, 0, 1); X.fillStyle = COL.bg; X.fillRect(0, 0, W, H); X.globalAlpha = 1; }
-  X.restore();
+  X.restore(); if (!again && FLOW.live && FLOW.at > FLOW.most) drawScreen(true);      // a page that has just become shorter than the place it is scrolled to: nobody sees it beyond its end
 }
 
 function updateAll(dt) {

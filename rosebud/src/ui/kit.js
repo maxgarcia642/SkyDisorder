@@ -12,10 +12,11 @@ const READ = '"VT323","Cascadia Mono",Consolas,"Courier New",monospace';
 /**
  * How wide a letter of the small font is, as a share of its size: that is what the pages are laid out for. As long as the font has not arrived, or
  * when it cannot be had, the browser takes another one, and its letters are wider: they are drawn smaller by readFit, so that they take the same room.
+ * That is measured again whenever a font has arrived, however late.
  */
 const readWide = 0.4, readFont = (px) => `${px * readFit}px ${READ}`; let readFit = 1;
 function measureFonts() { X.save(); X.font = `100px ${READ}`; const w = X.measureText('MMMMMMMMMM').width / 1000; readFit = w > 0.41 && w < 0.9 ? readWide / w : 1; X.restore(); }
-measureFonts(); if (document.fonts && document.fonts.load) for (const font of ['20px VT323', '20px "Press Start 2P"']) document.fonts.load(font).then(measureFonts, measureFonts);
+measureFonts(); if (document.fonts && document.fonts.load) { document.fonts.addEventListener('loadingdone', measureFonts); for (const font of ['20px VT323', '20px "Press Start 2P"']) document.fonts.load(font).then(measureFonts, measureFonts); }
 
 /** Small text that can be read: px is the height of the font, about 0.4 px wide a letter. */
 function small(text, x, y, px, color = COL.white, align = 'left', outline = false) {

@@ -24,10 +24,10 @@ function recorder(letter) {
   const box = (x, y, w, h) => around([at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)]);
   const both = (p, q) => { if (!p) return q; const x = Math.max(p.x, q.x), y = Math.max(p.y, q.y); return { x, y, w: Math.max(0, Math.min(p.x + p.w, q.x + q.w) - x), h: Math.max(0, Math.min(p.y + p.h, q.y + q.h) - y) }; };
   const note = (kind, where, more) => { if (self.on && where) log.push({ kind, ...where, clip: s.clip, alpha: s.alpha, ...more }); };
-  /** Both fonts give every letter the same width: a whole em in the pixel font, 0.4 em in the other (letter). The mark that keeps "f" and "i" apart takes no room. */
+  /** Both fonts give every letter the same width: a whole em in the pixel font, 0.4 em in the other (letter() tells). The mark that keeps "f" and "i" apart takes no room. */
   const fonts = new Map(), widths = new Map(), font = () => { let f = fonts.get(s.font); if (!f) fonts.set(s.font, f = { px: Number(/([\d.]+)px/.exec(s.font)[1]), press: /Press Start/.test(s.font) }); return f; };
   const letters = (text) => { let n = widths.get(text); if (!n) { n = [0, 0]; for (const c of text) if (!/[\u200C\u200D\uFE0F]/.test(c)) n[/\p{Extended_Pictographic}/u.test(c) ? 1 : 0]++; widths.set(text, n); } return n; };
-  const measure = (text) => { const { px, press } = font(), [plain, pictures] = letters(String(text)); return { px, press, w: ((press ? 1 : letter) * plain + (press ? 2.75 : 1.1) * pictures) * px }; };
+  const measure = (text) => { const { px, press } = font(), [plain, pictures] = letters(String(text)); return { px, press, w: ((press ? 1 : letter()) * plain + (press ? 2.75 : 1.1) * pictures) * px }; };
   const write = (kind, text, x, y) => {
     const { px, press, w } = measure(text), left = s.align === 'center' ? x - w / 2 : s.align === 'right' ? x - w : x, up = press ? 0.5 : 0.33, down = press ? 0.5 : 0.27;      // what the letters really cover above and below the middle line
     note(kind, box(left, y - up * px, w, (up + down) * px), { text: String(text).replace(/\u200C/g, ''), px: px * Math.hypot(s.a, s.b), color: kind === 'text' ? s.fill : s.stroke, turned: Math.abs(s.b) > 0.01 });
@@ -51,17 +51,17 @@ function recorder(letter) {
  * Starts the game. store: what the browser has saved (it is written to). prefers: what the player has asked the computer for, e.g. 'prefers-contrast: more'.
  * letter: how wide a letter of the small font is; a browser that cannot have the game's own font takes one of about 0.6. pictures: false when none of them arrives.
  * → run(code): what the code gives inside the game; draw(code): the same, and the log of what it painted; roll(seed): begin the random numbers anew; pass(seconds): the clock goes on;
- *   fire(where, type, event): a press or a key, as the browser hands it on (where: canvas, document or window).
+ *   fire(where, type, event): a press or a key, as the browser hands it on (where: canvas, document or window); arrive(): the game's own font comes after all, and the page hears of it.
  */
 export function openStage({ store = {}, prefers = '', letter = 0.4, pictures = true } = {}) {
-  const paper = recorder(letter), blank = recorder(letter), listeners = { canvas: {}, document: {}, window: {} }, hear = (list) => (type, fn) => { (list[type] ||= []).push(fn); }; let clock = 1000, rolls = dice(1), first = true;
+  const paper = recorder(() => letter), blank = recorder(() => letter), listeners = { canvas: {}, document: {}, window: {}, fonts: {} }, hear = (list) => (type, fn) => { (list[type] ||= []).push(fn); }; let clock = 1000, rolls = dice(1), first = true;
   const element = (tag) => { const main = first && tag === 'canvas'; if (main) first = false; return { tagName: tag, style: {}, width: 0, height: 0, naturalWidth: 100, naturalHeight: 100, complete: true, value: '', files: [], firstChild: null, getContext: (kind) => (kind === '2d' ? (main ? paper : blank) : null), addEventListener: main ? hear(listeners.canvas) : noop, removeEventListener: noop, appendChild: noop, insertBefore: noop, removeChild: noop, remove: noop, click: noop, classList: { add: noop, remove: noop }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 750, height: 560 }) }; };
   class Picture { constructor() { this.complete = pictures; this.naturalWidth = this.naturalHeight = pictures ? 100 : 0; } addEventListener() {} }
   class Sound { constructor() { this.gain = { value: 1, setValueAtTime: noop, linearRampToValueAtTime: noop, exponentialRampToValueAtTime: noop, cancelScheduledValues: noop }; this.frequency = { value: 0 }; this.playbackRate = { value: 1 }; } connect() {} start() {} stop() {} }
   class Sounds { constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; } createGain() { return new Sound(); } createOscillator() { return new Sound(); } createBufferSource() { return new Sound(); } createBuffer(channels, n) { return { getChannelData: () => new Float32Array(n), copyToChannel: noop }; } resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } }
   const math = Object.fromEntries(Object.getOwnPropertyNames(Math).map(k => [k, Math[k]])); math.random = () => rolls();
   const box = {
-    console: { log: noop, warn: noop, error: noop }, document: { getElementById: element, createElement: element, addEventListener: hear(listeners.document), readyState: 'complete', hidden: false }, addEventListener: hear(listeners.window),
+    console: { log: noop, warn: noop, error: noop }, document: { getElementById: element, createElement: element, addEventListener: hear(listeners.document), readyState: 'complete', hidden: false, fonts: { load: () => new Promise(noop), addEventListener: hear(listeners.fonts) } }, addEventListener: hear(listeners.window),
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }, matchMedia: (query) => ({ matches: !!prefers && query.includes(prefers) }), navigator: { userAgent: 'stage' }, devicePixelRatio: 1,
     Image: Picture, AudioContext: Sounds, performance: { now: () => clock }, requestAnimationFrame: noop, setTimeout: noop, setInterval: () => 0, clearInterval: noop, clearTimeout: noop, Math: math,
   };
@@ -70,5 +70,6 @@ export function openStage({ store = {}, prefers = '', letter = 0.4, pictures = t
   return {
     run, draw(code) { paper.log.length = 0; paper.on = true; try { if (typeof code === 'function') code(); else run(code); } finally { paper.on = false; } return paper.log.slice(); },
     roll: (seed) => { rolls = dice(seed); }, pass: (seconds) => { clock += seconds * 1000; }, fire: (where, type, event = {}) => { for (const fn of listeners[where][type] || []) fn({ type, button: 0, preventDefault: noop, ...event }); },
+    arrive() { letter = 0.4; for (const fn of listeners.fonts.loadingdone || []) fn({ type: 'loadingdone' }); },
   };
 }
