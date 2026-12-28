@@ -28,7 +28,8 @@ letters, none of them below 16.
 - **2048.** The word "Syndicate" no longer touches the board, at both sizes.
 - **Messages on a page** stand in a strip along the upper edge, in one line or two, and the title makes way
   for it. They used to lie over the title on 39 of 47 pages, and on 8 also over buttons, which were pressed by
-  whoever only wanted to put the message away. On the course and with LARGE TEXT they stand where they stood.
+  whoever only wanted to put the message away. So that the strip stays low, a long message has smaller letters
+  there: 129 of 607 have 16 to 18 instead of 20. On the course and with LARGE TEXT messages look as they did.
 - **For whoever adds a page.** `UI.fit` (`ui/kit.js`) puts a text of unknown length into a place of a given
   width and height. The upper 32 units of a page belong to a message while one is up: no button there, and
   what the page shows begins at 54.
