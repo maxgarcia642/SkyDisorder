@@ -9,14 +9,17 @@
  * stand exactly there, and in the column one under the other.
  */
 const READ = '"VT323","Cascadia Mono",Consolas,"Courier New",monospace';
-/** How wide a letter of the small font is, as a share of its size. Measured when the font has arrived. */
-let readWide = 0.4;
-function measureFonts() { X.save(); X.font = `100px ${READ}`; const w = X.measureText('MMMMMMMMMM').width / 1000; if (w > 0.2 && w < 0.9) readWide = w; X.restore(); }
-if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('20px VT323'), document.fonts.load('20px "Press Start 2P"')]).then(measureFonts, measureFonts); else measureFonts();
+/**
+ * How wide a letter of the small font is, as a share of its size: that is what the pages are laid out for. As long as the font has not arrived, or
+ * when it cannot be had, the browser takes another one, and its letters are wider: they are drawn smaller by readFit, so that they take the same room.
+ */
+const readWide = 0.4, readFont = (px) => `${px * readFit}px ${READ}`; let readFit = 1;
+function measureFonts() { X.save(); X.font = `100px ${READ}`; const w = X.measureText('MMMMMMMMMM').width / 1000; readFit = w > 0.41 && w < 0.9 ? readWide / w : 1; X.restore(); }
+measureFonts(); if (document.fonts && document.fonts.load) for (const font of ['20px VT323', '20px "Press Start 2P"']) document.fonts.load(font).then(measureFonts, measureFonts);
 
 /** Small text that can be read: px is the height of the font, about 0.4 px wide a letter. */
 function small(text, x, y, px, color = COL.white, align = 'left', outline = false) {
-  text = apart(text); X.font = `${px}px ${READ}`; X.textAlign = align; X.textBaseline = 'middle';
+  text = apart(text); X.font = readFont(px); X.textAlign = align; X.textBaseline = 'middle';
   if (outline) { const strong = st.settings.contrast; X.lineWidth = Math.max(3, px / (strong ? 3 : 5)); X.strokeStyle = strong ? '#000' : 'rgba(8,4,20,.92)'; X.lineJoin = 'round'; X.strokeText(text, x, y); }
   X.fillStyle = inkOf(color, outline); X.fillText(text, x, y);
 }
@@ -110,13 +113,15 @@ const UI = {
     UI.grow(0, 0, LARGE.x, LARGE.foot, () => {
       const wide = 473, go = 60, room = wide - 2 * (go + 6), all = f.foot.map(b => ({ ...b, w: Math.max(54, b.label.length * b.px * readWide + 20) })), used = all.reduce((sum, b) => sum + b.w + 6, -6), more = Math.min(46, Math.max(0, room - used) / Math.max(1, all.length)); let x = 0;
       for (const b of all) { UI.button(x, 0, b.w + more, 32, b.label, b.act, { ...b.more, px: b.px, hint: '' }); x += b.w + more + 6; }
-      if (f.most) for (const [i, by, label] of [[0, -1, 'UP'], [1, 1, 'DOWN']]) UI.button(wide - (2 - i) * go - (1 - i) * 6, 0, go, 32, label, () => { UI.scroll(by * (room - 60)); playClick(); }, { px: 21, color: COL.cyan, off: by < 0 ? f.at <= 0 : f.at >= f.most });
+      if (f.most) for (const [i, by, label] of [[0, -1, 'UP'], [1, 1, 'DOWN']]) UI.button(wide - (2 - i) * go - (1 - i) * 6, 0, go, 32, label, () => { UI.page(by); playClick(); }, { px: 21, color: COL.cyan, off: by < 0 ? f.at <= 0 : f.at >= f.most });
     });
   },
   /** The first thing on the page, so many units high, stays in sight: the column begins under it. */
   pin(h, run) { const { top } = UI.view, { key } = FLOW, was = FLOW.foot.slice(); X.restore(); UI.view = null; UI.grow(0, 0, LARGE.x, top, run); UI.open(key, top + h * LARGE.k); FLOW.foot.push(...was); },
   /** Scroll the page by so many units of the canvas. → false when it has nothing to scroll */
   scroll(by) { const f = FLOW; if (!f.live || !f.most) return false; f.at = clamp(f.at + by, 0, f.most); return true; },
+  /** Scroll by as much as is in sight, less two lines, so that nothing is jumped over. by: 1 is down, −1 is up */
+  page: (by) => UI.scroll(by * Math.max(40, FLOW.room - 60)),
   /** Bring a place in the column into sight. */
   show({ y, h }) { const f = FLOW, room = f.room, lo = y * LARGE.k - 10, hi = (y + h) * LARGE.k + 10; if (lo < f.at) f.at = Math.max(0, lo); else if (hi > f.at + room) f.at = hi - room; },
   /** Where a card stands: as given, or at the next free place of the column, in as many columns as fit. → { x, y, w } */

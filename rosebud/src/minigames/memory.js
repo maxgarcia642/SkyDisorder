@@ -27,7 +27,7 @@ function buildMemory(ctx) {
         deck.forEach((c, i) => {
           const [x, y] = place(i), up = c.face > 0.5, wide = CW * Math.max(0.06, Math.abs(c.face * 2 - 1)), hot = i === cursor || (cursor < 0 && g.aim && under(g.aim.x, g.aim.y) === i), ink = INK[c.pair];
           X.save(); X.translate(x + CW / 2, y + CH / 2); rect(-wide / 2, -CH / 2, wide, CH, up ? (c.found ? 'rgba(40,90,60,.75)' : '#2b2150') : '#251b45', 6, hot ? '#fff' : up ? ink : '#6f5bb0', hot ? 2.5 : 1.5);
-          if (wide > CW * 0.6) { if (up) words[c.pair].split(' ').forEach((w, n, all) => small(w, 0, (n - (all.length - 1) / 2) * 17, Math.min(19, (CW - 8) / (w.length * readWide)), ink, 'center')); else txt('?', 0, 2, 20, '#8f7bd6'); } X.restore();
+          if (wide > CW * 0.6) { if (up) words[c.pair].split(' ').forEach((w, n, all) => small(w, 0, (n - (all.length - 1) / 2) * 17, Math.min(19, (CW - 8) / (w.length * readWide)), c.found && st.settings.contrast ? '#fff' : ink, 'center')); else txt('?', 0, 2, 20, '#8f7bd6'); } X.restore();
         });
       },
     };

@@ -62,11 +62,12 @@ C.addEventListener('touchmove', evt => {
   evt.preventDefault(); const like = asMouse('mousemove', evt), p = trackPointer(like); if (!p) return;
   if (st.screen === 'playing' && !tap) { Golf.drag(p.mx, p.my); return; }
   handleMiniInput(like); if (!tap) return;
-  scrollPage(tap.at - p.my); tap.at = p.my; if (Math.hypot(p.mx - tap.x, p.my - tap.y) > 14) tap.far = true;
+  if (Math.hypot(p.mx - tap.x, p.my - tap.y) > 14) tap.far = true; if (tap.far) { scrollPage(tap.at - p.my); tap.at = p.my; }      // not before: a tap that is not quite steady would land on the card beside the one it was meant for
 }, { passive: false });
 const touchOver = (evt) => {
   evt.preventDefault(); ensureAudio(); const like = asMouse('mouseup', evt), p = getCanvasPointer(like), was = tap; tap = null;
-  if (p && !was) { if (evt.type === 'touchcancel') Golf.letGo(); else for (const t of evt.changedTouches) Golf.up(p.mx, p.my, finger(t)); } else if (was) { handleMiniInput(like); if (!was.far && evt.type === 'touchend') { if (was.course && st.screen === 'playing') pressCourse(was.x, was.y, true); else if (!was.course) onCanvasClick(was.x, was.y); } }
+  if (p && !was) for (const t of evt.changedTouches) { if (evt.type === 'touchcancel') Golf.letGo(finger(t)); else Golf.up(p.mx, p.my, finger(t)); }
+  else if (was) { handleMiniInput(like); if (!was.far && evt.type === 'touchend') { if (!was.course) onCanvasClick(was.x, was.y); else if (st.screen === 'playing' && FLOW.live) pressCourse(was.x, was.y, true); } }      // the card the finger went down on has to be there still
   st.mouseX = st.mouseY = -99;
 };
 C.addEventListener('touchend', touchOver, { passive: false });
@@ -75,13 +76,15 @@ C.addEventListener('touchcancel', touchOver, { passive: false });
 // ── keys ─────────────────────────────────────────────────────────────────────────────────
 const isKey = (evt, ...names) => names.includes(evt.key.length === 1 ? evt.key.toLowerCase() : evt.key);
 const SCROLL_KEYS = { ArrowUp: -60, ArrowDown: 60, PageUp: -340, PageDown: 340, Home: -1e6, End: 1e6 };
+/** → false when this is none of the keys that scroll */
+function scrollKey({ key }) { const by = SCROLL_KEYS[key]; if (!by) return false; if (FLOW.live && key.startsWith('Page')) UI.page(Math.sign(by)); else scrollPage(by); return true; }
 /** On most screens a key presses the button that names it. What no button wants scrolls a long page. */
-const pageKey = (evt) => { if (UI.named(evt.key)) { if (!evt.repeat) UI.key(evt.key); } else if (SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]); };
+const pageKey = (evt) => { if (UI.named(evt.key)) { if (!evt.repeat) UI.key(evt.key); } else scrollKey(evt); };
 
 const KEYS = {
   playing(evt) {
     if (st.ledgerOverlayOpen) { pageKey(evt); return; }
-    if (Golf.key(evt.key, evt.repeat)) return; if (FLOW.live && SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]); else if (!evt.repeat && isKey(evt, 'p')) openPivot();
+    if (Golf.key(evt.key, evt.repeat) || (FLOW.live && scrollKey(evt))) return; if (!evt.repeat && isKey(evt, 'p')) openPivot();
   },
   menu(evt) {
     const items = getMenuItems(), odd = items.length % 2, n = items.length + odd, slot = odd && st.menuIndex ? st.menuIndex + 1 : st.menuIndex, to = (i) => { st.menuIndex = (i + items.length) % items.length; FLOW.want = items[st.menuIndex].action; playClick(); };
@@ -89,7 +92,7 @@ const KEYS = {
     if (isKey(evt, 'ArrowUp')) row(-2); else if (isKey(evt, 'ArrowDown')) row(2); else if (isKey(evt, 'ArrowLeft')) to(st.menuIndex - 1); else if (isKey(evt, 'ArrowRight')) to(st.menuIndex + 1);
     else if (evt.shiftKey && isKey(evt, 'e')) menuAction('preview_epilogue'); else if (evt.shiftKey && isKey(evt, 's')) menuAction('preview_spoon');
     else if (isKey(evt, 'f')) to(items.findIndex(item => item.action === 'footnotes'));
-    else if (isKey(evt, 'Enter', ' ') && !evt.repeat) menuAction(items[clamp(st.menuIndex, 0, items.length - 1)].action); else if (SCROLL_KEYS[evt.key]) scrollPage(SCROLL_KEYS[evt.key]);
+    else if (isKey(evt, 'Enter', ' ') && !evt.repeat) menuAction(items[clamp(st.menuIndex, 0, items.length - 1)].action); else scrollKey(evt);
   },
 };
 

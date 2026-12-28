@@ -387,8 +387,8 @@ const Golf = (() => {
     if (repeat) return k === ' ' || k === 'Enter'; if (playing && (k === ' ' || k === 'Enter')) { self.press(); keepUp(k); return true; } return UI.key(k);
   };
   self.keyUp = (key) => { const k = key.length === 1 ? key.toLowerCase() : key; release(k); if (k === 'ArrowLeft' || k === 'a') keys.left = false; if (k === 'ArrowRight' || k === 'd') keys.right = false; };
-  /** Nothing is pressed any more, because the window lost the keyboard or a finger was taken away: a swing that was being held is not hit, it is taken back. */
-  self.letGo = () => { keys.left = keys.right = false; turning = 0; grab = null; if (holding) { holding = ''; if (self.round) self.round.cancel(); } };
+  /** Nothing is pressed any more, because the window lost the keyboard or a finger was taken away: a swing that was being held is not hit, it is taken back. by: the one finger that is gone; a swing that another one holds goes on. */
+  self.letGo = (by) => { if (by && holding && by !== holding) return; keys.left = keys.right = false; turning = 0; grab = null; if (holding) { holding = ''; if (self.round) self.round.cancel(); } };
 
   Object.assign(self, { say, feet, yards, READY, MPH, cam });
   return self;
