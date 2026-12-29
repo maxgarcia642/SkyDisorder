@@ -4,9 +4,9 @@
 
 The pass for the accessibility settings (next section) also found twelve places where text was cut off,
 covered or too dark without any of those settings. They were older than that pass, so its report listed them
-as known limits. The review of this pass led to one more. All thirteen are fixed, and the checks of that pass
-look at the usual size and the usual colours now as well. No joke was shortened for it: a text got more room,
-another line, or smaller letters, none of them below 16.
+as known limits. The review of this pass led to a thirteenth, and a closer look at the course to the last. All
+fourteen are fixed, and the checks of that pass look at the usual size and the usual colours now as well. No
+joke was shortened for it: a text got more room, another line, or smaller letters, none of them below 16.
 
 ### What changed
 
@@ -26,16 +26,18 @@ another line, or smaller letters, none of them below 16.
   CONTRARIAN ASSET and ADJUNCT OF THE PANOPTICON) only 1.2 and 1.5. Their letters are lighter now, none below
   4.5 to 1. The glow behind them keeps its colour.
 - **2048.** The word "Syndicate" no longer touches the board, at both sizes.
-- **On the course** the distance at the ring waits until the words after a shot are gone, as it did with
-  LARGE TEXT and with HOLD TO SWING already. Both stand in the middle, so after 88 of 92 shots that ended
-  short of the green a number such as "193 YD" lay on "FAIRWAY" or on the line under it. It comes back 0.4 to
-  0.6 seconds after the ball may be hit again.
+- **On the course** words about a shot go first: the distance at the ring and the name over the rival's ball
+  wait until they are gone. All of them stand in the middle. After 87 of 92 shots that ended short of the
+  green a number such as "193 YD" lay on "FAIRWAY" or on the line under it (with LARGE TEXT and with HOLD TO
+  SWING it waited already), and after 25 of 139 shots the name lay there, for 1.3 seconds at most. With LARGE
+  TEXT the name did so after 30 shots, for up to 1.7 seconds, and on the word after a putt as well. The
+  distance comes back 0.4 to 0.6 seconds after the ball may be hit again. The rival's ball itself stays.
 - **Text on a background picture.** Another world has another picture, and some are light. In world 2 the hint
   at the foot of the menu stood out only 1.4 to 1 and the news 2.5 to 1; the empty places on the BENCH had 2.7
   to 1, and "time" beside a mini-game just under 3 to 1. The foot of the menu has a plate now, the other words
   have a lighter colour of the game.
 - **Messages on a page** stand in a strip along the upper edge, in one line or two, and the title makes way
-  for it. They used to lie over the title on 39 of 47 pages, and on 8 also over buttons, which were pressed by
+  for it. They used to lie over the title on 39 of 48 pages, and on 8 also over buttons, which were pressed by
   whoever only wanted to put the message away. So that the strip stays low, a long message has smaller letters
   there: 129 of 607 have 16 to 18 instead of 20. On the course and with LARGE TEXT messages look as they did.
 - **For whoever adds a page.** `UI.fit` (`ui/kit.js`) puts a text of unknown length into a place of a given
@@ -49,14 +51,15 @@ another line, or smaller letters, none of them below 16.
 |---|---|
 | `node verify-stub.mjs` | ALL CHECKS PASSED (46, one of them new), 5 runs out of 5 |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| The new check on the game before this pass | fails: 28 of the 89 states have a fault, 39 of the 47 on which a message can be up, and 15 of the 33 lists. Now none has |
-| The thirteen faults put back one at a time, and twelve parts of their repairs | all 25 are caught |
+| The new check on the game before this pass | fails: 28 of the 89 states have a fault, 39 of the 48 on which a message can be up, and 15 of the 33 lists. Now none has |
+| The fourteen faults put back one at a time, and fourteen parts of their repairs | all 28 are caught |
 | 1,653 lines, letters, pitches, jokes, names and clocks of which a page shows one at a time (new: up to eleven feuds at once, and every message), each at the usual settings and with LARGE TEXT and HIGH CONTRAST | none cut off, covered, wider than its box or on another text. At the usual settings none below 3 to 1, with HIGH CONTRAST none below 7 to 1 |
-| The 89 states against the version before | at the usual size 51 are drawn exactly the same, with LARGE TEXT 71, with LARGE TEXT and HIGH CONTRAST 72. The others are the places above: 19 of them are mini-games, with four labels in another colour |
-| Contrast on the real pictures, measured in Chromium around the letters of 110,202 texts: each of the 89 states on every background it can have, with LARGE TEXT down to the end of the page | every text has at least 3.2 to 1, except for the digits of tic-tac-toe (below). In three texts one spot as wide as a letter has less, 2.0 at the lowest |
+| The 89 states against the version before | at the usual size 50 are drawn exactly the same, with LARGE TEXT 67, with LARGE TEXT and HIGH CONTRAST 68. The others are the places above: 19 of them are mini-games, with four labels in another colour |
+| The course in 3D, run with a stand-in for the graphics card, at the usual size and with LARGE TEXT, every picture: 209 shots for the name over the rival's ball, 92 for the distance | neither lies on words about a shot, and both come back |
+| Contrast on the real pictures, measured in Chromium around the letters of 110,186 texts: each of the 89 states on every background it can have, with LARGE TEXT down to the end of the page | every text has at least 3.2 to 1, except for the digits of tic-tac-toe (below). In three texts one spot as wide as a letter has less, 2.0 at the lowest |
 | Every PERFORMANCE REVIEW there can be, 36,000 of them | nothing is left out: 35,741 in letters of the old size, 139 one size smaller, 120 two sizes smaller |
 | Chromium | every place above looked at before and after, also with LARGE TEXT and HIGH CONTRAST, and a message on 32 more pages |
-| The one-file build in Chromium | starts, pages opened, a shot played, nothing in the console |
+| The one-file build in Chromium | starts, a hole played to its end and on to the next, nothing in the console |
 
 ### Known limits
 
@@ -66,12 +69,14 @@ another line, or smaller letters, none of them below 16.
 - On REPO DISCOVERY a name of 200 letters or more ends with three dots.
 - THE VERDICT shortens the list of allies or enemies when there are nine or more, and THE LEDGER SPEAKS puts
   the same names on one line in small letters, of 7 to 13. Both were so before.
-- The name over the rival's ball belongs to the landscape. After 26 of 139 shots (43 with LARGE TEXT) it stood
-  behind the words for a moment, 1.5 seconds at most. The words can be read. That was so before.
+- The name over the rival's ball can still lie on other words. In 3 of 209 shots it was the distance at the
+  ring, until the player turns or swings; with LARGE TEXT, in one, ARROWS RUN DOWNHILL beside the green. Both
+  were so before.
 - A single letter or digit may stand out less than 3 to 1: the small numbers on the whiteboard of tic-tac-toe
   (1.6), and two of the initials that stand for a face at the JOB FAIR (2.9 and 2.3).
 - The checks work out where every letter stands, but do not see the picture. That was looked at in Chromium.
-  They notice a sentence that ends too early without a sign only if it has five words or more.
+  They have no graphics card either, so they see the course from above, and not in 3D as nearly everybody
+  does. They notice a sentence that ends too early without a sign only if it has five words or more.
 
 ## ACCESSIBILITY SETTINGS (2026-12-25, measured again 2026-12-28)
 
@@ -147,8 +152,8 @@ open. They are five more rows under SETTINGS now, saved with the others.
 - A message over a ball in the air is shortened when it is long, at every size. The whole of it stands
   under WHAT WAS SAID.
 - At the usual size some long lines were still shortened or ran out of their place after this pass, the
-  distance at the ring lay on the words after a shot, and in the usual colours two titles of the verdict
-  could hardly be read. That is repaired (above).
+  distance at the ring and the name over the rival's ball lay on the words after a shot, and in the usual
+  colours two titles of the verdict could hardly be read. That is repaired (above).
 - In the usual colours the small numbers on the whiteboard of tic-tac-toe are pale, as before this pass.
   With HIGH CONTRAST they are clear.
 - CALM MOTION stops the shaking, the fly-over and the blinking, but the word for a score still comes in
