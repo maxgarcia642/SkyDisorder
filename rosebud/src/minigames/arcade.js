@@ -25,7 +25,7 @@ function drawArcade() {
   if (st.arcadePhase === 'play' && st.arcadeMini) {
     const mini = st.arcadeMini, points = `${commas(st.arcadeScore)} points, best ${best(id)}`, end = (x, y, high) => UI.button(x, y, 180, high, 'END THE GAME', endArcade, { px: 21, key: 'Escape', color: COL.red });
     if (miniWaits(mini)) { UI.begin(); drawMiniPage(mini, name.toUpperCase(), `Thy best so far: ${best(id)} points.`, 'OTHER GAMES', leaveArcadeGame); return; }
-    drawShotGame(mini, name.toUpperCase(), points); if (large()) { small(points, 26, 533, 27, COL.mute); UI.grow(0, 0, 453, 510, () => end(0, 0, 30)); } else end(W / 2 - 90, 482, 34); return;
+    drawShotGame(mini, name.toUpperCase(), points); if (large()) { small(points, 26, 533, 27, COL.pale); UI.grow(0, 0, 453, 510, () => end(0, 0, 30)); } else end(W / 2 - 90, 482, 34); return;
   }
   if (st.arcadePhase === 'result') {
     const end = st.arcadeEnd || {}, score = commas(st.arcadeScore); sheet('GAME OVER', end.won ? COL.grn : COL.ora, 145, 70, W - 290); UI.line(name, W / 2, 132, 26, COL.cyan, 'center'); if (FLOW.on) txt(score, LARGE.wide / 2, UI.take(56, 0) + 28, 40, '#fff'); else txt(score, W / 2, 196, 40, '#fff'); UI.line(end.record ? 'A NEW RECORD' : `best ${best(id)}`, W / 2, 244, 24, end.record ? COL.gold : COL.mute, 'center'); if (end.line) UI.text(end.line, W / 2, 290, 21, 410, COL.pale, 'center', 4);

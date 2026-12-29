@@ -109,6 +109,8 @@ const Golf = (() => {
 
   // ── what the round says ──────────────────────────────────────────────────────────────────
   const say = (text, sub = '', color = COL.white, life = 1.7) => { self.toast = { text, sub, color, life, t: 0 }; };
+  /** Words about a shot go first: what is written in the landscape waits until they are gone. */
+  const wordsUp = () => self.toast || self.word || self.verdict;
   const feet = (m) => `${Math.max(1, Math.round(m / 0.3048))} FT`, yards = (m) => `${Math.round(m / GolfFlight.YD)} YD`;
   const LIE_NAMES = { fairway: 'FAIRWAY', rough: 'ROUGH', green: 'ON THE GREEN', tee: 'TEE' };
   const play = GolfSound.play;
@@ -121,7 +123,7 @@ const Golf = (() => {
         const { club, power, word } = d, b = round.fly.from, loud = 0.45 + 0.55 * Math.min(1, power); self.since = 0; heading = round.aim;
         play(club.putter ? 'putt' : b.lie === 'sand' ? 'sand' : club.wood ? 'drive' : power < 0.5 ? 'chip' : 'iron', { volume: club.putter ? 0.4 + power * 0.6 : loud });
         if (!club.putter) { spray(b.lie === 'sand' ? style.bunker[0] : b.lie === 'tee' ? '#ffffff' : style.rough[0], b.x, b.y, b.lie === 'sand' ? 26 : 10, 3 + power * 3); if (club.wood && power > 0.8) shake = 5; }
-        self.verdict = { word, putt: !!club.putter, t: 0 }; if (word === 'perfect') play('sweet', { delay: 0.05 });
+        self.verdict = { word, putt: !!club.putter, t: 0, life: 1.6 }; if (word === 'perfect') play('sweet', { delay: 0.05 });
         if (!club.putter && Math.random() < 0.3) sayLine(getBottomHudLine(), COL.gold);
         break;
       }
@@ -298,13 +300,13 @@ const Golf = (() => {
       X.fillStyle = 'rgba(10,6,24,.55)'; X.beginPath(); X.ellipse(P.x, P.y + 1, s + 1.2, (s + 1.2) * 0.7, 0, 0, 7); X.fill(); X.fillStyle = roll && !r.putting ? '#9fe8ff' : '#fff36b'; X.beginPath(); X.ellipse(P.x, P.y, s, s * 0.7, 0, 0, 7); X.fill();
     }
     if (land && view.project(land.x, land.y, ground(land.x, land.y), P)) { const w = Math.max(7, P.k * 3), h = Math.max(2.5, w * tiltOf(P)); X.lineWidth = 4; X.strokeStyle = 'rgba(10,6,24,.5)'; X.beginPath(); X.ellipse(P.x, P.y, w, h, 0, 0, 7); X.stroke(); X.lineWidth = 2; X.strokeStyle = '#fff36b'; X.stroke(); }
-    if (r.putting || !view.project(end.x, end.y, ground(end.x, end.y), P)) return; const big = large(), at = big ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12;      // in large letters under the ring, for over it stand the hints of the first hole
-    if (!(big || r.mods.hold) || !(self.toast || self.word)) small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // a word that is up goes first: in large letters it needs the room, and with HOLD TO SWING one comes while somebody is aiming
+    if (r.putting || wordsUp() || !view.project(end.x, end.y, ground(end.x, end.y), P)) return;
+    const at = large() ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12; small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // in large letters under the ring, for over it stand the hints of the first hole
   }
   function otherBall() {
     const { rival, round, view } = self; if (!rival || !rival.spots) return; const n = Math.min(round.shots.length, rival.spots.length); if (!n || self.look) return; const s = rival.spots[n - 1]; if (s.lie === 'cup') return;
     const z = ground(s.to.x, s.to.y); if (!view.project(s.to.x, s.to.y, z, P) || P.d < 2.5) return; const size = Math.max(2.4, P.k * 0.05);
-    X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(P.x + 1, P.y, size * 1.2, size * 0.5, 0, 0, 7); X.fill(); X.fillStyle = '#ff4b55'; X.beginPath(); X.arc(P.x, P.y - size, size, 0, 7); X.fill(); if (P.d < 90) small(rival.short, P.x, P.y - size * 2 - sized(11), sized(15), '#ff9aa0', 'center', true);
+    X.fillStyle = 'rgba(0,0,0,.35)'; X.beginPath(); X.ellipse(P.x + 1, P.y, size * 1.2, size * 0.5, 0, 0, 7); X.fill(); X.fillStyle = '#ff4b55'; X.beginPath(); X.arc(P.x, P.y - size, size, 0, 7); X.fill(); if (P.d < 90 && !wordsUp()) small(rival.short, P.x, P.y - size * 2 - sized(11), sized(15), '#ff9aa0', 'center', true);
   }
   function drawBall(p, color) {
     const { view, round } = self, low = ground(p.x, p.y); if (!view.project(p.x, p.y, low, P)) return; const s = Math.max(1.6, P.k * 0.05), up = p.z - low;

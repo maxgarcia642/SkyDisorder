@@ -1,6 +1,6 @@
 /**
  * Every page of the game, in every state it can be in, and what can be wrong with the picture of one: a text that is cut off, that lies
- * on another one, that sticks out of its button, or that is too faint. The pictures come from stage.mjs.
+ * on another one or under a box, that sticks out of its button, or that is too faint. The pictures come from stage.mjs.
  */
 import { openStage } from './stage.mjs';
 
@@ -29,7 +29,7 @@ page('credits', RUN + 'st.screen = "credits";'); page('footnotes', RUN + NOTES +
 
 // ── who comes between two holes, and how a run ends ───────────────────────────────────────
 page('pitch', RUN + '{ const said = (p) => (p.pitch || p.pitchLine || "").length; st.currentPitch = PITCH_DECK.reduce((a, b) => (said(b) > said(a) ? b : a)); } st.screen = "pitch";');
-page('review', RUN + 'st.currentReviewTemplate = QUARTERLY_TEMPLATES[0]; st.currentReviewVoiceLine = [{ who: "Lord Buzzwick", line: "The crows have counted thy practice swings, and the number is not one we would share with investors." }, { who: "The Architect", line: "I drew this corridor. I did not draw this swing." }]; st.currentReviewDebtLine = "The lenders send their warm regards, a calendar invitation without an agenda, and a man called Reginald who will wait in the car park."; st.screen = "review";');
+page('review', RUN + 'st.currentReviewTemplate = QUARTERLY_TEMPLATES[0]; st.currentReviewVoiceLine = [{ who: "Lord Buzzwick", line: "The crows have counted thy practice swings, and the number is not one we would share with investors." }, { who: "The Architect", line: "I drew this corridor. I did not draw this swing." }]; Object.assign(st, { quarter: 12, quarterProgress: 98, quarterGoal: 99, money: 0, ventureDebt: { active: true, principal: 25000, rate: 0.27, dueQuarter: 9 } }); updateQuarterProgress(); clearLines(); st.screen = "review";');                                                  // interest, the note that is due and a fresh one: the longest line there is about a debt
 page('bureaucracy', RUN + 'st.currentBureaucracyEvent = BUREAUCRACY_EVENTS.find(e => e.choices && e.choices.length > 2) || BUREAUCRACY_EVENTS[0]; st.screen = "bureaucracy";'); page('bureaucracy, one answer', RUN + 'st.currentBureaucracyEvent = BUREAUCRACY_EVENTS.find(e => !e.choices) || BUREAUCRACY_EVENTS[0]; st.screen = "bureaucracy";');
 page('pivot', RUN + 'st.pivotSource = "hotkey"; st.pivotPick = 4; st.screen = "pivot";'); page('pivot, in a crisis', RUN + FEUDS + 'st.pivotSource = "crisis"; st.pivotPick = 0; st.screen = "pivot";');
 page('spoon', RUN + 'st.currentSpoon = CEREMONIAL_SPOONS.reduce((a, b) => (b.name.length > a.name.length ? b : a)); st.screen = "spoon_ceremony";');
@@ -44,7 +44,7 @@ const go = (n) => `for (let i = 0; i < ${n}; i++) Golf.update(1 / 60); `, HOLE =
 page('golf, making a hole', RUN + 'st.golf = null; Golf.leave(); Golf.tee();'); page('golf, the first card', HOLE + 'st.totalHolesCleared = 0;'); page('golf, card', HOLE + 'st.strikes = 2; st.golf.still = st.golf.sharp = true; st.powerups.find(p => p.id === "mulligan").owned = true;');
 page('golf, card and a line', HOLE + 'sayLine("The Architect notes: the first tee was drawn on a napkin, the napkin was billed as intellectual property, and the invoice is still walking up and down the fairway looking for somebody to sign it.", "#4fc3f7", { who: "The Architect" }); updateBand(0.5); updateBand(0.5);');
 page('golf, the first hint', PLAY + 'st.totalHolesCleared = 0;'); page('golf, ready', PLAY); page('golf, in a feud', PLAY + FEUDS + 'Golf.tee();'); page('golf, held swing', PLAY + 'st.settings.hold = true; Golf.tee();'); page('golf, touch', PLAY + 'Golf.touch = true;');
-page('golf, held too short', `${PLAY}st.totalHolesCleared = 0; st.settings.hold = true; Golf.tee(); Golf.key(" "); ${go(2)}Golf.keyUp(" "); ${go(20)}`); page('golf, after the first shot', `${PLAY}st.totalHolesCleared = 0; ${SHOT}`); page('golf, after a shot in a feud', `${PLAY}${FEUDS}Golf.tee(); ${SHOT}`);
+page('golf, held too short', `${PLAY}st.totalHolesCleared = 0; st.settings.hold = true; Golf.tee(); Golf.key(" "); ${go(2)}Golf.keyUp(" "); ${go(20)}`); page('golf, after the first shot', `${PLAY}st.totalHolesCleared = 0; ${SHOT}`); page('golf, after a shot in a feud', `${PLAY}${FEUDS}Golf.tee(); ${SHOT}`); page('golf, back at the ball after a shot', `${PLAY}${SHOT}${go(17)}drawScreen(); Golf.rival.spots[0] = { ...Golf.rival.spots[0], lie: "rough", to: Golf.view.ground(380, 206) };`);      // a moment later than the two before it: the camera has come back, the words are still up, and the rival's ball lies right behind them
 page('golf, power', `${PLAY}Golf.press(); ${go(20)}`); page('golf, held power', `${PLAY}st.settings.hold = true; Golf.tee(); Golf.press(); ${go(20)}`); page('golf, timing', `${PLAY}Golf.press(); ${go(40)}Golf.press(); ${go(10)}`);
 page('golf, flight', `${PLAY}Golf.press(); ${go(40)}Golf.press(); for (let i = 0; i < 200 && Golf.round.phase === "timing"; i++) { if (Golf.round.pos < 0.02) Golf.press(); Golf.update(1 / 60); } ${go(40)}st.screen = "playing"; st.chaosMini = null; clearLines(); sayLine("Somebody in a very soft vest has asked the ball for a status update, and the ball has answered that it is trending upwards, for now.", "#ffd54a"); updateBand(0.5); updateBand(0.5);`);
 page('golf, putting', `${PLAY}Golf.round.ball = { x: Golf.hole.pin.x - 3, y: Golf.hole.pin.y - 5, lie: "green" }; Golf.round.strokes = 2; Golf.round.address(); ${go(60)}`);
@@ -60,14 +60,19 @@ for (const id of ['pong', 'breakout', 'catch', 'flappy', 'memory', 'rps', 'tetri
 page('cabinet, before', RUN + 'st.screen = "arcade"; startArcade(1); clearLines(); st.arcadeMini.update(1 / 60);'); page('warm-up', warm('breakout') + run('pregateMini', 200)); page('warm-up, before', warm('memory')); page('review in mid-air', air('rps') + run('chaosMini', 120)); page('review in mid-air, before', air('ttt')); page('drill', `${RUN}st.screen = "training"; startDrill(0); ${run('trainingMini', 200)}`); page('drill, before', RUN + 'st.screen = "training"; startDrill(3);');
 
 // ── what the dice pick from ───────────────────────────────────────────────────────────────
+/** One feud, two at once, and so on up to all eleven; and what can come up as a line on top of a page. What the Architect says is not in it: he speaks beside the card of a hole. */
+const FEUDING = ['Object.keys(FACTIONS)', 'Object.keys(st.ledger).forEach((key, n) => { st.ledger[key] = n <= i ? -80 : 0; });'], LINES = `[...POWERUPS, ...st.equipment].map(item => item.name + ': ' + item.desc).concat(Object.entries(ARCHETYPE_VOICE_BUNDLES).flatMap(([id, { brag }]) => brag.map(line => ARCHETYPE_STATS[id].name + ' joins and waits on the bench. "' + line + '"')),
+  Object.values(ARCHETYPE_STATS).map(who => who.name + ' is let go, and sues. The settlement: −$12,345'), STRATEGY_CARDS.map(card => card.title + ': ' + inWords(card)), WORLDS.slice(1).map(w => \`World \${w.id} is locked. Still needed: \${worldNeeds(w.id).map(n => n.text).join(', ')}\`), PITCH_DECK.flatMap(p => Object.values(p.branches || p.outcomes)).map(deal => deal.text),
+  PIVOT_OPTIONS.map(o => 'The firm is now ' + o.name + ': ' + inWords(o)), Object.keys(FACTIONS).flatMap(key => ['BLOOD FEUD with ' + FACTIONS[key].name + '. ' + FACTION_CRISIS_LINES[key], 'Feud over: ' + FACTIONS[key].name + '. ' + FACTION_RECOVERY_LINES[key]]), DIALOGUE.quarters.map(line => 'Quarter 12. ' + line), DIALOGUE.audit.map(line => 'Audit: −$12,345. ' + line),
+  MILESTONE_DEFS.map(m => m.label + ': ' + m.text), "Could not save: this browser's storage is full or blocked. The run lasts until the tab is closed.").filter((line, i, all) => all.indexOf(line) === i)`;
 /** The lists of which a page shows one thing at a time: [the page, the list, how one of them, `it`, number `i`, comes onto the page]. Whoever has looked at the page once has not seen the others. */
 export const LISTS = {
   'the job fair': ['jobfair', 'Object.entries(ARCHETYPE_VOICE_BUNDLES).flatMap(([id, { brag }]) => [ARCHETYPE_STATS[id].quote, ...brag].map(line => ({ id, line, cost: 1000, signingBonus: 549 }))).map((_, n, all) => all.slice(n * 9, n * 9 + 9)).filter(nine => nine.length)', 'drawScreen(); st.jobOffers = it;'],
   'people out of an upload': ['jobfair', '["my-app", "the-whole-thing-rewritten-in-one-weekend", "everything that was ever on the desktop of the old computer"].map(name => generateRepoEntities({ name, count: 99, langs: { TypeScript: 9, JavaScript: 8, Python: 7 } }).hires)', 'registerRepoHires(it); drawScreen(); st.jobOffers = it.map(({ id }) => ({ id, line: getJobOfferLine(id), cost: 1000, signingBonus: 549 }));'],
-  'names of folders': ['repo', '[1, 2, 3].map(n => `the-whole-thing-rewritten-in-one-weekend-and-then-once-more-for-the-investors-${n}`)', 'st.uploadedRepos[3].name = it;'],
+  'names of folders': ['repo', '[1, 2, 3].map(n => `the-whole-thing-rewritten-in-one-weekend-and-then-once-more-for-the-investors-${n}`).concat("my-app", "the whole thing, rewritten ".repeat(7).trim())', 'st.uploadedRepos[3].name = it;'],
   'the bench': ['bench, a full team', 'Object.entries(ARCHETYPE_VOICE_BUNDLES).flatMap(([id, b]) => [...b.praise, ...b.taunt, b.vulnerability].map(line => `${ARCHETYPE_STATS[id].name}: "${line}"`))', 'Object.assign(TALK, { id: st.roster[0], text: it, until: 1e9 });'],
-  'pitches': ['pitch', 'PITCH_DECK', 'st.currentPitch = it;'], 'letters': ['bureaucracy', 'BUREAUCRACY_EVENTS', 'st.currentBureaucracyEvent = it;'], 'pivots': ['pivot', 'PIVOT_OPTIONS', 'st.pivotPick = i;'], 'spoons': ['spoon', 'CEREMONIAL_SPOONS', 'st.currentSpoon = it;'],
-  'reviews': ['review', 'QUARTERLY_TEMPLATES', 'st.currentReviewTemplate = it;'], 'voices in a review': ['review', '[...CHARACTER_CONVERSATIONS.map(c => c.lines), ...Object.values(DIALOGUE_POOLS).flatMap(p => Object.values(p).flat())]', 'st.currentReviewVoiceLine = it;'],
+  'pitches': ['pitch', 'PITCH_DECK', 'st.currentPitch = it;'], 'letters': ['bureaucracy', 'BUREAUCRACY_EVENTS', 'st.currentBureaucracyEvent = it;'], 'pivots': ['pivot', 'PIVOT_OPTIONS', 'st.pivotPick = i;'], 'feuds on the pivot table': ['pivot, in a crisis', ...FEUDING], 'feuds of the firm': ['golf, the firm in a feud', ...FEUDING], 'spoons': ['spoon', 'CEREMONIAL_SPOONS', 'st.currentSpoon = it;'],
+  'reviews': ['review', 'QUARTERLY_TEMPLATES', 'st.currentReviewTemplate = it; st.currentReviewVoiceLine = CHARACTER_CONVERSATIONS.map(c => c.lines).reduce((a, b) => (JSON.stringify(b).length > JSON.stringify(a).length ? b : a));'], 'voices in a review': ['review', '[...CHARACTER_CONVERSATIONS.map(c => c.lines), ...Object.values(DIALOGUE_POOLS).flatMap(p => Object.values(p).flat())]', 'st.currentReviewVoiceLine = it;'],
   'the roll call': ['ipo, roll call', 'Object.keys(FACTIONS).flatMap((key, at) => [80, 0, -80].map(v => ({ key, at, v })))', 'st.ledger[it.key] = it.v; st.ipoIndex = it.at;'], 'milestones': ['epilogue', '[EPILOGUE_MILESTONES, []]', 'st.gameOverCeremony.epilogue.milestones = it;'], 'verdicts': ['gameover, the verdict', '[...IDENTITY_TABLE, IDENTITY_TABLE_DEFAULT]', 'st.gameOverCeremony.identity = it;'],
   'notes of the Architect': ['menu, a run', 'ARCHITECT_FOOTNOTES', 'st.footnoteState = { unlocked: [it.id], unread: [] };'], 'news on the menu': ['menu, a run', '[...new Set(PITCH_DECK.flatMap(p => Object.values(p.branches || p.outcomes)).map(deal => deal.text))]', 'st.storyLog = [it];'], 'mottoes on the menu': ['menu, no run', 'DIALOGUE.marquee', 'st.time = i * 5 + 1;'],
   'the board': ['golf, the board', '[...BOARDROOM_LINES_V2.map(formatBoardroomLine), ...DIALOGUE.board]', 'st.boardMessage = `${it} Everyone nodded like they understood the dashboard.`;'],
@@ -76,6 +81,7 @@ export const LISTS = {
   'hole cards': ['golf, card', 'DIALOGUE.loading', 'st.currentWorld = 1 + i % WORLDS.length; st.totalHolesCleared = 9 * DIALOGUE.loading.length + i - st.golf.number * 7 - st.currentWorld * 5;'], 'result cards': ['golf, result', 'RIVALS.filter(Boolean).flatMap(r => [r.win, r.lose].map(line => ({ who: r.who, line })))', 'Golf.result.rival = { ...it, strokes: 5, state: "won" };'],
   'before a game': ['cabinet, before', 'ARCADE_GAME_IDS.flatMap((id, n) => QUIPS[id].map(said => [n, said]))', 'startArcade(it[0]); st.arcadeMini.announcer = it[1]; clearLines();'], 'how a game goes': ['cabinet, before', 'ARCADE_GAME_IDS', 'startArcade(i); beginMini(st.arcadeMini); clearLines();'], 'after a game': ['arcade, result', 'ARCADE_GAME_IDS.flatMap(id => [...WIN_FLAVOR[id], ...LOSS_FLAVOR[id]])', 'st.arcadeEnd = { line: it, won: true, record: true, at: 0 };'],
   'clocks': ['cabinet, before', 'ARCADE_GAME_IDS.flatMap((_, n) => TIMER_VARIATIONS.map(clock => [n, clock]))', 'startArcade(it[0]); clearLines(); st.arcadeMini.clock = it[1]; beginMini(st.arcadeMini); for (let n = 0; n < 130; n++) st.arcadeMini.update(1 / 60);'],
+  'lines over a page': ['shop, to keep', LINES, 'clearLines(); BAND.rest = 0; sayLine(it); updateBand(0.5); updateBand(0.5);'],
   'watch mode': ['watch, match', '[...WATCH_COMMENTARY_A, ...WATCH_COMMENTARY_B]', 'st.watch.commentary = it;'], 'strategies': ['worldmap', 'STRATEGY_CARDS', 'st.strategyOffers = [0, 1, 2].map(n => STRATEGY_CARDS[(i + n) % STRATEGY_CARDS.length]);'],
   'words over the course': ['golf, toast', 'Object.values(GolfCourse.STYLES).flatMap(s => [[`IN THE ${s.water}`, "+1 stroke. Drop beside it"], [s.sand, "188 YARDS   264 YARDS to go"]])', 'Golf.say(it[0], it[1], "#4fc3f7", 2.2); Golf.toast.t = 0.8;'], 'scores': ['golf, big word', '[-3, -2, -1, 0, 1, 2, 3].map(overPar => ({ overPar })).concat({ ace: true }, { pickedUp: true }).map(Golf.scoreName)', 'Golf.word = { text: it[0], sub: "from 134 FT", color: it[1], t: 0.8 };'],
 };
@@ -93,25 +99,32 @@ export const reads = (log) => log.filter((e, i) => e.kind === 'text' && e.alpha 
 /** What is cut off, covered, or lies on something else. → [what is wrong, …] */
 export function faults(log) {
   const wrong = new Set(), before = [], text = new Set(reads(log)); let floor = 0; log.forEach((f, i) => { if (f.kind === 'fill' && f.w >= W - 12 && f.h >= H - 12 && solid(f) > 0.9) floor = i; });      // the last plate over everything: what lies below it is not on the page any more
+  const numbers = log.findIndex(f => f.kind === 'fill' && f.x === 0 && f.y === 0 && f.w === W && f.h > 40 && f.h < 70);      // on the course the numbers begin with the bar at the top: what was painted before it stands in the landscape
   log.forEach((e, i) => {
     if (i < floor || !text.has(e)) return; const v = seen(e); if (v.w <= 0 || v.h <= 0) return;
-    const above = log.slice(i + 1).filter(f => covers(f) && solid(f) > 0.45).map(seen).filter(f => touch(f, v)); if (above.some(f => holds(f, v))) return;                                         // all of it is under a plate that was laid on top
-    for (const f of above) if (f.w > 9 && f.h > 9) wrong.add(`${short(v)} is covered in part by a box at ${round(f)}`);
+    const above = log.slice(i + 1).filter(f => covers(f) && solid(f) > 0.45).map(seen).filter(f => touch(f, v)); if (above.some(f => f.w > W / 2 && f.h > H / 2 && holds(f, v))) return;           // all of it is under a layer that was laid on top, over the page or over a cabinet
+    if (i < numbers && above.some(f => holds(f, v))) return;                                                                   // a word in the landscape, such as the name over a ball, may be behind a plate with numbers, as the ball is
+    for (const f of above) if (holds(f, v)) wrong.add(`${short(v)} lies under a box at ${round(f)}`); else if (f.w > 9 && f.h > 9) wrong.add(`${short(v)} is covered in part by a box at ${round(f)}`);
     if (e.x < -1 || e.x + e.w > W + 1 || (!e.clip && (e.y < -1 || e.y + e.h > H + 1))) wrong.add(`${short(e)} reaches over the edge of the page`); if (e.clip && (e.x < e.clip.x - 1 || e.x + e.w > e.clip.x + e.clip.w + 1)) wrong.add(`${short(e)} is cut off at the side`); if (e.text.endsWith('…')) wrong.add(`${short(e)} is shortened`);
-    const box = log.slice(floor, i).filter(f => f.kind === 'fill' && f.w > 20 && f.w < W - 20 && f.h > 12 && f.h < H - 40 && on(f, e.x + e.w / 2, e.y + e.h / 2)).pop(); if (box && !e.turned && (e.x < box.x - 1 || e.x + e.w > box.x + box.w + 1)) wrong.add(`${short(e)} is wider than its box at ${round(box)}`);
+    const boxes = e.turned ? [] : log.slice(floor, i).filter(f => f.kind === 'fill' && f.w > 20 && f.w < W - 12 && f.h > 12 && f.h < H - 12).map(f => (f.clip === e.clip ? f : seen(f))), own = boxes.findLastIndex(f => on(f, e.x + e.w / 2, e.y + e.h / 2)), box = boxes[own];      // the box it stands in; those that were painted after it stand beside it
+    if (box && (e.x < box.x - 1 || e.x + e.w > box.x + box.w + 1)) wrong.add(`${short(e)} is wider than its box at ${round(box)}`); if (box && (e.y < box.y + 0.75 || e.y + e.h > box.y + box.h - 0.75)) wrong.add(`${short(e)} stands on the edge of its box at ${round(box)}`); for (const f of boxes.slice(own + 1)) if (touch(f, { ...e, x: e.x - 3, w: e.w + 6 })) wrong.add(`${short(e)} touches the box beside it at ${round(f)}`);
     for (const o of before) if (touch(o, v)) wrong.add(`${short(o)} and ${short(v)} lie on each other`); before.push(v);
   });
   return [...wrong];
 }
 
 const light = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, ratio = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-/** Every text that stands out less than `least` to 1 from what is painted right under it (the ratio the web's rules for accessibility use), or from its rim if it has one. A text over a picture needs a rim. */
-export function faint(log, least) {
-  const weak = new Set(), text = new Set(reads(log));
+/**
+ * Every text that stands out less than `least` to 1 from what is painted right under it (the ratio the web's rules for accessibility use), or from its rim if it has one. A text over a picture needs a rim.
+ * glass: there it may also be the glass between the two that makes the text stand out. What the picture looks like is not known here, and another world has another one: so the worst that could be counts, from black to white.
+ */
+export function faint(log, least, glass = false) {
+  const weak = new Set(), text = new Set(reads(log)), mix = (under, p, a) => under.map((v, k) => v + (p[k] - v) * a);
   log.forEach((e, i) => {
-    if (!text.has(e)) return; const x = e.x + e.w / 2, y = e.y + e.h / 2; if ((e.clip && !on(e.clip, x, y)) || log.slice(i + 1).some(f => covers(f) && solid(f) > 0.6 && holds(f, e, 2))) return; let under = [0, 0, 0], picture = false;
-    for (const f of log.slice(0, i)) { if (!covers(f) || !on(f, x, y) || (f.clip && !on(f.clip, x, y))) continue; const p = f.kind === 'fill' && parts(f.color); if (!p) { picture = true; continue; } const a = p[3] * f.alpha; if (a > 0.985) picture = false; under = under.map((v, k) => v + (p[k] - v) * a); }
-    const p = parts(e.color), line = log[i - 1], edge = line?.kind === 'outline' && line.text === e.text && line.x === e.x && line.y === e.y && parts(line.color), rim = edge && edge[3] * line.alpha > 0.85, got = !p ? 1 : rim ? ratio(p, edge) : picture ? 1 : ratio(under.map((v, k) => v + (p[k] - v) * p[3] * e.alpha), under); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
+    if (!text.has(e)) return; const x = e.x + e.w / 2, y = e.y + e.h / 2; if ((e.clip && !on(e.clip, x, y)) || log.slice(i + 1).some(f => covers(f) && solid(f) > 0.6 && holds(f, e, 2))) return; let under = [[0, 0, 0]], picture = false;
+    for (const f of log.slice(0, i)) { if (!covers(f) || !on(f, x, y) || (f.clip && !on(f.clip, x, y))) continue; const p = f.kind === 'fill' && parts(f.color); if (!p) { picture = true; under = [[0, 0, 0], [255, 255, 255]]; continue; } const a = p[3] * f.alpha; if (a > 0.985) picture = false; under = under.map(u => mix(u, p, a)); }
+    const p = parts(e.color), line = log[i - 1], edge = line?.kind === 'outline' && line.text === e.text && line.x === e.x && line.y === e.y && parts(line.color), rim = edge && edge[3] * line.alpha > 0.85, ink = (u) => mix(u, p, p[3] * e.alpha), worst = () => (new Set(under.map(u => light(ink(u)) > light(u))).size > 1 ? 1 : Math.min(...under.map(u => ratio(ink(u), u))));      // lighter than the one and darker than the other: some picture in between is just as light as the text
+    const got = !p ? 1 : rim ? ratio(p, edge) : picture && !glass ? 1 : worst(); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
   });
   return [...weak];
 }
@@ -123,18 +136,18 @@ export function openPages(options) {
 }
 /** Opens a page, at the usual size. */
 export function openPage(stage, name) { stage.roll(7); stage.run(`Object.assign(st.settings, defaultSettings(), { level: 'normal' }); FLOW.key = FLOW.want = ''; UI.mark = null; st.mouseX = st.mouseY = -99; ${PAGES[name]}`); }
-/** Looks at the page that is open from its beginning to its end, and gets on with the button DOWN. look(log, at) gets every picture, and how far down the page it is. → how far the page scrolls */
-export function tour(stage, { large = false, contrast = false }, look) {
-  stage.roll(9); stage.run(`Object.assign(st.settings, { large: ${large}, contrast: ${contrast} }); FLOW.key = ''; drawScreen(); drawScreen(); FLOW.at = 0`); const most = stage.run('FLOW.live ? FLOW.most : 0');
+/** Looks at the page that is open from its beginning to its end, and gets on with the button DOWN. line: something is said meanwhile. look(log, at) gets every picture, and how far down the page it is. → how far the page scrolls */
+export function tour(stage, { large = false, contrast = false, line = false }, look) {
+  stage.roll(9); stage.run(`Object.assign(st.settings, { large: ${large}, contrast: ${contrast} }); FLOW.key = ''; ${line ? `clearLines(); BAND.rest = 0; sayLine(${LINES}.reduce((a, b) => (b.length > a.length ? b : a))); updateBand(0.5); updateBand(0.5); ` : ''}drawScreen(); drawScreen(); FLOW.at = 0`); const most = stage.run('FLOW.live ? FLOW.most : 0');
   for (let at = 0; ;) { const log = stage.draw('drawScreen()'); look(log, at); if (at >= most) return most; const down = log.filter(e => e.text === 'DOWN').pop(), to = stage.run(`${down ? `UI.click(${down.x + down.w / 2}, ${down.y + down.h / 2})` : ''}; FLOW.at`); if (!(to > at)) throw new Error(`the button DOWN leads from ${at} to ${to} of ${most}`); at = to; }
 }
 /** Every page once more as somebody sees it whose browser cannot get at the font of the game (it takes one with wider letters) nor at a single picture. → the words that do not stand where they stand otherwise, or need more room, as "page: what", and how many there were */
 export function bare() {
-  const rich = openPages(), poor = openPages({ letter: 0.6, pictures: false }), moved = new Set(), low = (e) => e.y + e.h * 0.55; let texts = 0;
+  const rich = openPages(), poor = openPages({ letter: 0.6, pictures: false }), moved = new Set(); let texts = 0;
   for (const name of Object.keys(PAGES)) for (const large of [false, true]) {
     const [want, got] = [rich, poor].map(s => { const all = new Map(); openPage(s, name); try { tour(s, { large }, (log, at) => { for (const e of log) if (e.kind === 'text') { const key = `${at} ${e.text}`; if (all.has(key)) all.get(key).push(e); else all.set(key, [e]); } }); } catch (err) { moved.add(`${name}: ${err.message}`); } return all; });
     const said = rich.run('BAND.now ? BAND.now.text : ""');                                                                   // what somebody says takes the room of the portrait beside it when there is none
-    for (const [key, all] of want) for (const e of all) { texts++; if (!said.includes(e.text) && !got.get(key)?.some(g => g.x > e.x - 0.6 && g.x + g.w < e.x + e.w + 0.6 && Math.abs(low(g) - low(e)) < 0.6)) moved.add(`${name}, ${large ? 150 : 100} %: ${short(e)}`); }
+    for (const [key, all] of want) for (const e of all) { texts++; if (!said.includes(e.text) && !got.get(key)?.some(g => g.x > e.x - 0.6 && g.x + g.w < e.x + e.w + 0.6 && Math.abs(g.mid - e.mid) < 0.6)) moved.add(`${name}, ${large ? 150 : 100} %: ${short(e)}`); }
   }
   return { moved: [...moved], texts };
 }
@@ -147,35 +160,54 @@ function walk() {
   if (st.screen === 'menu' && FLOW.live) for (const _ of getMenuItems()) { KEYS.menu({ key: 'ArrowRight' }); look(); const { action } = getMenuItems()[st.menuIndex], b = look().find(b => b.who === action); if (b) whole(b); else wrong.add(`the arrows go to "${action}", and it is not in sight`); }
   return [...wrong];
 }
-/** Every page at the usual size and with LARGE TEXT, without and with HIGH CONTRAST. → what is wrong with them, as lists of "page: what", and how many texts were looked at */
+/** This one runs inside the game too: the buttons under the line that is up. Whoever taps the line to put it away would press them. (The box of a line begins 14 above it: that is where it slides in from.) */
+export function hidden() { const { x, y, w, h } = BAND.box; return UI.list.filter(b => b.w > 0 && b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > Math.max(0, y + 14)).map(b => `the button "${b.key || b.who || ''}" at ${[b.x, b.y, b.w, b.h].map(Math.round).join(' ')} lies under the line`); }
+/** What is wrong with a picture in the usual colours, at either size. Those are nobody's choice for better reading, so 3 to 1 is enough there; and a single letter is a sign: the key of a field, or the face of somebody who has none. */
+const usually = (log) => [...faults(log), ...faint(log, 3, true).filter(what => !/^"."/u.test(what))];
+/** Over a ball in the air a line is short on purpose, at every size: the rest of it stands under WHAT WAS SAID. */
+const meant = (name, what) => name === 'golf, flight' && what.endsWith('is shortened');
+/** Every page at the usual size and with LARGE TEXT, without and with HIGH CONTRAST. → what is wrong with them, as lists of "page: what", how many texts were looked at, and how many pages with a line up. usual: at the usual size and in the usual colours, also while a line is up */
 export function inspect(stage) {
-  const found = { laid: [], small: [], lost: [], faint: [], texts: 0 }, tell = (list, name, all) => { for (const what of new Set(all)) found[list].push(`${name}: ${what}`); };
+  const found = { usual: [], laid: [], small: [], lost: [], faint: [], texts: 0, under: 0 }, tell = (list, name, all) => { for (const what of new Set(all)) found[list].push(`${name}: ${what}`); };
   for (const name of Object.keys(PAGES)) {
     try {
       const px = [99, 99], weak = [], bad = [], whole = new Map(); let least = 99; openPage(stage, name);
       for (const large of [false, true]) tour(stage, { large, contrast: true }, (log) => { const all = reads(log); found.texts += all.length; least = Math.min(least, all.length); for (const e of all) px[+large] = Math.min(px[+large], e.px); weak.push(...faint(log, 7).map(what => `${what}, at ${large ? 150 : 100} %`)); });
-      tour(stage, { large: true }, (log, at) => { bad.push(...faults(log)); for (const e of reads(log)) if (e.clip) { const key = `"${e.text}" at ${Math.round(e.x)} ${Math.round(e.y + at)}`; whole.set(key, whole.get(key) || holds({ ...e.clip, x: e.x, w: e.w }, e)); } });
+      tour(stage, { large: true }, (log, at) => { bad.push(...usually(log)); for (const e of reads(log)) if (e.clip) { const key = `"${e.text}" at ${Math.round(e.x)} ${Math.round(e.y + at)}`; whole.set(key, whole.get(key) || holds({ ...e.clip, x: e.x, w: e.w }, e)); } });
       for (const [key, seen] of whole) if (!seen && name !== 'credits') bad.push(`${key} is never seen whole`);                              // the credits roll by themselves
-      if (name.startsWith('golf, held')) tour(stage, {}, (log) => bad.push(...faults(log).map(what => `${what}, at 100 %`)));      // the words of HOLD TO SWING are new at the usual size as well
       if (least < 2) bad.push(`shows only ${least} texts`);
-      tell('laid', name, bad.filter(what => !(name === 'golf, flight' && what.endsWith('is shortened'))));                         // over a ball in the air a line is short on purpose, at every size: the rest of it stands under WHAT WAS SAID
+      tell('laid', name, bad.filter(what => !meant(name, what)));
       if (px[1] < px[0] * 1.5 - 0.05) tell('small', name, [`the smallest letters are ${px[1].toFixed(1)} high, and ${px[0].toFixed(1)} at the usual size`]); tell('faint', name, weak); tell('lost', name, stage.run(`(${walk})()`));
       stage.run('FLOW.at = 0; drawScreen()'); stage.fire('document', 'keydown', { key: 'PageDown' }); const { most, at, room } = stage.run('({ most: FLOW.live ? FLOW.most : 0, at: FLOW.at, room: FLOW.room })'); if (most && !(at > 0 && at < room)) tell('lost', name, [`the key PAGE DOWN goes ${Math.round(at)} on, and ${Math.round(room)} are in sight`]);
+      const usual = [], said = []; openPage(stage, name); tour(stage, {}, (log) => { usual.push(...usually(log)); }); tour(stage, { line: true }, (log) => { if (stage.run('BAND.box')) { found.under++; said.push(...usually(log), ...stage.run(`(${hidden})()`)); } }); tell('usual', name, usual.filter(what => !meant(name, what))); tell('usual', `${name}, while a line is up`, said.filter(what => !usual.includes(what) && !meant(name, what)));
     } catch (err) { tell('laid', name, [err.message]); }
   }
   return found;
 }
-/** Every single thing of the LISTS on its page, with LARGE TEXT and HIGH CONTRAST. → what is wrong and what is too faint, as "list: what", and how many things there were */
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []);
+/** What is written on a picture, in its order. A line may be nothing but "+15"; UP and DOWN stand under a page that scrolls, and belong to nothing on it. */
+const told = (log) => { const text = new Set(reads(log)); return log.filter(e => (text.has(e) || (e.kind === 'text' && /^[+−]\d+$/.test(e.text))) && e.text !== 'UP' && e.text !== 'DOWN').map(e => e.text).join(' ') + ' '; };
+/** The sentences of a thing that begin on a page with their first four words and do not go on to their end. A sentence counts up to a place that is filled in later, such as {X}. */
+export function unfinished(written, thing) {
+  const plain = (text) => ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(' ')} `, page = plain(written), all = (v) => (typeof v === 'string' ? [v.split('{')[0]] : v && typeof v === 'object' ? Object.values(v).flatMap(all) : []);
+  return all(thing).filter(text => { const own = plain(text); return page.includes(own.split(' ').slice(0, 5).join(' ') + ' ') && !page.includes(own); });
+}
+/** Every single thing of the LISTS on its page, at the usual size and with LARGE TEXT and HIGH CONTRAST. → what is wrong (usual: at the usual size and in the usual colours; wrong: with both settings) and what is too faint with them, as "list: what", and how many things there were */
 export function recite(stage) {
-  const wrong = [], weak = []; let told = 0;
+  const usual = [], wrong = [], weak = []; let count = 0;
   for (const [name, [page, list, put]] of Object.entries(LISTS)) {
-    const bad = new Set(), pale = new Set(), met = new Set();
+    const plain = new Set(), bad = new Set(), pale = new Set(), met = [new Set(), new Set()];
     try {
-      openPage(stage, page); const n = stage.run(`(${list}).length`); told += n;
-      for (let i = 0; i < n; i++) { let text = ''; stage.run(`{ const i = ${i}, it = (${list})[i]; ${put} }`); tour(stage, { large: true, contrast: true }, (log) => { text += reads(log).map(e => e.text); for (const what of faults(log)) bad.add(what); for (const what of faint(log, 7)) pale.add(what); }); met.add(text); }
-      if (met.size < n) bad.add(`only ${met.size} of ${n} come onto the page`);
+      openPage(stage, page); const n = stage.run(`(${list}).length`); count += n;
+      for (let i = 0; i < n; i++) {
+        const text = ['', ''], it = stage.run(`{ const i = ${i}, it = (${list})[i]; ${put} JSON.stringify(it) || 'null'; }`), own = wordsOf(it);
+        tour(stage, {}, (log) => { text[0] += told(log); for (const what of usually(log)) plain.add(what); });
+        tour(stage, { large: true, contrast: true }, (log) => { text[1] += told(log); for (const what of faults(log)) bad.add(what); for (const what of faint(log, 7)) pale.add(what); });
+        text.forEach((t, k) => { met[k].add(t); for (const s of unfinished(t, JSON.parse(it))) [plain, bad][k].add(`of number ${i + 1} the sentence "${s.slice(0, 50)}…" does not go on to its end`); }); const [here, large] = text.map(wordsOf), lost = [...own].filter(word => large.has(word) && !here.has(word)); if (lost.length && !/ and \d+ more /.test(text[0])) plain.add(`of number ${i + 1} the words "${lost.slice(0, 6).join(' ')}" are missing, and with LARGE TEXT they are there`);
+      }
+      [plain, bad].forEach((all, k) => { if (met[k].size < n) all.add(`only ${met[k].size} of ${n} come onto the page`); });
     } catch (err) { bad.add(err.message); }
-    wrong.push(...[...bad].map(what => `${name}: ${what}`)); weak.push(...[...pale].map(what => `${name}: ${what}`));
+    for (const [to, all] of [[usual, plain], [wrong, bad], [weak, pale]]) to.push(...[...all].map(what => `${name}: ${what}`));
   }
-  return { wrong, weak, told };
+  return { usual, wrong, weak, told: count };
 }

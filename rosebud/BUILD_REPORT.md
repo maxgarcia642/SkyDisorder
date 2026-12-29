@@ -1,5 +1,83 @@
 # SkyDisorder — BUILD REPORT
 
+## TEXT AT THE USUAL SIZE (2026-12-28)
+
+The pass for the accessibility settings (next section) also found twelve places where text was cut off,
+covered or too dark without any of those settings. They were older than that pass, so its report listed them
+as known limits. The review of this pass led to a thirteenth, and a closer look at the course to the last. All
+fourteen are fixed, and the checks of that pass look at the usual size and the usual colours now as well. No
+joke was shortened for it: a text got more room, another line, or smaller letters, none of them below 16.
+
+### What changed
+
+- **THE LEDGER** says the whole of what moved a faction, in up to three lines. 39 of 154 notes lost their
+  end before, and the end often says what a feud costs.
+- **Feuds.** THE FIRM and THE PIVOT TABLE have room for all eleven at once. From four on, the text ran under
+  the button PIVOT on the first and over both edges of the page on the second.
+- **The menu.** The plate of the ARCHITECT'S DESK gets longer with his note (17 of 60 lost their end), and
+  the longest motto fits its plate.
+- **THE BENCH** has four lines for what somebody says instead of two (12 of 84 were cut off), and a long one
+  stays up for as long as it takes to read.
+- **PERFORMANCE REVIEW.** Everybody is heard to the end. Long lines were cut off, and when the page was full
+  the last one was left out. Now the letters of all of them get a little smaller together.
+- **REPO DISCOVERY.** The name of a folder has a line of its own, or two. It ended after 40 letters without a
+  sign and touched the languages beside it.
+- **The verdict.** Six of the twenty titles stood out less than 3 to 1 from the page, two of them (BLUE-CHIP
+  CONTRARIAN ASSET and ADJUNCT OF THE PANOPTICON) only 1.2 and 1.5. Their letters are lighter now, none below
+  4.5 to 1. The glow behind them keeps its colour.
+- **2048.** The word "Syndicate" no longer touches the board, at both sizes.
+- **On the course** words about a shot go first: the distance at the ring and the name over the rival's ball
+  wait until they are gone. All of them stand in the middle. After 87 of 92 shots that ended short of the
+  green a number such as "193 YD" lay on "FAIRWAY" or on the line under it (with LARGE TEXT and with HOLD TO
+  SWING it waited already), and after 25 of 139 shots the name lay there, for 1.3 seconds at most. With LARGE
+  TEXT the name did so after 30 shots, for up to 1.7 seconds, and on the word after a putt as well. The
+  distance comes back 0.4 to 0.6 seconds after the ball may be hit again. The rival's ball itself stays.
+- **Text on a background picture.** Another world has another picture, and some are light. In world 2 the hint
+  at the foot of the menu stood out only 1.4 to 1 and the news 2.5 to 1; the empty places on the BENCH had 2.7
+  to 1, and "time" beside a mini-game just under 3 to 1. The foot of the menu has a plate now, the other words
+  have a lighter colour of the game.
+- **Messages on a page** stand in a strip along the upper edge, in one line or two, and the title makes way
+  for it. They used to lie over the title on 39 of 48 pages, and on 8 also over buttons, which were pressed by
+  whoever only wanted to put the message away. So that the strip stays low, a long message has smaller letters
+  there: 129 of 607 have 16 to 18 instead of 20. On the course and with LARGE TEXT messages look as they did.
+- **For whoever adds a page.** `UI.fit` (`ui/kit.js`) puts a text of unknown length into a place of a given
+  width and height. The upper 32 units of a page belong to a message while one is up: no button there, and
+  what the page shows begins at 54. A text on a background picture needs a rim, or glass behind it that is dark
+  enough for any picture: the check counts the worst there could be, from black to white.
+
+### Measured
+
+| Check | Result |
+|---|---|
+| `node verify-stub.mjs` | ALL CHECKS PASSED (46, one of them new), 5 runs out of 5 |
+| `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
+| The new check on the game before this pass | fails: 28 of the 89 states have a fault, 39 of the 48 on which a message can be up, and 15 of the 33 lists. Now none has |
+| The fourteen faults put back one at a time, and fourteen parts of their repairs | all 28 are caught |
+| 1,653 lines, letters, pitches, jokes, names and clocks of which a page shows one at a time (new: up to eleven feuds at once, and every message), each at the usual settings and with LARGE TEXT and HIGH CONTRAST | none cut off, covered, wider than its box or on another text. At the usual settings none below 3 to 1, with HIGH CONTRAST none below 7 to 1 |
+| The 89 states against the version before | at the usual size 50 are drawn exactly the same, with LARGE TEXT 67, with LARGE TEXT and HIGH CONTRAST 68. The others are the places above: 19 of them are mini-games, with four labels in another colour |
+| The course in 3D, run with a stand-in for the graphics card, at the usual size and with LARGE TEXT, every picture: 209 shots for the name over the rival's ball, 92 for the distance | neither lies on words about a shot, and both come back |
+| Contrast on the real pictures, measured in Chromium around the letters of 110,186 texts: each of the 89 states on every background it can have, with LARGE TEXT down to the end of the page | every text has at least 3.2 to 1, except for the digits of tic-tac-toe (below). In three texts one spot as wide as a letter has less, 2.0 at the lowest |
+| Every PERFORMANCE REVIEW there can be, 36,000 of them | nothing is left out: 35,741 in letters of the old size, 139 one size smaller, 120 two sizes smaller |
+| Chromium | every place above looked at before and after, also with LARGE TEXT and HIGH CONTRAST, and a message on 32 more pages |
+| The one-file build in Chromium | starts, a hole played to its end and on to the next, nothing in the console |
+
+### Known limits
+
+- Not tried on a real phone, in Safari or in Firefox.
+- One message of 607 ends with three dots in the strip: the last note of the Architect (297 letters), when it
+  comes along through a pause. The whole of it stands on the card of a hole and under WHAT WAS SAID.
+- On REPO DISCOVERY a name of 200 letters or more ends with three dots.
+- THE VERDICT shortens the list of allies or enemies when there are nine or more, and THE LEDGER SPEAKS puts
+  the same names on one line in small letters, of 7 to 13. Both were so before.
+- The name over the rival's ball can still lie on other words. In 3 of 209 shots it was the distance at the
+  ring, until the player turns or swings; with LARGE TEXT, in one, ARROWS RUN DOWNHILL beside the green. Both
+  were so before.
+- A single letter or digit may stand out less than 3 to 1: the small numbers on the whiteboard of tic-tac-toe
+  (1.6), and two of the initials that stand for a face at the JOB FAIR (2.9 and 2.3).
+- The checks work out where every letter stands, but do not see the picture. That was looked at in Chromium.
+  They have no graphics card either, so they see the course from above, and not in 3D as nearly everybody
+  does. They notice a sentence that ends too early without a sign only if it has five words or more.
+
 ## ACCESSIBILITY SETTINGS (2026-12-25, measured again 2026-12-28)
 
 The plan asks for text that can be read at 150 %, a set of colours with high contrast, a swing with
@@ -73,16 +151,11 @@ open. They are five more rows under SETTINGS now, saved with the others.
 - HIGH CONTRAST changes words, buttons, boxes and cabinets, not the picture of the course.
 - A message over a ball in the air is shortened when it is long, at every size. The whole of it stands
   under WHAT WAS SAID.
-- At the usual size some long lines are still shortened, as before this pass: 39 notes of the LEDGER, 17 on
-  the ARCHITECT'S DESK of the menu, 12 on the BENCH and 2 in the REVIEW. Four run out of their place: a long
-  feud on THE FIRM (under PIVOT), five feuds at once on THE PIVOT TABLE, the longest motto of the menu, and
-  on REPO DISCOVERY a very long folder name, which touches the languages and ends after 40 letters. With
-  LARGE TEXT all of them are whole.
-- At the usual size the distance at the ring often lies on the words after a shot for a moment, as before
-  this pass. With LARGE TEXT or HOLD TO SWING it waits until they are gone.
-- In the usual colours two titles of the verdict can hardly be read, as before this pass: ADJUNCT OF THE
-  PANOPTICON and BLUE-CHIP CONTRARIAN ASSET are dark on dark. The small numbers on the whiteboard of
-  tic-tac-toe are pale. With HIGH CONTRAST all of them are clear.
+- At the usual size some long lines were still shortened or ran out of their place after this pass, the
+  distance at the ring and the name over the rival's ball lay on the words after a shot, and in the usual
+  colours two titles of the verdict could hardly be read. That is repaired (above).
+- In the usual colours the small numbers on the whiteboard of tic-tac-toe are pale, as before this pass.
+  With HIGH CONTRAST they are clear.
 - CALM MOTION stops the shaking, the fly-over and the blinking, but the word for a score still comes in
   large and shrinks to its size, as before this pass.
 - Two tabs of the game at once: the one that saves last wins, also for settings and best scores. That was

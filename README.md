@@ -44,7 +44,7 @@ see colours differently.
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 45 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, the accessibility settings on every page
+node rosebud/verify-stub.mjs     # 46 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, the text on every page with and without the accessibility settings
 node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```

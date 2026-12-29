@@ -117,10 +117,10 @@ function drawJobFair() {
 
 // ── the bench ────────────────────────────────────────────────────────────────────────────
 const TALK = { id: '', text: '', until: 0 };
-/** One of them says something, and somebody else a few seconds later. */
+/** One of them says something, and somebody else a few seconds later: when there has been time to read it, as with every other line. */
 function benchTalk() {
   const all = [...st.roster, ...st.bench]; if (!all.length) return '';
-  if (st.time > TALK.until || !all.includes(TALK.id)) Object.assign(TALK, { id: pickRandom(all), until: st.time + 7 }), TALK.text = `${ARCHETYPE_STATS[TALK.id].name}: "${getBenchVoiceLine(TALK.id)}"`;
+  if (st.time > TALK.until || !all.includes(TALK.id)) { TALK.id = pickRandom(all); TALK.text = `${ARCHETYPE_STATS[TALK.id].name}: "${getBenchVoiceLine(TALK.id)}"`; TALK.until = st.time + Math.max(7, 1.6 + TALK.text.length * 0.045) * slowReading(); }
   return TALK.text;
 }
 function drawBench() {
@@ -130,23 +130,23 @@ function drawBench() {
     small('morale', x, y + 17, 15, COL.mute); GolfHud.bar(x + 52, y + 14, wide - 52, t.morale / 100, COL.cyan);
   };
   for (let i = 0; i < TEAM_MOST; i++) {
-    const id = st.roster[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + i * 172, 60, 165, 188), mid = x + (w - 1) / 2;
-    rect(x, y, w, 188, id ? 'rgba(74,222,128,.07)' : 'rgba(255,255,255,.03)', 8, !id ? COL.line : i ? COL.grn : COL.yel, 1.5);
-    if (!id) { small('nobody', mid, y + 94, 19, '#7d7396', 'center'); continue; }
-    small(who.name, mid, y + 15, 19, i ? '#fff' : COL.yel, 'center'); drawFaceOf(id, x + 8, y + 28, 52);
-    small(who.role, x + 68, y + 38, 17, COL.cyan); small(`skill ${who.base}`, x + 68, y + 56, 17, COL.pale); small(dollars(who.hireCost), x + 68, y + 73, 15, COL.mute); bars(st.teamStats[id], x + 9, y + 95, w - 19);
-    if (i) UI.button(x + 8, y + 126, w - 16, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel, who: id }); else small('SWINGS NEXT', mid, y + 139, 21, COL.yel, 'center');
-    UI.button(x + 8, y + 156, w - 16, 25, 'TO THE BENCH', () => moveRosterToBench(i), { px: 19, color: COL.ora, off: st.roster.length < 2 || st.bench.length >= BENCH_MOST, who: id });
+    const id = st.roster[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + i * 172, 56, 165, 178), mid = x + (w - 1) / 2;
+    rect(x, y, w, 178, id ? 'rgba(74,222,128,.07)' : 'rgba(255,255,255,.03)', 8, !id ? COL.line : i ? COL.grn : COL.yel, 1.5);
+    if (!id) { small('nobody', mid, y + 89, 19, COL.mute, 'center'); continue; }
+    small(who.name, mid, y + 14, 19, i ? '#fff' : COL.yel, 'center'); drawFaceOf(id, x + 8, y + 26, 52);
+    small(who.role, x + 68, y + 36, 17, COL.cyan); small(`skill ${who.base}`, x + 68, y + 54, 17, COL.pale); small(dollars(who.hireCost), x + 68, y + 71, 15, COL.mute); bars(st.teamStats[id], x + 9, y + 91, w - 19);
+    if (i) UI.button(x + 8, y + 119, w - 16, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel, who: id }); else small('SWINGS NEXT', mid, y + 132, 21, COL.yel, 'center');
+    UI.button(x + 8, y + 148, w - 16, 25, 'TO THE BENCH', () => moveRosterToBench(i), { px: 19, color: COL.ora, off: st.roster.length < 2 || st.bench.length >= BENCH_MOST, who: id });
   }
-  UI.line('ON THE BENCH, WHERE THEY REST TWICE AS FAST', 38, 262, 17, COL.ora);
+  UI.line('ON THE BENCH, WHERE THEY REST TWICE AS FAST', 38, 246, 17, COL.ora);
   for (let i = 0; i < BENCH_MOST; i++) {
-    const id = st.bench[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + (i % 3) * 229, 276 + Math.floor(i / 3) * 98, 222, 92);
-    rect(x, y, w, 92, id ? 'rgba(255,152,0,.07)' : 'rgba(255,255,255,.03)', 8, id ? COL.ora : COL.line, 1.5);
-    if (!id) { small('empty', x + 111, y + 46, 18, '#7d7396', 'center'); continue; }
-    drawFaceOf(id, x + 8, y + 8, 46); small(who.name, x + 62, y + 15, 18, '#fff'); bars(st.teamStats[id], x + 62, y + 34, 150);
-    UI.button(x + 8, y + 62, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST, who: id }); UI.button(x + 114, y + 62, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red, who: id });
+    const id = st.bench[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + (i % 3) * 229, 256 + Math.floor(i / 3) * 94, 222, 88);
+    rect(x, y, w, 88, id ? 'rgba(255,152,0,.07)' : 'rgba(255,255,255,.03)', 8, id ? COL.ora : COL.line, 1.5);
+    if (!id) { small('empty', x + 111, y + 44, 18, COL.mute, 'center'); continue; }
+    drawFaceOf(id, x + 8, y + 7, 46); small(who.name, x + 62, y + 14, 18, '#fff'); bars(st.teamStats[id], x + 62, y + 32, 150);
+    UI.button(x + 8, y + 58, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST, who: id }); UI.button(x + 114, y + 58, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red, who: id });
   }
-  UI.text(benchTalk(), W / 2, 478, 17, 670, COL.gold, 'center', 2); backButton();
+  UI.fit(benchTalk(), W / 2, 470, 17, 700, 58, COL.gold); backButton();                                                 // four lines at the most: when somebody is unhappy there is a lot to say
 }
 
 // ── the training camp ────────────────────────────────────────────────────────────────────
