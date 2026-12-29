@@ -207,7 +207,7 @@ function scrollFootnotes(by) { st.footnoteLedgerScroll = clamp((st.footnoteLedge
 /** Bring a note to the middle of the page and mark it. */
 function showFootnote(id) {
   const { list, most } = footnotePage(), at = list.find(a => a.note.id === id); if (!at) return;
-  st.footnoteLedgerScroll = clamp(at.y - (NOTES.h - at.h) / 2, 0, most); st.footnoteLedgerFocusId = id;
+  st.footnoteLedgerScroll = clamp(at.y - (NOTES.h - at.h) / 2, 0, most); st.footnoteLedgerFocusId = FLOW.want = id;
 }
 function showLatestFootnote() { const note = getRelevantArchitectFootnote(); st.footnoteLedgerFocusId = null; if (note) showFootnote(note.id); }
 /** A click on a note, or ENTER on the marked one: it is read, and the next new one comes up. */
@@ -215,8 +215,18 @@ function readFootnote(id) { const fresh = markArchitectFootnoteRead(id), next = 
 
 function drawFootnoteLedger() {
   const { list, most } = footnotePage(), unread = getUnreadArchitectFootnoteIds(), { x, y, w, h, px, step } = NOTES, by = st.footnoteLedgerScroll = clamp(st.footnoteLedgerScroll || 0, 0, most);
+  const latest = () => { UI.foot(566, 502, 150, 32, unread.length ? 'NEXT NEW ONE' : 'NEWEST', () => { showLatestFootnote(); playClick(); }, { px: 21, off: !list.length, color: '#e6c766', key: 'l' }); if (st.footnoteLedgerFocusId != null) UI.hot(' |Enter', () => readFootnote(st.footnoteLedgerFocusId)); backButton(); };
   page("THE ARCHITECT'S FOOTNOTES", '#e6c766', `${list.length} of ${ARCHITECT_FOOTNOTES.length} found`, unread.length ? `${unread.length} new` : 'all read');
-  small('What he writes in the margins of a run. A click files a new one as read.', W / 2, 64, 19, '#c4b083', 'center'); plate(x, y, w, h, '#c8a84b', 'rgba(24,17,8,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
+  UI.line('What he writes in the margins of a run. A click files a new one as read.', W / 2, 64, 19, '#c4b083', 'center');
+  if (FLOW.on) {                                                                          // with LARGE TEXT the whole page scrolls
+    for (const { note } of list) {
+      const { id } = note, lines = smallLines(noteText(note), px, LARGE.wide - 24), high = 38 + lines.length * step, top = UI.take(high, 8), fresh = unread.includes(id), marked = st.footnoteLedgerFocusId === id;
+      rect(0, top, LARGE.wide, high, marked ? 'rgba(200,168,75,.2)' : 'rgba(255,255,255,.045)', 6, marked ? '#e6c766' : fresh ? 'rgba(230,199,102,.55)' : 'rgba(255,255,255,.1)', 1.5); small(`No. ${id}`, 12, top + 15, 20, '#e6c766'); if (fresh) small('NEW', LARGE.wide - 12, top + 15, 20, COL.cyan, 'right');
+      lines.forEach((line, i) => small(line, 12, top + 37 + i * step, px, '#e9e0cc')); UI.area(0, top, LARGE.wide, high, () => readFootnote(id), '', id);
+    }
+    if (!list.length) { UI.line('The margins are empty.', 0, 0, 26, COL.pale, 'center'); UI.line('Play a hole, and he will begin.', 0, 0, 20, COL.mute, 'center'); } latest(); return;
+  }
+  plate(x, y, w, h, '#c8a84b', 'rgba(24,17,8,.95)', 8); X.save(); X.beginPath(); X.rect(x + 2, y + 2, w - 4, h - 4); X.clip();
   for (const at of list) {
     const top = y + at.y - by, { id } = at.note, fresh = unread.includes(id), marked = st.footnoteLedgerFocusId === id; if (top + at.h < y || top > y + h) continue;
     rect(x + 10, top, w - 40, at.h, marked ? 'rgba(200,168,75,.2)' : 'rgba(255,255,255,.045)', 6, marked ? '#e6c766' : fresh ? 'rgba(230,199,102,.55)' : 'rgba(255,255,255,.1)', 1.5);
@@ -226,6 +236,6 @@ function drawFootnoteLedger() {
   X.restore(); if (!list.length) { small('The margins are empty.', W / 2, 270, 26, COL.pale, 'center'); small('Play a hole, and he will begin.', W / 2, 298, 20, COL.mute, 'center'); }
   if (most > 0) { const long = Math.max(30, h * h / (most + h)); rect(x + w - 20, y + 8, 7, h - 16, 'rgba(255,255,255,.1)', 3); rect(x + w - 20, y + 8 + (h - 16 - long) * by / most, 7, long, '#e6c766', 3); }
   UI.button(34, 502, 90, 32, 'UP', () => { scrollFootnotes(-220); playClick(); }, { px: 21, off: by <= 0, color: COL.cyan }); UI.button(132, 502, 90, 32, 'DOWN', () => { scrollFootnotes(220); playClick(); }, { px: 21, off: by >= most, color: COL.cyan });
-  UI.button(566, 502, 150, 32, unread.length ? 'NEXT NEW ONE' : 'NEWEST', () => { showLatestFootnote(); playClick(); }, { px: 21, off: !list.length, color: '#e6c766', key: 'l' }); if (st.footnoteLedgerFocusId != null) UI.hot(' |Enter', () => readFootnote(st.footnoteLedgerFocusId)); backButton();
+  latest();
 }
 

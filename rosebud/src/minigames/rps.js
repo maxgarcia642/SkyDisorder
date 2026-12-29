@@ -10,7 +10,7 @@ function buildRps(ctx) {
   return openCabinet(ctx, { id: 'rps', most: 25, par: () => 65, how: 'The bars show what the other side leans towards. Pick what beats it: click, tap, or 1, 2, 3.' }, (g) => {
     const choices = g.skin.choices || RPS_CHOICES, named = (id) => choices.find(c => c.id === id), them = pickRandom(KAREN_NAMES), CW = 92, CY = 132, CH = 66, rounds = clamp(Math.round(g.seconds / 5), 2, 5);
     let lean = [], round = 0, wins = 0, pick = 1, show = null;
-    const deal = () => { const most = rand(0.52, 0.72), split = rand(0.25, 0.75), order = [0, 1, 2].sort(() => Math.random() - 0.5); lean = []; lean[order[0]] = most; lean[order[1]] = (1 - most) * split; lean[order[2]] = (1 - most) * (1 - split); };
+    const deal = () => { const most = rand(0.52, 0.72) + g.pick(0.12, 0, -0.1), split = rand(0.25, 0.75), order = [0, 1, 2].sort(() => Math.random() - 0.5); lean = []; lean[order[0]] = most; lean[order[1]] = (1 - most) * split; lean[order[2]] = (1 - most) * (1 - split); };
     const choose = (i) => {
       if (show || !choices[i]) return; let r = Math.random(), n = 0; while (n < 2 && (r -= lean[n]) > 0) n++;
       const me = choices[i], other = choices[n], won = me.beats === other.id, draw = me === other; g._lastPivotChoiceId = me.id; round++; if (won) wins++;

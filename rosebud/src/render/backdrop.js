@@ -9,6 +9,7 @@ function drawCover(img, x, y, w, h, slide = 0) {
 }
 
 function drawBackground() {
+  if (st.settings.contrast) { X.fillStyle = '#000'; X.fillRect(0, 0, W, H); return; }                                     // with HIGH CONTRAST nothing stands behind the words
   if ((st.runActive || st.screen !== 'menu') && hasBloodFeud()) {                                                        // somebody in Quillhaven has declared a feud
     const hell = loadSprite('assets/bg_blood_feud.webp');
     if (hell.complete && hell.naturalWidth) { drawCover(hell, 0, 0, W, H,  Math.sin(st.time * 0.08) * 0.5); if (!st.settings.calm) { X.fillStyle = `rgba(255,40,0,${(0.05 + Math.sin(st.time * 2) * 0.04).toFixed(3)})`; X.fillRect(0, 0, W, H); } return; }

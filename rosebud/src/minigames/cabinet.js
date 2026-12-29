@@ -12,19 +12,26 @@ const CAB_SOUNDS = {
   tick: [660, 0.03, 'square', 0.03], flap: [420, 0.05, 'triangle', 0.05], land: [210, 0.06, 'square', 0.04], win: [1046, 0.18, 'triangle', 0.06],
 };
 
+/** How hard the cabinets are (SETTINGS, MINI-GAMES). pace: how fast everything moves; worth: how much a point counts. What else a game makes easier or harder it asks for with g.pick(). */
+const LEVELS = { easy: { pace: 0.78, worth: 1.4 }, normal: { pace: 1, worth: 1 }, hard: { pace: 1.2, worth: 0.8 } };
+/** Under which name a best score is kept: every level has its own. */
+const bestKey = (id) => (st.settings.level === 'normal' ? id : `${id}:${st.settings.level}`);
+
 /**
  * most: how many seconds it lasts at most. par(seconds): what an ordinary player gets in that time; it counts 65 of 100, and
  * 50 pass, so a short game can be won as well as a long one. how: how it is played, shown until it starts.
- * ctx: { variant, worldId, seconds }.
+ * ctx: { variant, worldId, seconds, level }.
  */
 function openCabinet(ctx, { id, most, par, how }, make) {
-  const seconds = Math.min(most, ctx.seconds || most), worth = 65 / par(seconds), sparks = [], words = [];
+  const level = [ctx.level, st.settings.level, 'normal'].find(name => Object.hasOwn(LEVELS, name)), seconds = Math.min(most, ctx.seconds || most), worth = 65 / par(seconds) * LEVELS[level].worth, later = ((ctx.worldId || 1) - 1) * 0.045, sparks = [], words = [];
   const g = {
-    id, seconds, worth, left: seconds, wait: 1.4, raw: 0, over: null, kick: 0, held: {}, aim: null, clock: '',
-    pace: 1 + ((ctx.worldId || 1) - 1) * 0.045,                                // later worlds are a little faster
+    id, seconds, worth, level, how, left: seconds, wait: 1.4, raw: 0, over: null, kick: 0, held: {}, aim: null, clock: '',
+    later, pace: (1 + later) * LEVELS[level].pace,                              // later worlds are a little faster
     skin: MINIGAME_VARIANTS_CONFIG[ctx.variant] || {},
 
     // ── for the game ──
+    /** One of three, by how hard it is to be. */
+    pick: (easy, normal, hard) => (level === 'easy' ? easy : level === 'hard' ? hard : normal),
     /** In the game's own points, see par. The word that floats up is what the player counts: 1,000 are full marks, 500 pass. */
     add(points, x, y) { const n = points * worth; g.raw = Math.max(0, g.raw + n); if (x !== undefined) g.word(`${n < 0 ? '−' : '+'}${Math.round(Math.abs(n) * 10)}`, x, y, n < 0 ? '#ff8f86' : '#8df0b0'); },
     word(text, x, y, color = '#fff') { words.push({ text, x: clamp(x, 20, CAB.W - 20), y, color, t: 0 }); if (words.length > 8) words.shift(); },

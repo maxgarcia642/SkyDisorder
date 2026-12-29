@@ -35,11 +35,15 @@ function changesOf(choice) {
   }
   return list;
 }
-/** The changes in green and red, centred at x, in lines no wider than so many pixels. → how many lines */
-function drawChanges(list, x, y, wide, px = 17, most = 3) {
+/** The changes, shared out over lines no wider than so many pixels. */
+function changeRows(list, wide, px, most) {
   const char = px * readWide, rows = [[]]; let used = 0;
   for (const c of list) { const w = c.text.length * char; if (used && used + w > wide) { if (rows.length === most) break; rows.push([]); used = 0; } rows[rows.length - 1].push(c); used += w + 2 * char; }
-  rows.forEach((row, i) => { let at = x - (row.reduce((sum, c) => sum + c.text.length + 2, -2) * char) / 2; for (const c of row) { small(c.text, at, y + i * px * 0.95, px, c.good ? '#7be0a0' : '#ff8f86'); at += (c.text.length + 2) * char; } });
+  return rows;
+}
+/** The same in green and red, centred at x. → how many lines */
+function drawChanges(list, x, y, wide, px = 17, most = 3) {
+  const char = px * readWide, rows = changeRows(list, wide, px, most); rows.forEach((row, i) => { let at = x - (row.reduce((sum, c) => sum + c.text.length + 2, -2) * char) / 2; for (const c of row) { small(c.text, at, y + i * px * 0.95, px, c.good ? '#7be0a0' : '#ff8f86'); at += (c.text.length + 2) * char; } });
   return rows.length;
 }
 const inWords = (choice) => changesOf(choice).map(c => c.text).join(', ');
@@ -78,11 +82,13 @@ function onPitchResolved(decision) {
 function drawPitch() {
   const p = st.currentPitch; if (!p) { onPitchResolved(null); return; }
   const who = p.proposer || FOUNDER_NAMES[p.founderArchetype] || 'A Founder', deals = p.branches || p.outcomes, third = deals.counter ? 'counter' : 'roast';
-  sheet('PITCH GAUNTLET', COL.gold); GolfHud.face(getPortrait(who), 66, 88, 112, COL.gold); small(pitchTitle(p).toUpperCase(), 198, 102, 28, COL.yel); small(`pitched by ${who}`, 198, 126, 20, COL.cyan); smallWrap(`"${p.pitch || p.pitchLine}"`, 198, 154, 23, 484, '#fff', 'left', 5);
+  const title = pitchTitle(p).toUpperCase(), by = `pitched by ${who}`, line = `"${p.pitch || p.pitchLine}"`; sheet('PITCH GAUNTLET', COL.gold);
+  if (FLOW.on) { UI.beside(getPortrait(who), COL.gold, [[title, 28, COL.yel], [by, 20, COL.cyan]]); UI.text(line, 0, 0, 23, 0, '#fff'); UI.take(4); }
+  else { GolfHud.face(getPortrait(who), 66, 88, 112, COL.gold); small(title, 198, 102, 28, COL.yel); small(by, 198, 126, 20, COL.cyan); smallWrap(line, 198, 154, 23, 484, '#fff', 'left', 5); }
   [['invest', COL.grn], ['decline', COL.ora], [third, COL.red]].forEach(([key, color], i) => {
-    if (!deals[key]) return; const x = 66 + i * 210; UI.button(x, 280, 198, 48, key.toUpperCase(), () => onPitchResolved(key), { on: true, color, px: 28, key: String(i + 1) }); drawChanges(changesOf(deals[key]), x + 99, 350, 194, 18, 5);
+    if (!deals[key]) return; const { x, y, w } = UI.at(66 + i * 210, 280, 198, 156); UI.button(x, y, w, 48, key.toUpperCase(), () => onPitchResolved(key), { on: true, color, px: 28, key: String(i + 1) }); drawChanges(changesOf(deals[key]), x + w / 2, y + 70, w - 4, 18, 5);
   });
-  UI.button(W / 2 - 100, 470, 200, 32, 'NOT TODAY', () => onPitchResolved(null), { px: 22, key: 'Escape', color: COL.mute });
+  UI.foot(W / 2 - 100, 470, 200, 32, 'NOT TODAY', () => onPitchResolved(null), { px: 22, key: 'Escape', color: COL.mute });
 }
 
 // ── the quarterly review ─────────────────────────────────────────────────────────────────
@@ -94,12 +100,16 @@ function triggerQuarterlyReview() {
 function onQuarterlyResolved() { st.currentReviewTemplate = st.currentReviewVoiceLine = st.currentReviewDebtLine = null; playClick(); backToCourse(); }
 function drawReview() {
   const t = st.currentReviewTemplate; if (!t) { onQuarterlyResolved(); return; }
-  sheet('PERFORMANCE REVIEW', COL.pink); GolfHud.face(getPortrait('Lady Synergy Karen'), 62, 82, 104, COL.pink); small('Lady Synergy Karen, Performance Director', 184, 90, 20, COL.pink); const left = 62, wide = W - 124, end = 414; let y = 114 + smallWrap(t.karenLine, 184, 114, 21, 502, '#fff', 'left', 5) * 19.3; y = Math.max(y + 8, 204);
-  const block = (text, px, color, most) => { const lines = Math.min(most, wrapLines(text, Math.floor(wide / (px * readWide))).length), high = lines * px * 0.92; if (y + high > end) return; smallWrap(text, left, y, px, wide, color, 'left', most); y += high + 7; };
+  sheet('PERFORMANCE REVIEW', COL.pink); const karen = getPortrait('Lady Synergy Karen'), office = 'Lady Synergy Karen, Performance Director', left = 62, wide = W - 124, end = 414; let y = 0;
+  if (FLOW.on) { UI.beside(karen, COL.pink, [[office, 22, COL.pink]]); UI.text(t.karenLine, 0, 0, 22, 0, '#fff'); }
+  else { GolfHud.face(karen, 62, 82, 104, COL.pink); small(office, 184, 90, 20, COL.pink); y = 114 + smallWrap(t.karenLine, 184, 114, 21, 502, '#fff', 'left', 5) * 19.3; y = Math.max(y + 8, 204); }
+  const block = (text, px, color, most) => { if (FLOW.on) { UI.text(text, 0, 0, px + 1, 0, color); return; } const lines = Math.min(most, wrapLines(text, Math.floor(wide / (px * readWide))).length), high = lines * px * 0.92; if (y + high > end) return; smallWrap(text, left, y, px, wide, color, 'left', most); y += high + 7; };
   t.metricRoast.slice(0, 3).forEach(line => block(line, 19, COL.pale, 2)); if (st.currentReviewDebtLine) block(st.currentReviewDebtLine, 18, COL.ora, 4);
   const voice = st.currentReviewVoiceLine; if (Array.isArray(voice)) voice.forEach(v => block(`${v.who}: "${v.line}"`, 18, '#9fe7ff', 2)); else if (voice) block(voice.includes('"') ? `Overheard. ${voice}` : `Overheard: "${voice}"`, 18, '#9fe7ff', 2); if (t.vulnerabilityBeat) block(t.vulnerabilityBeat, 18, COL.gold, 2);
-  const [grade, color] = st.reputation > 80 ? ['EXCEPTIONAL', COL.grn] : st.reputation > 50 ? ['ACCEPTABLE', COL.yel] : ['CONCERNING', COL.red]; rect(62, 424, W - 124, 34, 'rgba(255,255,255,.06)', 6); small(`GRADE: ${grade}`, 76, 441, 24, color); small(`Reputation ${Math.round(st.reputation)}   Hype ${Math.round(st.hype)}   Compliance ${Math.round(st.compliance)}   ${dollars(st.money)}`, W - 76, 441, 20, '#fff', 'right');
-  UI.button(W / 2 - 120, 470, 240, 34, 'CONTINUE THE SPRINT', onQuarterlyResolved, { on: true, px: 23, color: COL.gold, key: ' |Enter|Escape' });
+  const [grade, color] = st.reputation > 80 ? ['EXCEPTIONAL', COL.grn] : st.reputation > 50 ? ['ACCEPTABLE', COL.yel] : ['CONCERNING', COL.red], cash = dollars(st.money), numbers = [['Reputation', st.reputation], ['Hype', st.hype], ['Compliance', st.compliance]].map(([name, v]) => [name, Math.round(v)]);
+  if (FLOW.on) { UI.take(4); UI.pair('GRADE', grade, color, '#fff', 25); for (const [name, v] of numbers) UI.pair(name, v); UI.pair('Cash', cash, COL.grn); }
+  else { rect(62, 424, W - 124, 34, 'rgba(255,255,255,.06)', 6); small(`GRADE: ${grade}`, 76, 441, 24, color); small(`${numbers.map(n => n.join(' ')).join('   ')}   ${cash}`, W - 76, 441, 20, '#fff', 'right'); }
+  UI.foot(W / 2 - 120, 470, 240, 34, 'CONTINUE THE SPRINT', onQuarterlyResolved, { on: true, px: 23, color: COL.gold, key: ' |Enter|Escape' });
 }
 
 // ── a letter ─────────────────────────────────────────────────────────────────────────────
@@ -116,9 +126,13 @@ function onBureaucracyResolved(answer) {
 }
 function drawBureaucracy() {
   const letter = st.currentBureaucracyEvent; if (!letter) { onBureaucracyResolved(null); return; } const answers = answersOf(letter), top = answers.length === 1 ? 96 : 0;
-  sheet('AN OFFICIAL LETTER', COL.gold, 40, 30 + top); small(letter.org || letter.name, W / 2, top + 94, 25, COL.cyan, 'center'); rect(62, top + 114, W - 124, 112, 'rgba(255,255,255,.06)', 7, 'rgba(255,215,0,.3)', 1);
-  const text = letter.prompt || `${letter.desc} ${letter.flavor || ''}`, lines = Math.min(4, wrapLines(text, Math.floor(590 / (23 * readWide))).length); smallWrap(text, W / 2, top + 170 - (lines - 1) * 10.6, 23, 590, '#fff', 'center', 4);
-  answers.forEach((a, i) => { const y = top + 246 + i * 82; UI.button(84, y, W - 168, 42, a.label, () => onBureaucracyResolved(a), { px: 23, color: COL.yel, key: answers.length === 1 ? ' |Enter|1' : String(i + 1) }); drawChanges(changesOf(a), W / 2, y + 56, 580, 18, 1); });
+  sheet('AN OFFICIAL LETTER', COL.gold, 40, 30 + top); UI.line(letter.org || letter.name, W / 2, top + 94, 25, COL.cyan, 'center'); const text = letter.prompt || `${letter.desc} ${letter.flavor || ''}`;
+  if (FLOW.on) { const n = smallLines(text, 23, LARGE.wide - 24).length, high = 20 + n * 21, y = UI.take(high, 12); rect(0, y, LARGE.wide, high, 'rgba(255,255,255,.06)', 7, 'rgba(255,215,0,.3)', 1); smallWrap(text, LARGE.wide / 2, y + 20.5, 23, LARGE.wide - 24, '#fff', 'center', n, 21); }
+  else { rect(62, top + 114, W - 124, 112, 'rgba(255,255,255,.06)', 7, 'rgba(255,215,0,.3)', 1); const lines = Math.min(4, wrapLines(text, Math.floor(590 / (23 * readWide))).length); smallWrap(text, W / 2, top + 170 - (lines - 1) * 10.6, 23, 590, '#fff', 'center', 4); }
+  answers.forEach((a, i) => {
+    const y = top + 246 + i * 82, act = () => onBureaucracyResolved(a), more = { px: 23, color: COL.yel, key: answers.length === 1 ? ' |Enter|1' : String(i + 1) };
+    if (FLOW.on) { UI.wide(a.label, act, more); UI.changes(changesOf(a)); } else { UI.button(84, y, W - 168, 42, a.label, act, more); drawChanges(changesOf(a), W / 2, y + 56, 580, 18, 1); }
+  });
 }
 
 // ── the pivot table ──────────────────────────────────────────────────────────────────────
@@ -141,9 +155,11 @@ function onPivotResolved(id) {
 }
 function drawPivot() {
   const crisis = st.pivotSource === 'crisis', pick = PIVOT_OPTIONS[st.pivotPick] || PIVOT_OPTIONS[0], feuds = Object.keys(st.ledger).filter(k => st.ledger[k] <= COLLAPSE_THRESHOLD).map(k => FACTIONS[k].short);
-  sheet('THE PIVOT TABLE', crisis ? COL.red : COL.cyan, 26, 30, W - 52); small(!crisis ? 'Reconsider thy direction. Very strategic. Very deliberate.' : feuds.length ? `Blood feud with ${feuds.join(', ')}. Something must change.` : `${st.consecutiveLosses} terrible holes in a row. The Committee suggests a new direction.`, W / 2, 84, 20, crisis ? '#ff9a94' : COL.pale, 'center');
-  PIVOT_OPTIONS.forEach((o, i) => UI.button(48 + (i % 2) * 188, 106 + (i >> 1) * 56, 180, 48, o.name, () => { st.pivotPick = i; playClick(); }, { px: 19, on: o === pick, color: o === pick ? COL.yel : COL.cyan }));
-  plate(436, 106, 266, 328, COL.yel); small(pick.name, 569, 130, 25, COL.yel, 'center'); const n = smallWrap(pick.desc, 569, 160, 20, 242, '#fff', 'center', 6); drawChanges(changesOf(pick), 569, 176 + n * 18.4, 246, 18, 7);
-  UI.button(436, 446, 266, 46, 'PIVOT', () => onPivotResolved(pick.id), { on: true, px: 28, color: COL.yel, key: ' |Enter' }); UI.button(48, 446, 368, 46, crisis ? 'DEFER THE CRISIS' : 'STAY THE COURSE', () => onPivotResolved(null), { px: 23, color: COL.mute, key: 'Escape|p' });
-  const step = (by) => () => { st.pivotPick = (st.pivotPick + by + PIVOT_OPTIONS.length) % PIVOT_OPTIONS.length; playClick(); }; UI.area(-9, -9, 1, 1, step(-1), 'ArrowLeft'); UI.area(-9, -9, 1, 1, step(1), 'ArrowRight'); UI.area(-9, -9, 1, 1, step(-2), 'ArrowUp'); UI.area(-9, -9, 1, 1, step(2), 'ArrowDown');
+  sheet('THE PIVOT TABLE', crisis ? COL.red : COL.cyan, 26, 30, W - 52); if (FLOW.on) UI.pin(120, () => { const mid = LARGE.wide / 2; small(pick.name, mid, 13, 25, COL.yel, 'center'); const n = smallWrap(pick.desc, mid, 36, 20, LARGE.wide, '#fff', 'center', 3); drawChanges(changesOf(pick), mid, 37 + n * 18.4, LARGE.wide, 18, 3); });
+  UI.line(!crisis ? 'Reconsider thy direction. Very strategic. Very deliberate.' : feuds.length ? `Blood feud with ${feuds.join(', ')}. Something must change.` : `${st.consecutiveLosses} terrible holes in a row. The Committee suggests a new direction.`, W / 2, 84, 20, crisis ? '#ff9a94' : COL.pale, 'center');
+  const choose = (i) => { st.pivotPick = i; FLOW.want = PIVOT_OPTIONS[i].id; playClick(); };
+  PIVOT_OPTIONS.forEach((o, i) => { const mine = o === pick, { x, y, w } = UI.at(48 + (i % 2) * 188, 106 + (i >> 1) * 56, 180, 48, 8); UI.button(x, y, w, 48, o.name, () => choose(i), { px: FLOW.on ? 22 : 19, on: mine, color: mine ? COL.yel : COL.cyan, who: o.id }); });
+  if (!FLOW.on) { plate(436, 106, 266, 328, COL.yel); small(pick.name, 569, 130, 25, COL.yel, 'center'); const n = smallWrap(pick.desc, 569, 160, 20, 242, '#fff', 'center', 6); drawChanges(changesOf(pick), 569, 176 + n * 18.4, 246, 18, 7); }
+  UI.foot(436, 446, 266, 46, 'PIVOT', () => onPivotResolved(pick.id), { on: true, px: 28, color: COL.yel, key: ' |Enter' }); UI.foot(48, 446, 368, 46, crisis ? 'DEFER THE CRISIS' : 'STAY THE COURSE', () => onPivotResolved(null), { px: 23, color: COL.mute, key: 'Escape|p' });
+  const step = (by) => () => choose((st.pivotPick + by + PIVOT_OPTIONS.length) % PIVOT_OPTIONS.length); UI.hot('ArrowLeft', step(-1)); UI.hot('ArrowRight', step(1)); UI.hot('ArrowUp', step(-2)); UI.hot('ArrowDown', step(2));
 }

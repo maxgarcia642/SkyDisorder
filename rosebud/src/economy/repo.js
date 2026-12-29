@@ -42,10 +42,11 @@ FILE_INPUT.addEventListener('change', evt => {
 
 function drawRepo() {
   page('REPO DISCOVERY', COL.pink, `${st.uploadedRepos.length} folders shown`);
-  smallWrap('Show the game a folder of thine own code. Its languages turn into sponsors, rivals and people at the job fair.', W / 2, 80, 21, 620, '#fff', 'center', 2); UI.button(W / 2 - 120, 122, 240, 44, 'CHOOSE A FOLDER', () => { playClick(); FILE_INPUT.click(); }, { on: true, px: 26, color: COL.gold, key: ' |Enter' });
-  small('Nothing is uploaded. Only names and sizes are read, on this computer.', W / 2, 184, 18, COL.mute, 'center');
+  UI.text('Show the game a folder of thine own code. Its languages turn into sponsors, rivals and people at the job fair.', W / 2, 80, 21, 620, '#fff', 'center', 2); UI.foot(W / 2 - 120, 122, 240, 44, 'CHOOSE A FOLDER', () => { playClick(); FILE_INPUT.click(); }, { on: true, px: 26, color: COL.gold, key: ' |Enter' });
+  UI.line('Nothing is uploaded. Only names and sizes are read, on this computer.', W / 2, 184, 18, COL.mute, 'center');
   st.uploadedRepos.slice(-4).reverse().forEach((repo, i) => {
-    const y = 206 + i * 70; rect(34, y, 682, 62, 'rgba(255,255,255,.05)', 8, 'rgba(255,255,255,.2)', 1.5); small(repo.name.slice(0, 40), 50, y + 20, 23, COL.yel); small(`${commas(repoFiles(repo))} files, about ${commas(repo.totalLines)} lines`, 50, y + 43, 18, COL.pale); small(Object.keys(repo.langs || {}).slice(0, 5).join(', '), 700, y + 31, 19, COL.grn, 'right');
+    const size = `${commas(repoFiles(repo))} files, about ${commas(repo.totalLines)} lines`, langs = Object.keys(repo.langs || {}).slice(0, 5).join(', '); if (FLOW.on) { UI.take(4); UI.line(repo.name, 0, 0, 23, COL.yel); UI.line(size, 0, 0, 19, COL.pale); UI.line(langs, 0, 0, 19, COL.grn); return; }
+    const y = 206 + i * 70; rect(34, y, 682, 62, 'rgba(255,255,255,.05)', 8, 'rgba(255,255,255,.2)', 1.5); small(repo.name.slice(0, 40), 50, y + 20, 23, COL.yel); small(size, 50, y + 43, 18, COL.pale); small(langs, 700, y + 31, 19, COL.grn, 'right');
   });
-  if (!st.uploadedRepos.length) small('No folders yet.', W / 2, 330, 24, COL.mute, 'center'); backButton();
+  if (!st.uploadedRepos.length) UI.line('No folders yet.', W / 2, 330, 24, COL.mute, 'center'); backButton();
 }

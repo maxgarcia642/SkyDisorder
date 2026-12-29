@@ -9,14 +9,15 @@ const KPI_BRICKS = [
 
 function buildBreakout(ctx) {
   return openCabinet(ctx, { id: 'breakout', most: 38, par: (s) => 10 + s * 2, how: 'Break the paperwork. Left and right, the mouse or a finger. An APPEAL is a second ball, a WAIVER a wider paddle.' }, (g) => {
-    const COLS = 6, ROWS = 4, BW = 50, BH = 17, LOW = 194, COLORS = ['#f59e0b', '#ef7d32', '#d9536f', '#8b6cf0'], names = [...KPI_BRICKS].sort(() => Math.random() - 0.5);
+    const COLS = 6, ROWS = 4, BW = 50, BH = 17, LOW = 194, COLORS = ['#f59e0b', '#ef7d32', '#d9536f', '#8b6cf0'], STRONG = ['#f59e0b', '#ef7d32', '#ff8fa5', '#b9a5ff'], names = [...KPI_BRICKS].sort(() => Math.random() - 0.5);
     let bricks = [], balls = [], paddle = 155, wide = 0, broken = 0, serve = 0.4;
-    const wall = () => { const gifts = [Math.floor(rand(0, 12)), 12 + Math.floor(rand(0, 12))]; bricks = Array.from({ length: COLS * ROWS }, (_, i) => ({ x: 5 + (i % COLS) * BW, y: 27 + Math.floor(i / COLS) * BH, color: COLORS[Math.floor(i / COLS)], gift: i === gifts[0] ? 'APPEAL' : i === gifts[1] ? 'WAIVER' : '', name: names[i % names.length] })); };
-    const half = () => (wide > 0 ? 42 : 28), launch = (x, a = rand(0.5, 0.85) * (Math.random() < 0.5 ? 1 : -1)) => balls.push({ x, y: LOW - 8, a, vx: Math.sin(a), vy: -Math.cos(a) });
-    const speed = () => Math.min(275, (178 + broken * 3) * g.pace);
+    const wall = () => { const gifts = [Math.floor(rand(0, 12)), 12 + Math.floor(rand(0, 12))]; bricks = Array.from({ length: COLS * ROWS }, (_, i) => ({ x: 5 + (i % COLS) * BW, y: 27 + Math.floor(i / COLS) * BH, row: Math.floor(i / COLS), gift: i === gifts[0] ? 'APPEAL' : i === gifts[1] ? 'WAIVER' : '', name: names[i % names.length] })); };
+    const tint = (brick) => (st.settings.contrast ? STRONG : COLORS)[brick.row];
+    const half = () => (wide > 0 ? g.pick(50, 42, 32) : g.pick(36, 28, 20)), launch = (x, a = rand(0.5, 0.85) * (Math.random() < 0.5 ? 1 : -1)) => balls.push({ x, y: LOW - 8, a, vx: Math.sin(a), vy: -Math.cos(a) });
+    const speed = () => Math.min(g.pick(240, 275, 310), (178 + broken * 3) * g.pace);
     const smash = (b, brick) => {
       const fromSide = b.px < brick.x || b.px > brick.x + BW; if (fromSide) b.vx = -b.vx; else b.vy = -b.vy;
-      bricks.splice(bricks.indexOf(brick), 1); broken++; g.add(5, brick.x + BW / 2, brick.y + 6); g.spark(brick.x + BW / 2, brick.y + BH / 2, brick.color, 9); g.sound('hit');
+      bricks.splice(bricks.indexOf(brick), 1); broken++; g.add(5, brick.x + BW / 2, brick.y + 6); g.spark(brick.x + BW / 2, brick.y + BH / 2, tint(brick), 9); g.sound('hit');
       if (brick.gift === 'APPEAL') { launch(paddle); g.word('SECOND BALL', 155, 130, COL.yel); g.sound('good'); } if (brick.gift === 'WAIVER') { wide = 12; g.word('WIDER PADDLE', 155, 130, COL.yel); g.sound('good'); }
       if (!bricks.length) { g.add(10); wall(); g.word('MORE PAPERWORK', 155, 120, COL.yel); }
     };
@@ -38,7 +39,7 @@ function buildBreakout(ctx) {
       },
       draw() {
         rect(0, 0, CAB.W, CAB.H, '#1c130b');
-        for (const b of bricks) { rect(b.x + 1, b.y + 1, BW - 2, BH - 2, b.gift ? '#f7e06a' : b.color, 3); small(b.gift || b.name, b.x + BW / 2, b.y + BH / 2 + 0.5, Math.min(14, 46 / ((b.gift || b.name).length * readWide)), '#1c130b', 'center'); }
+        for (const b of bricks) { rect(b.x + 1, b.y + 1, BW - 2, BH - 2, b.gift ? '#f7e06a' : tint(b), 3); small(b.gift || b.name, b.x + BW / 2, b.y + BH / 2 + 0.5, Math.min(14, 46 / ((b.gift || b.name).length * readWide)), '#1c130b', 'center'); }
         rect(paddle - half(), LOW, half() * 2, 7, wide > 0 ? '#f7e06a' : '#ffe29a', 3.5); X.fillStyle = '#fff'; for (const b of balls) { X.beginPath(); X.arc(b.x, b.y, 4, 0, 7); X.fill(); }
         if (!balls.length) { X.beginPath(); X.arc(paddle, LOW - 5, 4, 0, 7); X.fill(); }
       },
