@@ -69,5 +69,6 @@ function drawMenu() {
   plate(570, 158, 166, 198 + more, unread ? COL.gold : COL.line, 'rgba(28,18,10,.88)'); small("ARCHITECT'S DESK", 582, 174, 20, COL.gold); smallWrap(says, 582, 198, px, 146, '#e6dfd2', 'left', 99); small(unread ? `${unread} new: open` : 'open the ledger', 653, 340 + more, 18, unread ? COL.gold : COL.mute, 'center');
   UI.area(570, 158, 166, 198 + more, () => { st.menuIndex = items.findIndex(item => item.action === 'footnotes'); menuAction('footnotes'); });
 
-  const best = st.leaderboard[0]; small(`${st.worldsUnlocked.length} of ${WORLDS.length} worlds seen   ${best ? `best score ${commas(best.score)}` : 'no score yet'}   lifetime wealth ${dollars(st.wealth)}`, W / 2, 474, 20, COL.pale, 'center'); smallWrap(st.storyLog[0] || 'No fresh scandal yet.', W / 2, 500, 18, 680, COL.mute, 'center', 2); small('arrows and ENTER, or click', W / 2, 544, 17, '#7d7396', 'center');
+  plate(14, 450, 722, 96);                                                          // behind the menu stands the sky of the world the run is in, and some of them are light
+  const best = st.leaderboard[0]; small(`${st.worldsUnlocked.length} of ${WORLDS.length} worlds seen   ${best ? `best score ${commas(best.score)}` : 'no score yet'}   lifetime wealth ${dollars(st.wealth)}`, W / 2, 466, 20, COL.pale, 'center'); smallWrap(st.storyLog[0] || 'No fresh scandal yet.', W / 2, 491, 18, 680, COL.mute, 'center', 2); small('arrows and ENTER, or click', W / 2, 533, 17, COL.mute, 'center');
 }

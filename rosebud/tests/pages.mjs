@@ -116,15 +116,15 @@ export function faults(log) {
 const light = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); }, ratio = (a, b) => { const x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 /**
  * Every text that stands out less than `least` to 1 from what is painted right under it (the ratio the web's rules for accessibility use), or from its rim if it has one. A text over a picture needs a rim.
- * sure: only what is too faint for certain. What a picture looks like is not known here, so the better of a black and a white one counts, as it is seen through the glass that lies over it.
+ * glass: there it may also be the glass between the two that makes the text stand out. What the picture looks like is not known here, and another world has another one: so the worst that could be counts, from black to white.
  */
-export function faint(log, least, sure = false) {
+export function faint(log, least, glass = false) {
   const weak = new Set(), text = new Set(reads(log)), mix = (under, p, a) => under.map((v, k) => v + (p[k] - v) * a);
   log.forEach((e, i) => {
     if (!text.has(e)) return; const x = e.x + e.w / 2, y = e.y + e.h / 2; if ((e.clip && !on(e.clip, x, y)) || log.slice(i + 1).some(f => covers(f) && solid(f) > 0.6 && holds(f, e, 2))) return; let under = [[0, 0, 0]], picture = false;
     for (const f of log.slice(0, i)) { if (!covers(f) || !on(f, x, y) || (f.clip && !on(f.clip, x, y))) continue; const p = f.kind === 'fill' && parts(f.color); if (!p) { picture = true; under = [[0, 0, 0], [255, 255, 255]]; continue; } const a = p[3] * f.alpha; if (a > 0.985) picture = false; under = under.map(u => mix(u, p, a)); }
-    const p = parts(e.color), line = log[i - 1], edge = line?.kind === 'outline' && line.text === e.text && line.x === e.x && line.y === e.y && parts(line.color), rim = edge && edge[3] * line.alpha > 0.85, from = (u) => ratio(mix(u, p, p[3] * e.alpha), u);
-    const got = !p ? 1 : rim ? ratio(p, edge) : sure ? Math.max(...under.map(from)) : picture ? 1 : from(under[0]); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
+    const p = parts(e.color), line = log[i - 1], edge = line?.kind === 'outline' && line.text === e.text && line.x === e.x && line.y === e.y && parts(line.color), rim = edge && edge[3] * line.alpha > 0.85, ink = (u) => mix(u, p, p[3] * e.alpha), worst = () => (new Set(under.map(u => light(ink(u)) > light(u))).size > 1 ? 1 : Math.min(...under.map(u => ratio(ink(u), u))));      // lighter than the one and darker than the other: some picture in between is just as light as the text
+    const got = !p ? 1 : rim ? ratio(p, edge) : picture && !glass ? 1 : worst(); if (got < least) weak.add(`${short(e)} stands out only ${got.toFixed(1)} : 1${picture && !rim ? ' (it lies on a picture without a rim)' : ''}`);
   });
   return [...weak];
 }
@@ -162,7 +162,7 @@ function walk() {
 }
 /** This one runs inside the game too: the buttons under the line that is up. Whoever taps the line to put it away would press them. (The box of a line begins 14 above it: that is where it slides in from.) */
 export function hidden() { const { x, y, w, h } = BAND.box; return UI.list.filter(b => b.w > 0 && b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > Math.max(0, y + 14)).map(b => `the button "${b.key || b.who || ''}" at ${[b.x, b.y, b.w, b.h].map(Math.round).join(' ')} lies under the line`); }
-/** What is wrong with a picture at the usual size and in the usual colours. Those are nobody's choice for better reading, so 3 to 1 is enough there; and a single letter is a sign: the key of a field, or the face of somebody who has none. */
+/** What is wrong with a picture in the usual colours, at either size. Those are nobody's choice for better reading, so 3 to 1 is enough there; and a single letter is a sign: the key of a field, or the face of somebody who has none. */
 const usually = (log) => [...faults(log), ...faint(log, 3, true).filter(what => !/^"."/u.test(what))];
 /** Over a ball in the air a line is short on purpose, at every size: the rest of it stands under WHAT WAS SAID. */
 const meant = (name, what) => name === 'golf, flight' && what.endsWith('is shortened');
@@ -173,7 +173,7 @@ export function inspect(stage) {
     try {
       const px = [99, 99], weak = [], bad = [], whole = new Map(); let least = 99; openPage(stage, name);
       for (const large of [false, true]) tour(stage, { large, contrast: true }, (log) => { const all = reads(log); found.texts += all.length; least = Math.min(least, all.length); for (const e of all) px[+large] = Math.min(px[+large], e.px); weak.push(...faint(log, 7).map(what => `${what}, at ${large ? 150 : 100} %`)); });
-      tour(stage, { large: true }, (log, at) => { bad.push(...faults(log)); for (const e of reads(log)) if (e.clip) { const key = `"${e.text}" at ${Math.round(e.x)} ${Math.round(e.y + at)}`; whole.set(key, whole.get(key) || holds({ ...e.clip, x: e.x, w: e.w }, e)); } });
+      tour(stage, { large: true }, (log, at) => { bad.push(...usually(log)); for (const e of reads(log)) if (e.clip) { const key = `"${e.text}" at ${Math.round(e.x)} ${Math.round(e.y + at)}`; whole.set(key, whole.get(key) || holds({ ...e.clip, x: e.x, w: e.w }, e)); } });
       for (const [key, seen] of whole) if (!seen && name !== 'credits') bad.push(`${key} is never seen whole`);                              // the credits roll by themselves
       if (least < 2) bad.push(`shows only ${least} texts`);
       tell('laid', name, bad.filter(what => !meant(name, what)));
@@ -184,7 +184,14 @@ export function inspect(stage) {
   }
   return found;
 }
-const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []), told = (log) => reads(log).map(e => e.text).filter(text => text !== 'UP' && text !== 'DOWN').join(' ') + ' ';          // UP and DOWN stand under a page that scrolls, and belong to nothing on it
+const wordsOf = (text) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []);
+/** What is written on a picture, in its order. A line may be nothing but "+15"; UP and DOWN stand under a page that scrolls, and belong to nothing on it. */
+const told = (log) => { const text = new Set(reads(log)); return log.filter(e => (text.has(e) || (e.kind === 'text' && /^[+−]\d+$/.test(e.text))) && e.text !== 'UP' && e.text !== 'DOWN').map(e => e.text).join(' ') + ' '; };
+/** The sentences of a thing that begin on a page with their first four words and do not go on to their end. A sentence counts up to a place that is filled in later, such as {X}. */
+export function unfinished(written, thing) {
+  const plain = (text) => ` ${(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(' ')} `, page = plain(written), all = (v) => (typeof v === 'string' ? [v.split('{')[0]] : v && typeof v === 'object' ? Object.values(v).flatMap(all) : []);
+  return all(thing).filter(text => { const own = plain(text); return page.includes(own.split(' ').slice(0, 5).join(' ') + ' ') && !page.includes(own); });
+}
 /** Every single thing of the LISTS on its page, at the usual size and with LARGE TEXT and HIGH CONTRAST. → what is wrong (usual: at the usual size and in the usual colours; wrong: with both settings) and what is too faint with them, as "list: what", and how many things there were */
 export function recite(stage) {
   const usual = [], wrong = [], weak = []; let count = 0;
@@ -193,10 +200,10 @@ export function recite(stage) {
     try {
       openPage(stage, page); const n = stage.run(`(${list}).length`); count += n;
       for (let i = 0; i < n; i++) {
-        const text = ['', '']; const own = wordsOf(stage.run(`{ const i = ${i}, it = (${list})[i]; ${put} JSON.stringify(it) || ''; }`));
+        const text = ['', ''], it = stage.run(`{ const i = ${i}, it = (${list})[i]; ${put} JSON.stringify(it) || 'null'; }`), own = wordsOf(it);
         tour(stage, {}, (log) => { text[0] += told(log); for (const what of usually(log)) plain.add(what); });
         tour(stage, { large: true, contrast: true }, (log) => { text[1] += told(log); for (const what of faults(log)) bad.add(what); for (const what of faint(log, 7)) pale.add(what); });
-        text.forEach((t, k) => met[k].add(t)); const [here, large] = text.map(wordsOf), lost = [...own].filter(word => large.has(word) && !here.has(word)); if (lost.length && !/ and \d+ more /.test(text[0])) plain.add(`of number ${i + 1} the words "${lost.slice(0, 6).join(' ')}" are missing, and with LARGE TEXT they are there`);
+        text.forEach((t, k) => { met[k].add(t); for (const s of unfinished(t, JSON.parse(it))) [plain, bad][k].add(`of number ${i + 1} the sentence "${s.slice(0, 50)}…" does not go on to its end`); }); const [here, large] = text.map(wordsOf), lost = [...own].filter(word => large.has(word) && !here.has(word)); if (lost.length && !/ and \d+ more /.test(text[0])) plain.add(`of number ${i + 1} the words "${lost.slice(0, 6).join(' ')}" are missing, and with LARGE TEXT they are there`);
       }
       [plain, bad].forEach((all, k) => { if (met[k].size < n) all.add(`only ${met[k].size} of ${n} come onto the page`); });
     } catch (err) { bad.add(err.message); }

@@ -70,10 +70,10 @@ function drawShotGame(mini, title, below) {
   const big = large(), { x, y, w, h, k } = miniWindow(), wide = w * k; Golf.backdrop(); rect(0, 0, W, H, 'rgba(8,4,20,.62)'); if (!big) txt(title, W / 2, 22, 14, COL.yel); drawMiniWindow(miniDisplayLabel(mini, 'GAME'), mini);
   const share = mini.left / mini.seconds, score = perfToScalar(mini.getPerformance()) / 100, passed = score >= 0.5, track = 'rgba(255,255,255,.15)';          // the number the game is judged by, not the rounded one: 49.5 has not passed
   const line = (x, y, wide, high, part, color) => { rect(x, y, wide, high, track, 4); if (part > 0.01) rect(x, y, wide * part, high, color, 4); }, left = share > 0.4 ? COL.cyan : share > 0.2 ? COL.ora : COL.red, got = passed ? COL.grn : COL.gold;
-  if (big) { small('time', 26, 16, 24, COL.mute); line(72, 10, 250, 12, share, left); small(passed ? 'passed' : 'score', 402, 16, 24, passed ? COL.grn : COL.mute, 'right'); line(410, 10, 313, 12, score, got); rect(565, 6, 3, 20, '#fff'); return; }
-  line(x, y - 38, wide, 8, share, left); small('time', x - 8, y - 34, 16, COL.mute, 'right');
-  line(x, y - 25, wide, 8, score, got); rect(x + wide / 2 - 1, y - 28, 2, 14, '#fff'); small('score', x - 8, y - 21, 16, COL.mute, 'right'); small(passed ? 'passed' : 'the line passes', x + wide + 8, y - 21, 16, passed ? COL.grn : COL.mute);
-  if (mini.announcer) smallWrap(mini.announcer, W / 2, y + h * k + 46, 19, 620, COL.gold, 'center', 2); small(below, W / 2, 530, 18, COL.mute, 'center');
+  if (big) { small('time', 26, 16, 24, COL.pale); line(72, 10, 250, 12, share, left); small(passed ? 'passed' : 'score', 402, 16, 24, passed ? COL.grn : COL.pale, 'right'); line(410, 10, 313, 12, score, got); rect(565, 6, 3, 20, '#fff'); return; }
+  line(x, y - 38, wide, 8, share, left); small('time', x - 8, y - 34, 16, COL.pale, 'right');
+  line(x, y - 25, wide, 8, score, got); rect(x + wide / 2 - 1, y - 28, 2, 14, '#fff'); small('score', x - 8, y - 21, 16, COL.pale, 'right'); small(passed ? 'passed' : 'the line passes', x + wide + 8, y - 21, 16, passed ? COL.grn : COL.pale);
+  if (mini.announcer) smallWrap(mini.announcer, W / 2, y + h * k + 46, 19, 620, COL.gold, 'center', 2); small(below, W / 2, 530, 18, COL.pale, 'center');
 }
 /** The buttons under the window; run gets how high they are. */
 function underMini(run) { if (large()) UI.grow(W / 2, 482, W / 2, 510, () => run(30)); else run(34); }

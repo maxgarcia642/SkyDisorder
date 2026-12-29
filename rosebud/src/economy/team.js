@@ -132,7 +132,7 @@ function drawBench() {
   for (let i = 0; i < TEAM_MOST; i++) {
     const id = st.roster[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + i * 172, 56, 165, 178), mid = x + (w - 1) / 2;
     rect(x, y, w, 178, id ? 'rgba(74,222,128,.07)' : 'rgba(255,255,255,.03)', 8, !id ? COL.line : i ? COL.grn : COL.yel, 1.5);
-    if (!id) { small('nobody', mid, y + 89, 19, '#7d7396', 'center'); continue; }
+    if (!id) { small('nobody', mid, y + 89, 19, COL.mute, 'center'); continue; }
     small(who.name, mid, y + 14, 19, i ? '#fff' : COL.yel, 'center'); drawFaceOf(id, x + 8, y + 26, 52);
     small(who.role, x + 68, y + 36, 17, COL.cyan); small(`skill ${who.base}`, x + 68, y + 54, 17, COL.pale); small(dollars(who.hireCost), x + 68, y + 71, 15, COL.mute); bars(st.teamStats[id], x + 9, y + 91, w - 19);
     if (i) UI.button(x + 8, y + 119, w - 16, 25, 'SWING FIRST', () => letSwing(i), { px: 19, color: COL.yel, who: id }); else small('SWINGS NEXT', mid, y + 132, 21, COL.yel, 'center');
@@ -142,7 +142,7 @@ function drawBench() {
   for (let i = 0; i < BENCH_MOST; i++) {
     const id = st.bench[i], who = id && ARCHETYPE_STATS[id], { x, y, w } = UI.at(34 + (i % 3) * 229, 256 + Math.floor(i / 3) * 94, 222, 88);
     rect(x, y, w, 88, id ? 'rgba(255,152,0,.07)' : 'rgba(255,255,255,.03)', 8, id ? COL.ora : COL.line, 1.5);
-    if (!id) { small('empty', x + 111, y + 44, 18, '#7d7396', 'center'); continue; }
+    if (!id) { small('empty', x + 111, y + 44, 18, COL.mute, 'center'); continue; }
     drawFaceOf(id, x + 8, y + 7, 46); small(who.name, x + 62, y + 14, 18, '#fff'); bars(st.teamStats[id], x + 62, y + 32, 150);
     UI.button(x + 8, y + 58, 100, 24, 'ACTIVATE', () => moveBenchToRoster(i), { px: 18, color: COL.grn, off: st.roster.length >= TEAM_MOST, who: id }); UI.button(x + 114, y + 58, 100, 24, 'LET GO', () => fireBenchCharacter(i), { px: 18, color: COL.red, who: id });
   }
