@@ -4,9 +4,9 @@
 
 The pass for the accessibility settings (next section) also found twelve places where text was cut off,
 covered or too dark without any of those settings. They were older than that pass, so its report listed them
-as known limits. All twelve are fixed, and the checks of that pass look at the usual size and the usual
-colours now as well. No joke was shortened for it: a text got more room, another line, or smaller letters,
-none of them below 16.
+as known limits. The review of this pass led to one more. All thirteen are fixed, and the checks of that pass
+look at the usual size and the usual colours now as well. No joke was shortened for it: a text got more room,
+another line, or smaller letters, none of them below 16.
 
 ### What changed
 
@@ -30,13 +30,18 @@ none of them below 16.
   LARGE TEXT and with HOLD TO SWING already. Both stand in the middle, so after 88 of 92 shots that ended
   short of the green a number such as "193 YD" lay on "FAIRWAY" or on the line under it. It comes back 0.4 to
   0.6 seconds after the ball may be hit again.
+- **Text on a background picture.** Another world has another picture, and some are light. In world 2 the hint
+  at the foot of the menu stood out only 1.4 to 1 and the news 2.5 to 1; the empty places on the BENCH had 2.7
+  to 1, and "time" beside a mini-game just under 3 to 1. The foot of the menu has a plate now, the other words
+  have a lighter colour of the game.
 - **Messages on a page** stand in a strip along the upper edge, in one line or two, and the title makes way
   for it. They used to lie over the title on 39 of 47 pages, and on 8 also over buttons, which were pressed by
   whoever only wanted to put the message away. So that the strip stays low, a long message has smaller letters
   there: 129 of 607 have 16 to 18 instead of 20. On the course and with LARGE TEXT messages look as they did.
 - **For whoever adds a page.** `UI.fit` (`ui/kit.js`) puts a text of unknown length into a place of a given
   width and height. The upper 32 units of a page belong to a message while one is up: no button there, and
-  what the page shows begins at 54.
+  what the page shows begins at 54. A text on a background picture needs a rim, or glass behind it that is dark
+  enough for any picture: the check counts the worst there could be, from black to white.
 
 ### Measured
 
@@ -44,10 +49,11 @@ none of them below 16.
 |---|---|
 | `node verify-stub.mjs` | ALL CHECKS PASSED (46, one of them new), 5 runs out of 5 |
 | `node tests/golf.mjs` | ALL 13 GOLF CHECKS PASSED |
-| The new check on the game before this pass | fails: 9 of the 89 states have a fault, 39 of the 47 on which a message can be up, and 13 of the 33 lists. Now none has |
-| The twelve faults put back one at a time, and seven halves of their repairs | all 19 are caught |
+| The new check on the game before this pass | fails: 28 of the 89 states have a fault, 39 of the 47 on which a message can be up, and 15 of the 33 lists. Now none has |
+| The thirteen faults put back one at a time, and twelve parts of their repairs | all 25 are caught |
 | 1,653 lines, letters, pitches, jokes, names and clocks of which a page shows one at a time (new: up to eleven feuds at once, and every message), each at the usual settings and with LARGE TEXT and HIGH CONTRAST | none cut off, covered, wider than its box or on another text. At the usual settings none below 3 to 1, with HIGH CONTRAST none below 7 to 1 |
-| The 89 states against the version before | at the usual size 70 are drawn exactly the same, with LARGE TEXT 85, with LARGE TEXT and HIGH CONTRAST 86. The others are the places above |
+| The 89 states against the version before | at the usual size 51 are drawn exactly the same, with LARGE TEXT 71, with LARGE TEXT and HIGH CONTRAST 72. The others are the places above: 19 of them are mini-games, with four labels in another colour |
+| Contrast on the real pictures, measured in Chromium around the letters of 110,202 texts: each of the 89 states on every background it can have, with LARGE TEXT down to the end of the page | every text has at least 3.2 to 1, except for the digits of tic-tac-toe (below). In three texts one spot as wide as a letter has less, 2.0 at the lowest |
 | Every PERFORMANCE REVIEW there can be, 36,000 of them | nothing is left out: 35,741 in letters of the old size, 139 one size smaller, 120 two sizes smaller |
 | Chromium | every place above looked at before and after, also with LARGE TEXT and HIGH CONTRAST, and a message on 32 more pages |
 | The one-file build in Chromium | starts, pages opened, a shot played, nothing in the console |
@@ -65,6 +71,7 @@ none of them below 16.
 - A single letter or digit may stand out less than 3 to 1: the small numbers on the whiteboard of tic-tac-toe
   (1.6), and two of the initials that stand for a face at the JOB FAIR (2.9 and 2.3).
 - The checks work out where every letter stands, but do not see the picture. That was looked at in Chromium.
+  They notice a sentence that ends too early without a sign only if it has five words or more.
 
 ## ACCESSIBILITY SETTINGS (2026-12-25, measured again 2026-12-28)
 
