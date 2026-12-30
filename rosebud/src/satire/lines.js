@@ -89,6 +89,15 @@ const QUIPS = {
 
 // HUMOR-SHARPEN — announcer stingers for missed shots. Punch up: the target is
 // always the machine, the money, and the narrative — never the player's worth.
+/** The ball did what it was asked to. */
+const SHAPED_LINES = [
+  'The ball bent for thee. The org chart never did.',
+  'Thou called it, and it happened. Legal would like a word.',
+  'It curved like the growth forecast, but it came back.',
+  'Shaped on purpose. The Committee had it down as weather.',
+  'A ball that listens. HR asks what thou pay it.',
+  'Bent to thy will. The roadmap is next.',
+];
 const MISS_STINGERS = [
   'The Committee has classified that swing as "directional learnings."',
   'Sir Reginald marked thee down from CONVICTION to VIBES.',

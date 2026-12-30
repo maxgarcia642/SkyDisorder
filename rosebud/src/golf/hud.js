@@ -37,7 +37,7 @@ const GolfHud = (() => {
     const [px, py] = at(hole.pin.x, hole.pin.y), p = round.where(), [bx, by] = at(p.x, p.y);
     if (round.phase === 'ready' || round.phase === 'power' || round.phase === 'timing') {
       const to = round.plan.land || round.plan.end, [lx, ly] = at(to.x, to.y); X.setLineDash([4, 3]); X.strokeStyle = '#fff36b'; X.lineWidth = 1.6; X.beginPath(); X.moveTo(bx, by);
-      if (near) for (let i = 0; i < round.plan.path.length; i += 24) X.lineTo(...at(round.plan.path[i], round.plan.path[i + 1])); X.lineTo(lx, ly); X.stroke(); X.setLineDash([]); X.beginPath(); X.arc(lx, ly, near ? 3 : 4.5, 0, 7); X.stroke();
+      const { path } = round.plan, till = near ? Infinity : round.bend ? Math.hypot(to.x - p.x, to.y - p.y) : 0; for (let i = 0; i < path.length && Math.hypot(path[i] - p.x, path[i + 1] - p.y) < till; i += 24) X.lineTo(...at(path[i], path[i + 1])); X.lineTo(lx, ly); X.stroke(); X.setLineDash([]); X.beginPath(); X.arc(lx, ly, near ? 3 : 4.5, 0, 7); X.stroke();
     }
     const spot = (a, b, r, color) => { X.fillStyle = '#160c26'; X.beginPath(); X.arc(a, b, r + 1.3, 0, 7); X.fill(); X.fillStyle = color; X.beginPath(); X.arc(a, b, r, 0, 7); X.fill(); };
     const n = rival && rival.spots ? Math.min(round.shots.length, rival.spots.length) : 0; if (n && rival.spots[n - 1].lie !== 'cup') spot(...at(rival.spots[n - 1].to.x, rival.spots[n - 1].to.y), 2.6, '#ff4b55'); spot(bx, by, 3.2, '#fff');
@@ -67,7 +67,7 @@ const GolfHud = (() => {
   }
   function clubs(self) {
     const { round: r, hole } = self, ready = r.phase === 'ready' && !self.look, c = r.club, lie = (GolfFlight.LIES[r.ball.lie] || GolfFlight.LIES.rough)(c); plate(8, 490, 134, 62);
-    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c) * lie * r.mods.far)} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
+    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c, 12, r.loft, r.bend * GolfRound.BEND, lie * r.mods.far))} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
     const green = GolfRound.onGreen(hole, r.ball) && c.putter; UI.button(12, 496, 24, 50, '<', () => self.club(-1), { off: !ready || (green ? r.rangeNo === 0 : r.clubNo === 0), px: 24 }); UI.button(114, 496, 24, 50, '>', () => self.club(1), { off: !ready || (green ? r.rangeNo === GolfFlight.PUTTS.length - 1 : r.clubNo === GolfFlight.CLUBS.length - 1), px: 24 });
   }
   const M = { x: 162, w: 426, y: 512, h: 20 }, at = (p) => M.x + (p - METER.late) / (METER.top - METER.late) * M.w;
@@ -79,6 +79,32 @@ const GolfHud = (() => {
     for (const [p, t] of [[0.5, '50'], [1, '100%']]) if (!(plan && plan.short && p === 1)) small(t, at(p), M.y + M.h + 11, 15, DIM, 'center'); small(r.mods.hold ? (large() ? 'HOLD' : 'HOLD TO SWING') : r.mods.steady ? (large() ? 'STEADY' : 'STEADY SWING') : 'HIT HERE', at(0) - (r.mods.steady ? 16 : 24), M.y + M.h + 11, 15, r.mods.steady ? DIM : '#7be0a0');
     if (live || (phase === 'flight' && self.since < 1.6)) { const x = at(live ? r.pos : r.pos); rect(x - 2, M.y - 8, 4, M.h + 16, '#fff', 2, '#160c26', 1); }
   }
+  /** An arrow made of strokes, for signs that the letters do not have. */
+  function arrow(x, y, dx, dy, s, color) { const l = Math.hypot(dx, dy), a = dx / l * s, b = dy / l * s; X.strokeStyle = color; X.lineWidth = 2.4; X.lineCap = X.lineJoin = 'round'; X.beginPath(); X.moveTo(x - a, y - b); X.lineTo(x + a, y + b); X.moveTo(x + a - (a - b) * 0.8, y + b - (b + a) * 0.8); X.lineTo(x + a, y + b); X.lineTo(x + a - (a + b) * 0.8, y + b - (b - a) * 0.8); X.stroke(); }
+  /**
+   * How the ball is asked to fly: left and right a draw or a fade, up and down its height. With LARGE TEXT its name and four arrows. It goes for one shot.
+   * Not on the green, not while the ball flies, and not on the first hole of all, where there is enough to learn. While the meter runs it only shows what was called.
+   * On a phone held sideways its buttons are about 25 px, a little over the 24 that WCAG 2.2 asks for.
+   */
+  function pad(self) {
+    const r = self.round, { bend, loft } = r.shape, ready = r.phase === 'ready', name = GolfRound.called(r.shape), grey = '#6b6478', v = UI.view; self.guard = null; if (r.putting || self.look || !(ready || r.phase === 'power' || r.phase === 'timing') || !st.totalHolesCleared) return;
+    self.guard = v ? { x: 8 * v.k + v.dx, y: 214 * v.k + v.dy, w: 122 * v.k, h: 45 * v.k } : { x: 8, y: 214, w: 122, h: 166 };      // a tap between its buttons, or on one that is off, is not a tap on the course behind it
+    if (large()) {
+      plate(8, 214, 122, 45); small(name, 69, 224, 18, bend || loft ? COL.cyan : '#fff', 'center');
+      [[-1, 0], [1, 0], [0, 1], [0, -1]].forEach(([dx, up], i) => { const x = 12 + i * 29.3, off = !ready || Math.abs(bend + dx) > 1 || Math.abs(loft + up) > 1; UI.button(x, 233, 26, 24, '', () => self.form(bend + dx, loft + up), { off }); arrow(x + 13, 245, dx, -up, 5, off ? grey : inkOf(COL.yel)); }); return;
+    }
+    plate(8, 214, 122, 166); small('SHOT', 16, 228, 16, DIM); small(name, 123, 228, 20, bend || loft ? COL.cyan : '#fff', 'right');
+    for (const up of [1, 0, -1]) for (const dx of [-1, 0, 1]) {
+      const x = 51 + dx * 39, y = 281 - up * 41, on = dx === bend && up === loft, off = !ready && !on, ink = on ? '#140a24' : off ? grey : inkOf(COL.yel); UI.button(x, y, 36, 38, up && dx ? '' : up ? (up > 0 ? 'HIGH' : 'LOW') : dx ? (dx < 0 ? 'DRAW' : 'FADE') : '', () => self.form(dx, up), { on, off, px: 18 });
+      if (up && dx) arrow(x + 18, y + 19, dx, -up, 5.5, ink); else if (!up && !dx) { X.fillStyle = ink; X.beginPath(); X.arc(x + 18, y + 19, 4.5, 0, 7); X.fill(); }
+    }
+    small(bend ? (bend < 0 ? 'BENDS LEFT' : 'BENDS RIGHT') : loft > 0 ? 'STOPS SOON' : loft < 0 ? 'UNDER THE WIND' : self.touch ? 'TAP TO BEND IT' : 'KEYS Q E R F', 69, 371, 16, PALE, 'center');
+  }
+  /** While it flies: how far it is by now, and how high. */
+  function flying(self) {
+    const r = self.round, f = r.fly; if (r.phase !== 'flight' || !f || f.club.putter) return; const p = r.where(), up = Math.max(0, p.z - self.hole.heightAt(p.x, p.y)) / 0.3048;
+    small(`${yards(Math.hypot(p.x - f.from.x, p.y - f.from.y))} YD${up >= 3 ? `   ${Math.round(up)} FT HIGH` : ''}`, 375, 444, 24, '#fff', 'center', true);
+  }
   /** How the ball was hit, for a moment. */
   function verdict(self) {
     const v = self.verdict; if (!v || v.t >= 1.6) return; const [text, color] = { perfect: ['PERFECT', COL.gold], good: ['GOOD', COL.grn], early: ['EARLY: IT HOOKS LEFT', COL.ora], late: ['LATE: IT SLICES RIGHT', COL.ora], off: ['OFF LINE', COL.ora] }[v.word]; X.globalAlpha = clamp((1.6 - v.t) * 3, 0, 1); small(text, 375, 474 - v.t * 5, 27, color, 'center', true); X.globalAlpha = 1;
@@ -86,10 +112,10 @@ const GolfHud = (() => {
   /** What the one button says. HELD: the same with HOLD TO SWING. */
   const DO = { ready: 'SWING', power: 'STOP', timing: 'HIT', flight: 'FASTER', rest: 'GO ON', over: '' }, HELD = { ready: 'HOLD', power: 'LET GO' };
   function controls(self) {
-    const r = self.round, ready = r.phase === 'ready'; part(8, 490, 8, 459, () => clubs(self)); part(150, 490, 217, 459, () => meter(self)); part(375, 474, 375, 366, () => verdict(self));
+    const r = self.round, ready = r.phase === 'ready'; part(8, 490, 8, 459, () => clubs(self)); part(150, 490, 217, 459, () => meter(self)); part(375, 474, 375, 366, () => verdict(self)); part(375, 444, 375, 320, () => flying(self));
     part(608, 490, 541, 459, () => UI.button(608, 490, 134, 62, self.look ? 'BACK' : (r.mods.hold && HELD[r.phase]) || DO[r.phase] || 'SWING', () => self.press(), { on: ready || r.phase === 'power' || r.phase === 'timing', color: r.phase === 'timing' ? '#4ade80' : COL.yel, px: 30, hint: self.touch ? '' : 'SPACE', pulse: ready && !st.totalHolesCleared && !r.strokes }));
     if (ready && !self.look) { part(150, 454, 217, 408, () => UI.button(150, 454, 46, 30, '<', () => self.turn(-1), { px: 22 })); part(600, 454, 533, 408, () => UI.button(554, 454, 46, 30, '>', () => self.turn(1), { px: 22 })); }
-    part(8, 440, 8, 386, () => golfer()); part(742, 440, 742, 386, () => rivalPlate(self));
+    part(8, 440, 8, 386, () => golfer()); part(742, 440, 742, 386, () => rivalPlate(self)); part(8, 214, 8, 315, () => pad(self));
   }
   function golfer() {
     const id = st.roster[0], who = ARCHETYPE_STATS[id], team = st.teamStats[id]; if (!who || !team) return; plate(8, 440, 134, 46); face(faceOf(id), 12, 444, 38, who.accent); small(who.name.split(' ')[1] || who.name, 56, 455, 18, '#fff'); bar(56, 466, 78, team.stamina / 100, health(team.stamina), 5); bar(56, 475, 78, team.morale / 100, COL.cyan, 5);
@@ -100,21 +126,24 @@ const GolfHud = (() => {
   function corner(self) {
     const items = [['VIEW', 'V', () => self.fly()], ['FIRM', 'C', () => { self.panel = 'firm'; playClick(); }], ['LEDGER', 'L', () => { st.ledgerOverlayOpen = true; playClick(); }], ['II', '', () => pauseGame()]]; let x = W - 8; for (let i = items.length - 1; i >= 0; i--) { const [label, key, act] = items[i], w = label.length * 9 + 14; x -= w; UI.button(x, 48, w, 22, label, act, { px: 18, key: key.toLowerCase(), color: DIM }); x -= 4; }
   }
+  /** After the first hole: which shape gets past what stands in the way, and once a word about the pad. */
+  const shapeHint = (r) => (r.phase !== 'ready' || r.putting ? '' : r.tip ? `In the way! A ${GolfRound.called(r.tip).toLowerCase()}${r.tip.bend ? '' : ' shot'} gets past it` : r.plan && r.plan.tree && !r.ways ? 'In the way! Aim beside it' : st.totalHolesCleared === 1 && !r.strokes && !r.bend && !r.loft ? 'New: the pad on the left bends the ball' : '');
   /** The first hole explains itself: three short lines, each when it is needed. */
   function hint(self) {
-    const r = self.round, { hold } = r.mods; if (st.totalHolesCleared || self.look || self.held) return ''; const key = self.touch ? 'Tap' : 'SPACE';
+    const r = self.round, { hold } = r.mods; if (self.look || self.held) return ''; if (st.totalHolesCleared) return shapeHint(r); const key = self.touch ? 'Tap' : 'SPACE';
     if (hold && r.phase === 'ready' && !r.strokes) return self.touch ? 'Press HOLD and keep it down' : 'Press SPACE and keep it down'; if (hold && r.phase === 'power' && r.strokes < 2) return 'Let go at the yellow mark';
     if (r.phase === 'ready' && !r.strokes) return self.touch ? 'Tap SWING to begin' : 'SPACE starts the swing'; if (r.phase === 'power' && r.strokes < 2) return `${key} again at the yellow mark`; if (r.phase === 'timing' && r.strokes < 2) return `${key} once more in the green zone`;
     if (r.phase === 'ready' && r.putting) return 'Turn until the dots run into the hole'; if (r.phase === 'ready') return self.touch ? 'Drag to aim. The wind moves the ball' : 'Left and right aim. The wind moves the ball'; return '';
   }
   /** With LARGE TEXT words stand in the middle, between the weather and the map, in as many lines as they need: a plate under the strip, or a word and a line under it. */
   const MIDDLE = { x: 396, wide: 258 };
-  function note(text, px, color, edge) { const lines = smallLines(text, px, MIDDLE.wide - 14), step = px * 0.92; UI.grow(0, 0, MIDDLE.x, 114, () => { plate(-MIDDLE.wide / 2, 0, MIDDLE.wide, lines.length * step + 12, edge); lines.forEach((t, i) => small(t, 0, 6 + (i + 0.5) * step, px, color, 'center')); }); }
+  function note(text, px, color, edge) { const lines = smallLines(text, px, MIDDLE.wide - 14), step = px * 0.92, high = lines.length * step + 12; UI.grow(0, 0, MIDDLE.x, 114, () => { plate(-MIDDLE.wide / 2, 0, MIDDLE.wide, high, edge); lines.forEach((t, i) => small(t, 0, 6 + (i + 0.5) * step, px, color, 'center')); }); return 114 + high * LARGE.k; }
   function shout(text, px, color, sub, low) { let y = px / 2; for (const t of wrapLines(text, Math.floor(MIDDLE.wide / px))) { txt(t, 0, y, px, color); y += px + 5; } if (sub) smallLines(sub, low, MIDDLE.wide).forEach((t, i) => small(t, 0, y + 8 + i * low * 0.92, low, '#fff', 'center', true)); }
   /** With LARGE TEXT there is room for one thing at a time in the middle: what has just happened goes first, and a hint waits until that is gone (free). */
   function words(self) {
-    const big = large(), free = !(self.toast || self.word), h = hint(self); if (h) { if (big) { if (free) note(h, 22, COL.yel, COL.yel); } else { const w = h.length * 9 + 36; plate(W / 2 - w / 2 - 6, 78, w, 28, COL.yel); small(h, W / 2 - 6, 92, 22, COL.yel, 'center'); } }
-    const cost = !h && self.round.phase === 'ready' && !self.look ? feudText(computeCrisisDebuff()) : '', edge = 'rgba(255,90,80,.6)'; if (cost) { if (big) { if (free) note('A feud costs thee: see FIRM', 20, '#ff9a94', edge); } else { const n = Math.min(2, wrapLines(cost, Math.floor(376 / (17 * readWide))).length); plate(134, 50, 392, 8 + n * 16, edge); smallWrap(cost, 330, 62, 17, 376, '#ff9a94', 'center', 2); } }
+    const big = large(), free = !(self.toast || self.word), h = hint(self); self.noted = 0;      // noted: how far down it reaches, for what else stands in the picture
+    if (h) { if (big) { if (free) self.noted = note(h, 22, COL.yel, COL.yel); } else { const w = h.length * 9 + 36; self.noted = 106; plate(W / 2 - w / 2 - 6, 78, w, 28, COL.yel); small(h, W / 2 - 6, 92, 22, COL.yel, 'center'); } }
+    const cost = !h && self.round.phase === 'ready' && !self.look ? feudText(computeCrisisDebuff()) : '', edge = 'rgba(255,90,80,.6)'; if (cost) { if (big) { if (free) self.noted = note('A feud costs thee: see FIRM', 20, '#ff9a94', edge); } else { const n = Math.min(2, wrapLines(cost, Math.floor(376 / (17 * readWide))).length); self.noted = 58 + n * 16; plate(134, 50, 392, 8 + n * 16, edge); smallWrap(cost, 330, 62, 17, 376, '#ff9a94', 'center', 2); } }
     const low = BAND.down ? Math.max(0, BAND.down - (big ? 116 : 138)) : 0; X.save(); X.translate(0, low);                  // a long message pushes the words down
     const t = self.toast; if (t && !self.word) { const k = Math.min(1, t.t * 8, (t.life - t.t) * 5), px = t.text.length > 22 ? 13 : 17; X.save(); X.globalAlpha = clamp(k, 0, 1); if (big) UI.grow(0, 0, MIDDLE.x, 126, () => shout(t.text, px, t.color, t.sub, 23)); else { txt(t.text, W / 2 - 6, 158 - (1 - k) * 8, px, t.color); if (t.sub) small(t.sub, W / 2 - 6, 184, 23, '#fff', 'center', true); } X.restore(); }
     const w = self.word; if (w) { const k = Math.min(1, w.t * 5), pop = 1 + Math.pow(1 - k, 2) * 1.6; X.save(); X.globalAlpha = clamp(Math.min(k, (2.4 - w.t) * 4), 0, 1); if (big) { X.translate(MIDDLE.x, 150); X.scale(pop * LARGE.k, pop * LARGE.k); shout(w.text, 24, w.color, w.sub, 26); } else { X.translate(W / 2, 176); X.scale(pop, pop); txt(w.text, 0, 0, w.text.length > 11 ? 24 : 32, w.color); if (w.sub) small(w.sub, 0, 36, 26, '#fff', 'center', true); } X.restore(); } X.restore();

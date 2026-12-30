@@ -139,8 +139,9 @@ const Golf = (() => {
       case 'mulligan': consumeOwnedPowerup('mulligan'); play('sweet'); say('MULLIGAN MEMO', 'That swing never happened', COL.gold, 2.2); break;
       case 'rest': {
         const putt = d.club === 'putter', left = d.left, green = d.lie === 'green'; if (d.lie === 'sand') { st.sandHits = (st.sandHits || 0) + 1; missed('sand'); }
-        const name = d.lie === 'sand' ? style.sand : LIE_NAMES[d.lie] || 'ROUGH', color = d.lie === 'fairway' || green ? COL.grn : d.lie === 'sand' ? COL.ora : COL.yel;
-        if (putt) say(`${feet(left)} LEFT`, '', COL.white, 1.2); else say(name, `${yards(d.total)}   ${green ? feet(left) + ' to the hole' : yards(left) + ' to go'}`, color);
+        const { bend, loft } = d, meant = !putt && (bend || loft) && (green || d.lie === 'fairway'), close = green && !putt && left < 1.6, mighty = d.club === 'driver' && d.lie === 'fairway' && d.total > GolfFlight.fullDistance(GolfFlight.CLUBS[0]);
+        const name = close ? 'NEXT TO THE FLAG' : meant ? `${bend ? 'A ' : ''}${GolfRound.called(d)}, AS CALLED` : mighty ? 'A MIGHTY DRIVE' : d.lie === 'sand' ? style.sand : LIE_NAMES[d.lie] || 'ROUGH', color = close || meant || mighty ? COL.gold : d.lie === 'fairway' || green ? COL.grn : d.lie === 'sand' ? COL.ora : COL.yel;
+        if (meant && Math.random() < 0.35) sayLine(pickRandom(SHAPED_LINES), COL.gold); if (putt) say(`${feet(left)} LEFT`, '', COL.white, 1.2); else say(name, `${yards(d.total)}   ${green ? feet(left) + ' to the hole' : yards(left) + ' to go'}`, color);
         if (green && !putt && left < 3) play('claps', { volume: 0.5 }); break;
       }
       case 'holed!': finale(d); break;
@@ -282,7 +283,7 @@ const Golf = (() => {
 
   function field() {
     const { view, hole, round, stage } = self, { pin } = hole, lining = round.phase === 'ready' || round.phase === 'power' || round.phase === 'timing';
-    if (stage === 'play' && lining && !self.look) line(round);
+    if (stage === 'play' && lining && !self.look) { if (round.putting) downhill(round); line(round); }
     otherBall(); const p = round.where(), ball = !(round.over && !round.over.pickedUp) && !(round.phase === 'flight' && round.fly.shot.holed && round.fly.i >= round.fly.frames);
     if (round.phase === 'flight') trail(round.fly);
     const f = view.project(pin.x, pin.y, pin.z, Q), farther = f && ball && view.project(p.x, p.y, p.z, P) && P.d > f.d; if (farther) drawBall(p, '#fff');
@@ -291,17 +292,37 @@ const Golf = (() => {
   }
   const tiltOf = (at) => clamp((cam.z - ground(cam.x, cam.y)) / Math.max(1, at.d), 0.08, 1);
 
-  /** The dotted line: where a clean hit goes in still air, and the ring where it comes down. */
+  /** What runs downhill on the green between the ball and the hole, and around it: an arrow every step, where it is and which way it falls. Worked out once for every putt. */
+  const FALLS = [[0.017, '255,255,255'], [0.03, '255,190,90'], [9, '255,96,64']]; let falls = { list: [] };
+  function fallsOf(hole, ball) {
+    const { pin } = hole, far = Math.hypot(pin.x - ball.x, pin.y - ball.y), r = clamp(far * 0.7 + 2.4, 4, 15), step = clamp(r / 5.5, 0.9, 2.3), cx = (pin.x + ball.x) / 2, cy = (pin.y + ball.y) / 2, n = Math.ceil(r / step / 0.9), s = {}, list = [];
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = cx + (i + (j & 1) / 2) * step, y = cy + j * step * 0.9; if (Math.hypot(x - cx, y - cy) > r || hole.surfaceAt(x, y) !== 'green') continue; hole.slopeAt(x, y, s); const steep = Math.hypot(s.x, s.y); if (steep < 0.006) continue;
+      list.push({ x, y, dx: -s.x / steep, dy: -s.y / steep, steep, color: FALLS.find(f => steep < f[0])[1], at: Math.abs(i * 0.37 + j * 0.61) % 1 });
+    }
+    return { hole, x: ball.x, y: ball.y, step, list };
+  }
+  /** The slope of the green, seen where the ball will roll: arrows run downhill, faster and redder where it is steeper. With CALM MOTION they stand still. */
+  function downhill({ ball }) {
+    const { hole, view } = self; if (falls.hole !== hole || falls.x !== ball.x || falls.y !== ball.y) falls = fallsOf(hole, ball); const calm = st.settings.calm; X.lineCap = X.lineJoin = 'round';
+    for (const f of falls.list) {
+      const { dx, dy, steep } = f, u = calm ? 0.5 : (self.clock * (0.25 + steep * 14) + f.at) % 1, by = (u - 0.5) * falls.step * 0.7, long = clamp(steep * 13, 0.16, 0.4) * falls.step, barb = long * 0.62, x = f.x + dx * (by + long), y = f.y + dy * (by + long), tx = x - dx * long * 2, ty = y - dy * long * 2, h = ground(x, y) + 0.02;
+      if (!view.project(tx, ty, ground(tx, ty) + 0.02, P)) continue; const ax = P.x, ay = P.y; if (!view.project(x - dx * barb - dy * barb * 0.7, y - dy * barb + dx * barb * 0.7, h, P)) continue; const lx = P.x, ly = P.y; if (!view.project(x - dx * barb + dy * barb * 0.7, y - dy * barb - dx * barb * 0.7, h, P)) continue; const rx = P.x, ry = P.y; if (!view.project(x, y, h, P)) continue;
+      const k = calm ? 0.9 : Math.sin(u * Math.PI) * 0.95, w = clamp(P.k * 0.02, 1.3, 3.2); X.beginPath(); X.moveTo(ax, ay); X.lineTo(P.x, P.y); X.moveTo(lx, ly); X.lineTo(P.x, P.y); X.lineTo(rx, ry); X.strokeStyle = `rgba(10,6,24,${(k * 0.5).toFixed(2)})`; X.lineWidth = w + 2; X.stroke(); X.strokeStyle = `rgba(${f.color},${k.toFixed(2)})`; X.lineWidth = w; X.stroke();
+    }
+  }
+  /** The dotted line: where a clean hit goes in still air, and the ring where it comes down. What stands in the way has a red ring. */
   function line(r) {
-    const { path, land, end } = r.plan, { view } = self, gap = r.putting ? Math.max(0.35, r.toPin / 26) : Math.max(5, r.toPin / 30), shift = self.clock * 1.4 % 1 * gap; let last = 0, sum = 0, x = path[0], y = path[1];
+    const { path, land, end, tree } = r.plan, { view } = self, gap = r.putting ? Math.max(0.35, r.toPin / 26) : Math.max(5, r.toPin / 30), shift = self.clock * 1.4 % 1 * gap; let last = 0, sum = 0, x = path[0], y = path[1];
     for (let i = 4; i < path.length; i += 4) {
       sum += Math.hypot(path[i] - x, path[i + 1] - y); x = path[i]; y = path[i + 1]; if (sum - shift < last + gap || sum < gap * 0.6) continue; last += gap; const h = ground(x, y) + 0.04;
       if (!view.project(x, y, h, P) || view.hidden(x, y, h + 0.15)) continue; const s = clamp(P.k * (r.putting ? 0.035 : 0.16), 1.3, 4.5), roll = path[i + 3];
       X.fillStyle = 'rgba(10,6,24,.55)'; X.beginPath(); X.ellipse(P.x, P.y + 1, s + 1.2, (s + 1.2) * 0.7, 0, 0, 7); X.fill(); X.fillStyle = roll && !r.putting ? '#9fe8ff' : '#fff36b'; X.beginPath(); X.ellipse(P.x, P.y, s, s * 0.7, 0, 0, 7); X.fill();
     }
     if (land && view.project(land.x, land.y, ground(land.x, land.y), P)) { const w = Math.max(7, P.k * 3), h = Math.max(2.5, w * tiltOf(P)); X.lineWidth = 4; X.strokeStyle = 'rgba(10,6,24,.5)'; X.beginPath(); X.ellipse(P.x, P.y, w, h, 0, 0, 7); X.stroke(); X.lineWidth = 2; X.strokeStyle = '#fff36b'; X.stroke(); }
+    if (tree && view.project(tree.x, tree.y, tree.z, P)) { const s = clamp(P.k * 0.9, 9, 20); X.lineCap = 'round'; for (const [w, color] of [[6, 'rgba(10,6,24,.6)'], [3, '#ff4b55']]) { X.lineWidth = w; X.strokeStyle = color; X.beginPath(); X.arc(P.x, P.y, s, 0, 7); X.moveTo(P.x - s * 0.7, P.y - s * 0.7); X.lineTo(P.x + s * 0.7, P.y + s * 0.7); X.stroke(); } }
     if (r.putting || wordsUp() || !view.project(end.x, end.y, ground(end.x, end.y), P)) return;
-    const at = large() ? Math.max(P.y + 20, st.totalHolesCleared ? 0 : 206) : P.y - 12; small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // in large letters under the ring, for over it stand the hints of the first hole
+    const low = self.noted || 0, at = large() ? Math.max(P.y + 20, low && low + 14) : P.y - 24 < low ? Math.max(P.y + 14, low + 12) : P.y - 12; small(yards(Math.hypot(end.x - r.ball.x, end.y - r.ball.y)), P.x + 14, at, sized(18), '#fff36b', 'left', true);      // over the ring, and in large letters under it, but never behind a hint
   }
   function otherBall() {
     const { rival, round, view } = self; if (!rival || !rival.spots) return; const n = Math.min(round.shots.length, rival.spots.length); if (!n || self.look) return; const s = rival.spots[n - 1]; if (s.lie === 'cup') return;
@@ -323,7 +344,7 @@ const Golf = (() => {
   /** The point of the downswing that looks like this point of the backswing. */
   const downFrom = (k) => (k > 0.72 ? (1 - k) / 0.28 * 0.3 : k > 0.3 ? 0.3 + (0.72 - k) / 0.42 * 0.32 : 0.62 + (0.3 - k) / 0.3 * 0.38);
   function man(r) {
-    if (r.phase === 'rest' || r.phase === 'over') return; const { view } = self, f = r.phase === 'flight' ? r.fly : null, b = f ? f.from : r.ball, aim = f ? f.spec.aim : r.aim, putt = f ? !!f.club.putter : r.putting, off = putt ? 0.8 : 0.9;
+    if (r.phase === 'rest' || r.phase === 'over') return; const { view } = self, f = r.phase === 'flight' ? r.fly : null, b = f ? f.from : r.ball, aim = f ? f.spec.aim : r.spec(1).aim, putt = f ? !!f.club.putter : r.putting, off = putt ? 0.8 : 0.9;
     const x = b.x - Math.cos(aim) * off - Math.sin(aim) * 0.1, y = b.y + Math.sin(aim) * off - Math.cos(aim) * 0.1; if (!view.project(x, y, ground(b.x, b.y), P) || P.k > 330) return; let line = putt ? 'putt' : 'swing', k = 0, bob = 0;
     if (r.phase === 'ready') { bob = 0.5 + 0.5 * Math.sin(self.clock * 2.4); k = putt ? 0.04 * bob : 0.02 * bob; }
     else if (r.phase === 'power') k = clamp(r.pos / METER.top, 0, 1);
@@ -353,6 +374,8 @@ const Golf = (() => {
     if (r.pos < Math.min(0.15, r.plan.power / 2) || !r.press()) { r.cancel(); say('HOLD IT LONGER', 'Let go at the yellow mark', COL.white, 1.6); }
   }
   self.club = (by) => { const r = self.round; if (self.stage === 'play' && !self.look && r.change(by)) { play('tick'); return true; } return false; };
+  /** Ask for a shape: a draw or a fade, low or high (GolfRound's form). Not on the first hole of all, where the pad is not there either. */
+  self.form = (bend, loft) => { const r = self.round; if (self.stage === 'play' && st.totalHolesCleared && !self.look && r.form(bend, loft)) { play('tick', { rate: 1.1 + loft * 0.25 }); return true; } return false; };
   /** Start turning (−1 left, +1 right); 0 stops. */
   self.turn = (dir) => { if (dir && self.stage === 'play' && self.round.phase === 'ready' && !turning) { self.round.turn(dir * (self.round.putting ? 0.25 : 0.5)); turned = 0; } turning = dir; };
   function steer(dt) {
@@ -364,7 +387,7 @@ const Golf = (() => {
   self.down = (mx, my, touch = false, by = 'pointer') => {
     self.touch = touch; const r = self.round;
     if (self.stage === 'play' && !self.held && r && (r.phase === 'power' || r.phase === 'timing')) { if (!holding) self.press(); return; }           // in the middle of a swing every spot is the button, unless it is held: then only letting go counts
-    if (UI.click(mx, my)) { keepUp(by); return; } if (self.held || self.stage !== 'play' || !r) return;
+    if (UI.click(mx, my)) { keepUp(by); return; } const g = self.guard; if (g && !self.panel && mx >= g.x && mx <= g.x + g.w && my >= g.y && my <= g.y + g.h) return; if (self.held || self.stage !== 'play' || !r) return;
     if (self.look || r.phase === 'flight' || r.phase === 'rest') self.press(); else if (r.phase === 'ready' && my > 44 && my < 486) grab = { x: mx, from: mx, y: my, at: self.clock, far: 0 };
   };
   self.drag = (mx, my) => {
@@ -384,6 +407,7 @@ const Golf = (() => {
       const side = k === 'ArrowLeft' || k === 'a' ? 'left' : k === 'ArrowRight' || k === 'd' ? 'right' : '';
       if (side) { if (!repeat && !keys[side]) { keys[side] = true; self.round.turn((side === 'left' ? -1 : 1) * (r.putting ? 0.25 : 0.5)); turned = 0; } return true; }
       if (k === 'ArrowUp' || k === 'w') { self.club(-1); return true; } if (k === 'ArrowDown' || k === 's') { self.club(1); return true; }
+      if (k === 'q' || k === 'e') { if (!repeat) self.form(r.shape.bend + (k === 'e' ? 1 : -1), r.shape.loft); return true; } if (k === 'r' || k === 'f') { if (!repeat) self.form(r.shape.bend, r.shape.loft + (k === 'r' ? 1 : -1)); return true; }
       if (k >= '1' && k <= '8' && k.length === 1) { if (!GolfRound.onGreen(self.hole, r.ball)) self.club(+k - 1 - r.clubNo); return true; }
     }
     if (repeat) return k === ' ' || k === 'Enter'; if (playing && (k === ' ' || k === 'Enter')) { self.press(); keepUp(k); return true; } return UI.key(k);

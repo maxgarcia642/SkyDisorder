@@ -14,8 +14,12 @@ performance reviews, pitches, official letters, ceremonial spoons, the pivot tab
 **How it plays.**
 - Three presses hit a ball: start the swing, stop at the yellow mark for power, stop in
   the green zone for a clean strike. Late slices, early hooks.
+- Ask the ball for a shape: a draw or a fade, high or low, or both at once. The pad on the
+  left does it, or Q and E for the bend and R and F for the height. The dots, the map and
+  the mark on the meter follow. It comes after the first hole and goes for one shot.
 - Eight clubs, wind, lies, slopes, sand, water, out of bounds, and greens that break.
-  The dotted line shows where the ball goes; on the green it shows the break.
+  The dotted line shows where the ball goes; on the green it shows the break, and arrows
+  on the grass run downhill.
 - One rival a world plays the same hole. Win holes, keep thy equity.
 - Twelve arcade cabinets (Pong, Breakout, Tetris, 2048 and others) as warm-ups, reviews
   in mid-air, training and an arcade of their own. All are short and can be skipped, one
@@ -44,8 +48,8 @@ see colours differently.
 **Check it.**
 
 ```bash
-node rosebud/verify-stub.mjs     # 46 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, the text on every page with and without the accessibility settings
-node rosebud/tests/golf.mjs      # 13 checks: clubs, all 34 holes, putting, penalties, steady swing, skill
+node rosebud/verify-stub.mjs     # 47 checks: boots, a hole from tee to result, six holes in a row, saves, all nine cabinet engines, keyboard, messages, the text on every page with and without the accessibility settings
+node rosebud/tests/golf.mjs      # 18 checks: clubs, all 34 holes, shots with a shape, putting, penalties, steady swing, skill
 node rosebud/tools/one-file.mjs  # writes rosebud/dist: index.html, one joined main.js, the pictures (zip it for itch.io)
 ```
 
