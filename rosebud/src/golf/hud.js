@@ -67,7 +67,7 @@ const GolfHud = (() => {
   }
   function clubs(self) {
     const { round: r, hole } = self, ready = r.phase === 'ready' && !self.look, c = r.club, lie = (GolfFlight.LIES[r.ball.lie] || GolfFlight.LIES.rough)(c); plate(8, 490, 134, 62);
-    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c, 12, r.loft) * lie * r.mods.far)} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
+    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c, 12, r.loft, r.bend * GolfRound.BEND) * lie * r.mods.far)} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
     const green = GolfRound.onGreen(hole, r.ball) && c.putter; UI.button(12, 496, 24, 50, '<', () => self.club(-1), { off: !ready || (green ? r.rangeNo === 0 : r.clubNo === 0), px: 24 }); UI.button(114, 496, 24, 50, '>', () => self.club(1), { off: !ready || (green ? r.rangeNo === GolfFlight.PUTTS.length - 1 : r.clubNo === GolfFlight.CLUBS.length - 1), px: 24 });
   }
   const M = { x: 162, w: 426, y: 512, h: 20 }, at = (p) => M.x + (p - METER.late) / (METER.top - METER.late) * M.w;
@@ -83,21 +83,22 @@ const GolfHud = (() => {
   function arrow(x, y, dx, dy, s, color) { const l = Math.hypot(dx, dy), a = dx / l * s, b = dy / l * s; X.strokeStyle = color; X.lineWidth = 2.4; X.lineCap = X.lineJoin = 'round'; X.beginPath(); X.moveTo(x - a, y - b); X.lineTo(x + a, y + b); X.moveTo(x + a - (a - b) * 0.8, y + b - (b + a) * 0.8); X.lineTo(x + a, y + b); X.lineTo(x + a - (a + b) * 0.8, y + b - (b - a) * 0.8); X.stroke(); }
   /**
    * How the ball is asked to fly: left and right a draw or a fade, up and down its height. With LARGE TEXT its name and four arrows. It goes for one shot.
-   * Not on the green, not while the ball flies, and not on the first hole of all, where there is enough to learn.
+   * Not on the green, not while the ball flies, and not on the first hole of all, where there is enough to learn. While the meter runs it only shows what was called.
+   * On a phone held sideways its buttons are about 25 px, enough for a thumb.
    */
   function pad(self) {
-    const r = self.round, { bend, loft } = r.shape, ready = r.phase === 'ready', name = GolfRound.called(r.shape), grey = '#6b6478', v = UI.view; self.guard = null; if (r.putting || self.look || !(ready || r.phase === 'power' || r.phase === 'timing') || !(st.totalHolesCleared || bend || loft)) return;
-    self.guard = v ? { x: 8 * v.k + v.dx, y: 214 * v.k + v.dy, w: 122 * v.k, h: 45 * v.k } : { x: 8, y: 214, w: 122, h: 136 };      // a tap between its buttons, or on one that is off, is not a tap on the course behind it
+    const r = self.round, { bend, loft } = r.shape, ready = r.phase === 'ready', name = GolfRound.called(r.shape), grey = '#6b6478', v = UI.view; self.guard = null; if (r.putting || self.look || !(ready || r.phase === 'power' || r.phase === 'timing') || !st.totalHolesCleared) return;
+    self.guard = v ? { x: 8 * v.k + v.dx, y: 214 * v.k + v.dy, w: 122 * v.k, h: 45 * v.k } : { x: 8, y: 214, w: 122, h: 166 };      // a tap between its buttons, or on one that is off, is not a tap on the course behind it
     if (large()) {
       plate(8, 214, 122, 45); small(name, 69, 224, 18, bend || loft ? COL.cyan : '#fff', 'center');
-      [[-1, 0], [1, 0], [0, 1], [0, -1]].forEach(([dx, up], i) => { const x = 12 + i * 29.3, off = !ready || Math.abs(bend + dx) > 1 || Math.abs(loft + up) > 1; UI.button(x, 234, 26, 22, '', () => self.form(bend + dx, loft + up), { off }); arrow(x + 13, 245, dx, -up, 5, off ? grey : inkOf(COL.yel)); }); return;
+      [[-1, 0], [1, 0], [0, 1], [0, -1]].forEach(([dx, up], i) => { const x = 12 + i * 29.3, off = !ready || Math.abs(bend + dx) > 1 || Math.abs(loft + up) > 1; UI.button(x, 233, 26, 24, '', () => self.form(bend + dx, loft + up), { off }); arrow(x + 13, 245, dx, -up, 5, off ? grey : inkOf(COL.yel)); }); return;
     }
-    plate(8, 214, 122, 136); small('SHOT', 16, 228, 16, DIM); small(name, 123, 228, 20, bend || loft ? COL.cyan : '#fff', 'right');
+    plate(8, 214, 122, 166); small('SHOT', 16, 228, 16, DIM); small(name, 123, 228, 20, bend || loft ? COL.cyan : '#fff', 'right');
     for (const up of [1, 0, -1]) for (const dx of [-1, 0, 1]) {
-      const x = 51 + dx * 39, y = 271 - up * 31, on = dx === bend && up === loft, off = !ready && !on, ink = on ? '#140a24' : off ? grey : inkOf(COL.yel); UI.button(x, y, 36, 28, up && dx ? '' : up ? (up > 0 ? 'HIGH' : 'LOW') : dx ? (dx < 0 ? 'DRAW' : 'FADE') : '', () => self.form(dx, up), { on, off, px: 18 });
-      if (up && dx) arrow(x + 18, y + 14, dx, -up, 5.5, ink); else if (!up && !dx) { X.fillStyle = ink; X.beginPath(); X.arc(x + 18, y + 14, 4.5, 0, 7); X.fill(); }
+      const x = 51 + dx * 39, y = 281 - up * 41, on = dx === bend && up === loft, off = !ready && !on, ink = on ? '#140a24' : off ? grey : inkOf(COL.yel); UI.button(x, y, 36, 38, up && dx ? '' : up ? (up > 0 ? 'HIGH' : 'LOW') : dx ? (dx < 0 ? 'DRAW' : 'FADE') : '', () => self.form(dx, up), { on, off, px: 18 });
+      if (up && dx) arrow(x + 18, y + 19, dx, -up, 5.5, ink); else if (!up && !dx) { X.fillStyle = ink; X.beginPath(); X.arc(x + 18, y + 19, 4.5, 0, 7); X.fill(); }
     }
-    small(bend ? (bend < 0 ? 'BENDS LEFT' : 'BENDS RIGHT') : loft > 0 ? 'STOPS SOON' : loft < 0 ? 'UNDER THE WIND' : self.touch ? 'TAP TO BEND IT' : 'KEYS Q E R F', 69, 341, 16, PALE, 'center');
+    small(bend ? (bend < 0 ? 'BENDS LEFT' : 'BENDS RIGHT') : loft > 0 ? 'STOPS SOON' : loft < 0 ? 'UNDER THE WIND' : self.touch ? 'TAP TO BEND IT' : 'KEYS Q E R F', 69, 371, 16, PALE, 'center');
   }
   /** While it flies: how far it is by now, and how high. */
   function flying(self) {

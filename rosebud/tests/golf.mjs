@@ -142,8 +142,16 @@ const with_ = (hole, trees = []) => Object.create(hole, { trees: { value: trees 
 const aside = (r, p) => (p.x - r.ball.x) * Math.cos(r.aim) - (p.y - r.ball.y) * Math.sin(r.aim);
 
 check('a straight shot is the shot it always was: every stroke of three players on all holes ends where it did in v6', () => {
-  let n = 0, x = 0, y = 0; for (const hole of holes) for (const [skill, seed] of [[-0.5, 1], [0.3, 2], [1, 3]]) for (const s of GolfRound.playOut({ hole, seed, skill }).spots) { n++; x += Math.abs(s.to.x); y += s.to.y; }
-  must(n === 391 && Math.abs(x - 14814) < 0.5 && Math.abs(y - 122430.5) < 0.5, `${n} strokes, ${x.toFixed(1)} m aside and ${y.toFixed(1)} m along, not 391, 14814 and 122430.5`); return `${n} strokes`;
+  let n = 0, print = 0; for (const hole of holes) for (const [skill, seed] of [[-0.5, 1], [0.3, 2], [1, 3]]) for (const s of GolfRound.playOut({ hole, seed, skill }).spots) { n++; for (const v of [s.to.x, s.to.y]) print = Math.imul(print ^ Math.round(v * 100), 16777619) >>> 0; }      // where each one ends, to the centimetre and in this order, goes into one number
+  must(n === 391 && print === 270843262, `${n} strokes with the number ${print}, not 391 with 270843262`); return `${n} strokes, each to the centimetre`;
+});
+
+check('the distance on the plate is the distance the ball goes with that shape, for every club', () => {
+  let less = 0; for (const club of CLUBS) if (!club.putter) for (const loft of [-1, 0, 1]) { const says = [-1, 0, 1].map(bend => fullDistance(club, 12, loft, bend * GolfRound.BEND));
+    [-1, 0, 1].forEach((bend, i) => { const goes = GolfFlight.hit({ hole: GolfFlight.FLAT, from: { x: 0, y: 0 }, aim: 0, club, power: 1, curve: bend * GolfRound.BEND, loft, wind: CALM }).run(1 / 120).travelled; must(Math.abs(goes - says[i]) < 0.05, `${club.name}, ${GolfRound.called({ bend, loft })}: the plate says ${says[i].toFixed(1)} m, the ball goes ${goes.toFixed(1)}`); });
+    must(Math.max(says[0], says[2]) - says[1] < 0.25 * YD, `${club.name}: a bent ball goes farther than a straight one`); less = Math.max(less, says[1] - says[0]); }      // a short, high one rolls a tenth of a yard more
+  must(less > 3 * YD, `a bend costs no more than ${(less / YD).toFixed(1)} yd with any club, so the plate leaves it out`);
+  return `a bend costs at most ${(less / YD).toFixed(0)} yd`;
 });
 
 check('a draw starts right and bends left, a fade the other way round, and both end on the line to the target, level with it', () => {

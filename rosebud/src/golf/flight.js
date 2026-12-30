@@ -187,9 +187,9 @@ const GolfFlight = (() => {
     }
     return reach.get(club.id);
   }
-  /** Metres a full shot goes on flat fairway, roll included. loft: −1 low, 0 as always, 1 high. */
-  function fullDistance(club, range = 12, loft = 0) {
-    if (club.putter) return range; if (loft) { const key = club.id + loft, h = HEIGHTS[loft + 1]; if (!reach.has(key)) reach.set(key, new Shot({ from: { x: 0, y: 0 }, aim: 0, speed: club.mph * MPH * h.speed, up: club.up * h.up, spin: club.rpm * RPM * h.spin }).run(1 / 120).travelled); return reach.get(key); }
+  /** Metres a full shot goes on flat fairway, roll included. loft: −1 low, 0 as always, 1 high; curve: −1 … 1, how much it bends. */
+  function fullDistance(club, range = 12, loft = 0, curve = 0) {
+    if (club.putter) return range; if (loft || curve) { const key = [club.id, loft, curve].join(), h = HEIGHTS[loft + 1]; if (!reach.has(key)) reach.set(key, new Shot({ from: { x: 0, y: 0 }, aim: 0, speed: club.mph * MPH * h.speed, up: club.up * h.up, spin: club.rpm * RPM * h.spin, curve }).run(1 / 120).travelled); return reach.get(key); }
     const row = table(club).find(r => Math.abs(r[0] - 1) < 0.001); return row[1];
   }
   function carryOf(club, metres) { const rows = table(club); for (let i = 2; i < rows.length; i++) if (rows[i][1] >= metres) { const a = rows[i - 1], b = rows[i], k = (metres - a[1]) / (b[1] - a[1] || 1); return (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; } return rows[rows.length - 1][2]; }

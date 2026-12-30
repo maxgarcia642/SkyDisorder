@@ -140,7 +140,7 @@ const Golf = (() => {
       case 'rest': {
         const putt = d.club === 'putter', left = d.left, green = d.lie === 'green'; if (d.lie === 'sand') { st.sandHits = (st.sandHits || 0) + 1; missed('sand'); }
         const { bend, loft } = d, meant = !putt && (bend || loft) && (green || d.lie === 'fairway'), close = green && !putt && left < 1.6, mighty = d.club === 'driver' && d.lie === 'fairway' && d.total > GolfFlight.fullDistance(GolfFlight.CLUBS[0]);
-        const name = close ? 'NEXT TO THE FLAG' : meant ? (bend ? `A ${bend < 0 ? 'DRAW' : 'FADE'}, AS CALLED` : `${loft > 0 ? 'HIGH' : 'LOW'}, AS CALLED`) : mighty ? 'A MIGHTY DRIVE' : d.lie === 'sand' ? style.sand : LIE_NAMES[d.lie] || 'ROUGH', color = close || meant || mighty ? COL.gold : d.lie === 'fairway' || green ? COL.grn : d.lie === 'sand' ? COL.ora : COL.yel;
+        const name = close ? 'NEXT TO THE FLAG' : meant ? `${bend ? 'A ' : ''}${GolfRound.called(d)}, AS CALLED` : mighty ? 'A MIGHTY DRIVE' : d.lie === 'sand' ? style.sand : LIE_NAMES[d.lie] || 'ROUGH', color = close || meant || mighty ? COL.gold : d.lie === 'fairway' || green ? COL.grn : d.lie === 'sand' ? COL.ora : COL.yel;
         if (meant && Math.random() < 0.35) sayLine(pickRandom(SHAPED_LINES), COL.gold); if (putt) say(`${feet(left)} LEFT`, '', COL.white, 1.2); else say(name, `${yards(d.total)}   ${green ? feet(left) + ' to the hole' : yards(left) + ' to go'}`, color);
         if (green && !putt && left < 3) play('claps', { volume: 0.5 }); break;
       }
@@ -374,8 +374,8 @@ const Golf = (() => {
     if (r.pos < Math.min(0.15, r.plan.power / 2) || !r.press()) { r.cancel(); say('HOLD IT LONGER', 'Let go at the yellow mark', COL.white, 1.6); }
   }
   self.club = (by) => { const r = self.round; if (self.stage === 'play' && !self.look && r.change(by)) { play('tick'); return true; } return false; };
-  /** Ask for a shape: a draw or a fade, low or high (GolfRound's form). */
-  self.form = (bend, loft) => { const r = self.round; if (self.stage === 'play' && !self.look && r.form(bend, loft)) { play('tick', { rate: 1.1 + loft * 0.25 }); return true; } return false; };
+  /** Ask for a shape: a draw or a fade, low or high (GolfRound's form). Not on the first hole of all, where the pad is not there either. */
+  self.form = (bend, loft) => { const r = self.round; if (self.stage === 'play' && st.totalHolesCleared && !self.look && r.form(bend, loft)) { play('tick', { rate: 1.1 + loft * 0.25 }); return true; } return false; };
   /** Start turning (−1 left, +1 right); 0 stops. */
   self.turn = (dir) => { if (dir && self.stage === 'play' && self.round.phase === 'ready' && !turning) { self.round.turn(dir * (self.round.putting ? 0.25 : 0.5)); turned = 0; } turning = dir; };
   function steer(dt) {
