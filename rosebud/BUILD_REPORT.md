@@ -45,7 +45,8 @@ Scores, saves, holes, rivals and prices are untouched. A run of v6 can be played
 | Something in the way | with one tree put into the line on every hole the caddy found a way past it 95 of 96 times |
 | Working out a shot | straight 3 ms, with a shape 6 ms in the middle and 13 at most, once per change |
 | A picture on the green | about 2 ms more than in v6 (11 instead of 9) without a graphics card; at the tee the same |
-| Twelve deliberate mistakes | all twelve noticed by the checks |
+| The distance on the club's plate | every club in all nine shapes, from fairway, rough and sand, with and without a distance boost: within 5 cm of what the simulated ball does |
+| Fifteen deliberate mistakes | all fifteen noticed by the checks |
 
 ### Known limits
 

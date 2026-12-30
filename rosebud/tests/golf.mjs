@@ -146,10 +146,16 @@ check('a straight shot is the shot it always was: every stroke of three players 
   must(n === 391 && print === 270843262, `${n} strokes with the number ${print}, not 391 with 270843262`); return `${n} strokes, each to the centimetre`;
 });
 
-check('the distance on the plate is the distance the ball goes with that shape, for every club', () => {
-  let less = 0; for (const club of CLUBS) if (!club.putter) for (const loft of [-1, 0, 1]) { const says = [-1, 0, 1].map(bend => fullDistance(club, 12, loft, bend * GolfRound.BEND));
-    [-1, 0, 1].forEach((bend, i) => { const goes = GolfFlight.hit({ hole: GolfFlight.FLAT, from: { x: 0, y: 0 }, aim: 0, club, power: 1, curve: bend * GolfRound.BEND, loft, wind: CALM }).run(1 / 120).travelled; must(Math.abs(goes - says[i]) < 0.05, `${club.name}, ${GolfRound.called({ bend, loft })}: the plate says ${says[i].toFixed(1)} m, the ball goes ${goes.toFixed(1)}`); });
-    must(Math.max(says[0], says[2]) - says[1] < 0.25 * YD, `${club.name}: a bent ball goes farther than a straight one`); less = Math.max(less, says[1] - says[0]); }      // a short, high one rolls a tenth of a yard more
+check('the distance on the plate is the distance the ball goes with that shape, for every club, from every lie and with a boost', () => {
+  const on = (lie) => ({ ...GolfFlight.FLAT, surfaceAt: (x, y) => (x || y ? 'fairway' : lie) });      // only the ball itself lies there, all the rest is fairway
+  let less = 0; for (const club of CLUBS) if (!club.putter) for (const [lie, boost] of [['fairway', 1], ['fairway', 1.06], ['rough', 1], ['sand', 1], ['sand', 1.06]]) for (const loft of [-1, 0, 1]) {
+    const share = GolfFlight.LIES[lie](club) * boost, says = [-1, 0, 1].map(bend => fullDistance(club, 12, loft, bend * GolfRound.BEND, share));
+    [-1, 0, 1].forEach((bend, i) => {
+      const goes = GolfFlight.hit({ hole: on(lie), from: { x: 0, y: 0 }, aim: 0, club, power: 1, curve: bend * GolfRound.BEND, loft, wind: CALM, boost }).run(1 / 120).travelled;
+      must(Math.abs(goes - says[i]) < 0.05, `${club.name}, ${GolfRound.called({ bend, loft })}, from ${lie}, boost ${boost}: the plate says ${says[i].toFixed(1)} m, the ball goes ${goes.toFixed(1)}`);
+    });
+    if (share === 1) { must(Math.max(says[0], says[2]) - says[1] < 0.25 * YD, `${club.name}: a bent ball goes farther than a straight one`); less = Math.max(less, says[1] - says[0]); }      // a short, high one rolls a tenth of a yard more
+  }
   must(less > 3 * YD, `a bend should cost a club more than 3 yd, or this check proves nothing; here it costs ${(less / YD).toFixed(1)} yd at most`);
   return `a bend costs at most ${(less / YD).toFixed(0)} yd`;
 });

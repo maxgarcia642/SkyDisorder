@@ -67,7 +67,7 @@ const GolfHud = (() => {
   }
   function clubs(self) {
     const { round: r, hole } = self, ready = r.phase === 'ready' && !self.look, c = r.club, lie = (GolfFlight.LIES[r.ball.lie] || GolfFlight.LIES.rough)(c); plate(8, 490, 134, 62);
-    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c, 12, r.loft, r.bend * GolfRound.BEND) * lie * r.mods.far)} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
+    small(c.name, 75, 510, c.name.length > 8 ? 17 : 23, '#fff', 'center'); small(c.putter ? `TO ${feet(r.range)} FT` : `${yards(GolfFlight.fullDistance(c, 12, r.loft, r.bend * GolfRound.BEND, lie * r.mods.far))} YD`, 75, 533, 19, c.putter ? COL.cyan : lie < 1 ? COL.ora : COL.cyan, 'center');
     const green = GolfRound.onGreen(hole, r.ball) && c.putter; UI.button(12, 496, 24, 50, '<', () => self.club(-1), { off: !ready || (green ? r.rangeNo === 0 : r.clubNo === 0), px: 24 }); UI.button(114, 496, 24, 50, '>', () => self.club(1), { off: !ready || (green ? r.rangeNo === GolfFlight.PUTTS.length - 1 : r.clubNo === GolfFlight.CLUBS.length - 1), px: 24 });
   }
   const M = { x: 162, w: 426, y: 512, h: 20 }, at = (p) => M.x + (p - METER.late) / (METER.top - METER.late) * M.w;

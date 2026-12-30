@@ -187,10 +187,12 @@ const GolfFlight = (() => {
     }
     return reach.get(club.id);
   }
-  /** Metres a full shot goes on flat fairway, roll included. loft: −1 low, 0 as always, 1 high; curve: −1 … 1, how much it bends. */
-  function fullDistance(club, range = 12, loft = 0, curve = 0) {
-    if (club.putter) return range; if (loft || curve) { const key = [club.id, loft, curve].join(), h = HEIGHTS[loft + 1]; if (!reach.has(key)) reach.set(key, new Shot({ from: { x: 0, y: 0 }, aim: 0, speed: club.mph * MPH * h.speed, up: club.up * h.up, spin: club.rpm * RPM * h.spin, curve }).run(1 / 120).travelled); return reach.get(key); }
-    const row = table(club).find(r => Math.abs(r[0] - 1) < 0.001); return row[1];
+  /** A ball on its way: the speed that sends a straight one this many metres over flat fairway, and then the height that was asked for. rest: what else a Shot needs. */
+  function launch(club, metres, loft, rest) { const f = Math.max(0.12, speedShare(club, metres)), h = HEIGHTS[loft + 1]; return new Shot({ ...rest, speed: club.mph * MPH * f * h.speed, up: club.up * h.up, spin: club.rpm * RPM * f * h.spin }); }
+  /** Metres a full shot goes on flat fairway, roll included. loft: −1 low, 0 as always, 1 high; curve: −1 … 1, how much it bends; share: what the lie and a boost make of the club's full distance. */
+  function fullDistance(club, range = 12, loft = 0, curve = 0, share = 1) {
+    if (club.putter) return range; const full = table(club).find(r => Math.abs(r[0] - 1) < 0.001)[1]; if (!loft && !curve && share === 1) return full;
+    const key = [club.id, loft, curve, share.toFixed(4)].join(); if (!reach.has(key)) reach.set(key, launch(club, full * share, loft, { from: { x: 0, y: 0 }, aim: 0, curve }).run(1 / 120).travelled); return reach.get(key);
   }
   function carryOf(club, metres) { const rows = table(club); for (let i = 2; i < rows.length; i++) if (rows[i][1] >= metres) { const a = rows[i - 1], b = rows[i], k = (metres - a[1]) / (b[1] - a[1] || 1); return (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * k; } return rows[rows.length - 1][2]; }
   /** The share of full speed that sends the ball this far, so that half the meter is half the distance. */
@@ -209,8 +211,7 @@ const GolfFlight = (() => {
       const slow = (lie === 'green' ? SURFACES.green.roll / (hole.stimp || 1) : SURFACES.fairway.roll), metres = Math.max(0.05, power * range * boost);
       return new Shot({ hole, from, aim: dir, speed: Math.sqrt(2 * slow * metres), wind });
     }
-    const metres = fullDistance(club) * clamp(power, 0.02, 1.12) * boost * (LIES[lie] || LIES.rough)(club), f = Math.max(0.12, speedShare(club, metres)), h = HEIGHTS[loft + 1];
-    return new Shot({ hole, from, aim: dir, speed: club.mph * MPH * f * h.speed, up: club.up * h.up, spin: club.rpm * RPM * f * h.spin, curve, wind });
+    return launch(club, fullDistance(club) * clamp(power, 0.02, 1.12) * boost * (LIES[lie] || LIES.rough)(club), loft, { hole, from, aim: dir, curve, wind });
   }
 
   return { CLUBS, PUTTS, SURFACES, LIES, YD, STEP, CUP_RADIUS, Shot, hit, fullDistance, carryOf, speedShare, FLAT };
