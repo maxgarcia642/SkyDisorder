@@ -150,7 +150,7 @@ check('the distance on the plate is the distance the ball goes with that shape, 
   let less = 0; for (const club of CLUBS) if (!club.putter) for (const loft of [-1, 0, 1]) { const says = [-1, 0, 1].map(bend => fullDistance(club, 12, loft, bend * GolfRound.BEND));
     [-1, 0, 1].forEach((bend, i) => { const goes = GolfFlight.hit({ hole: GolfFlight.FLAT, from: { x: 0, y: 0 }, aim: 0, club, power: 1, curve: bend * GolfRound.BEND, loft, wind: CALM }).run(1 / 120).travelled; must(Math.abs(goes - says[i]) < 0.05, `${club.name}, ${GolfRound.called({ bend, loft })}: the plate says ${says[i].toFixed(1)} m, the ball goes ${goes.toFixed(1)}`); });
     must(Math.max(says[0], says[2]) - says[1] < 0.25 * YD, `${club.name}: a bent ball goes farther than a straight one`); less = Math.max(less, says[1] - says[0]); }      // a short, high one rolls a tenth of a yard more
-  must(less > 3 * YD, `a bend costs no more than ${(less / YD).toFixed(1)} yd with any club, so the plate leaves it out`);
+  must(less > 3 * YD, `a bend should cost a club more than 3 yd, or this check proves nothing; here it costs ${(less / YD).toFixed(1)} yd at most`);
   return `a bend costs at most ${(less / YD).toFixed(0)} yd`;
 });
 

@@ -84,7 +84,7 @@ const GolfHud = (() => {
   /**
    * How the ball is asked to fly: left and right a draw or a fade, up and down its height. With LARGE TEXT its name and four arrows. It goes for one shot.
    * Not on the green, not while the ball flies, and not on the first hole of all, where there is enough to learn. While the meter runs it only shows what was called.
-   * On a phone held sideways its buttons are about 25 px, enough for a thumb.
+   * On a phone held sideways its buttons are about 25 px, a little over the 24 that WCAG 2.2 asks for.
    */
   function pad(self) {
     const r = self.round, { bend, loft } = r.shape, ready = r.phase === 'ready', name = GolfRound.called(r.shape), grey = '#6b6478', v = UI.view; self.guard = null; if (r.putting || self.look || !(ready || r.phase === 'power' || r.phase === 'timing') || !st.totalHolesCleared) return;
