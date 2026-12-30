@@ -10,6 +10,13 @@ const GolfRound = (() => {
   /** The meter, in shares of full power: top, where it gives up, the perfect spot; seconds are at normal speed. */
   const METER = { up: 1.28, down: 1.05, top: 1.1, late: -0.13, sweet: 0.012, good: 0.035, worst: 0.09 };
   const OVER_PAR = 4, TAP_IN = 0.5;
+  /**
+   * Shots with a shape. BEND: the side spin of a draw (−, it bends left) and of a fade (+, right). WINDY: what the wind does to a low, a usual and a
+   * high ball, against the usual one. WAYS: what the caddy tries when something stands in the way, as [bend, loft].
+   */
+  const BEND = 0.6, WINDY = [0.55, 1, 1.25], WAYS = [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1], [0, -1]];
+  const called = ({ bend, loft }) => [loft > 0 ? 'HIGH' : loft < 0 ? 'LOW' : '', bend < 0 ? 'DRAW' : bend > 0 ? 'FADE' : ''].filter(Boolean).join(' ') || 'STRAIGHT';
+  const struck = (e) => e.type === 'tree' || e.type === 'clang';
 
   // ── a shot, worked out in one go and then shown ──────────────────────────────────────────
   /** Run a shot to its end. → { path: [x, y, z, rolling, …] at 60 a second, events with a frame each, shot }.  bend: { frame, vx, vy } pushes it on the way */
@@ -26,6 +33,8 @@ const GolfRound = (() => {
   function endOf(spec) { const s = hit(spec).run(1 / 120), dx = s.x - spec.from.x, dy = s.y - spec.from.y, a = spec.aim; return [dx * Math.sin(a) + dy * Math.cos(a), dx * Math.cos(a) - dy * Math.sin(a), s]; }
   /** The same hole with the cup closed: a ball that drops in must not count as one that came up short. */
   const closed = new WeakMap(), shut = (hole) => { if (!closed.has(hole)) closed.set(hole, Object.create(hole, { pin: { value: null } })); return closed.get(hole); };
+  /** The same hole with nothing standing on it: how hard to hit does not depend on what is in the way. */
+  const cleared = new WeakMap(), bare = (hole) => { if (!cleared.has(hole)) cleared.set(hole, Object.create(hole, { trees: { value: [] }, treeRows: { value: null } })); return cleared.get(hole); };
   /** The power that sends this club that many metres along the aim. In still air, if no wind is given. */
   function powerFor(spec, metres, tries = 8) {
     let lo = 0.03, hi = METER.top; if (spec.hole) spec = { ...spec, hole: shut(spec.hole) }; if (endOf({ ...spec, power: hi })[0] <= metres) return hi;
@@ -99,6 +108,9 @@ const GolfRound = (() => {
     get club() { return CLUBS[this.clubNo]; }
     get range() { return PUTTS[this.rangeNo]; }
     get putting() { return this.club.putter; }
+    /** What the called shape does to this shot. A putt has none. */
+    get bend() { return this.putting ? 0 : this.shape.bend; }
+    get loft() { return this.putting ? 0 : this.shape.loft; }
     get toPin() { return Math.hypot(this.hole.pin.x - this.ball.x, this.hole.pin.y - this.ball.y); }
     get most() { return this.par + OVER_PAR; }
     /** How forgiving the timing is for this shot. */
@@ -108,13 +120,37 @@ const GolfRound = (() => {
 
     /** Walk up to the ball: pick a club and a line. */
     address() {
-      const t = target(this.hole, this.ball); this.goal = t; this.clubNo = t.club; this.rangeNo = t.range; this.aim = Math.atan2(t.x - this.ball.x, t.y - this.ball.y); this.phase = 'ready'; this.pos = 0; this.plan = null; this.stale = 0; this.think();
+      const t = target(this.hole, this.ball); this.goal = t; this.clubNo = t.club; this.rangeNo = t.range; this.aim = Math.atan2(t.x - this.ball.x, t.y - this.ball.y); this.phase = 'ready'; this.pos = 0; this.plan = null; this.stale = 0; this.shape = { bend: 0, loft: 0 }; this.lead = 0; this.think();
     }
-    spec(power, more) { return { hole: this.hole, from: this.ball, aim: this.aim, club: this.club, range: this.range, power, boost: this.club.putter ? 1 : this.mods.far, wind: { x: 0, y: 0 }, ...more }; }
+    /** lead: how far beside the target a shot with a bend has to start (radians, + = right), so that it comes back to it. */
+    spec(power, more) { return { hole: this.hole, from: this.ball, aim: this.bend ? this.aim + this.lead : this.aim, club: this.club, range: this.range, power, boost: this.club.putter ? 1 : this.mods.far, wind: { x: 0, y: 0 }, curve: this.bend * BEND, loft: this.loft, ...more }; }
+    /** Where to start a shot with that bend and height, and how hard to hit it, to get level with the target: in still air, and as if nothing stood in the way. */
+    reckon(bend, loft) {
+      const { ball, goal, aim } = this, sin = Math.sin(aim), cos = Math.cos(aim), metres = Math.max(1, (goal.x - ball.x) * sin + (goal.y - ball.y) * cos) + (this.club.putter ? 0.3 : 0), hole = bare(this.hole);
+      const make = (power, lead) => this.spec(power, { hole, aim: aim + lead, curve: bend * BEND, loft }); let lead = -bend * 0.07, power = powerFor(make(0.5, lead), metres * Math.cos(lead));
+      for (let i = 0; bend && i < 4; i++) {
+        const s = endOf(make(power, lead))[2], x = s.x - ball.x, y = s.y - ball.y, side = x * cos - y * sin; if (Math.abs(side) < 0.4) break;
+        lead = clamp(lead - Math.atan2(side, Math.max(5, x * sin + y * cos)), -0.4, 0.4); power = powerFor(make(0.5, lead), metres * Math.cos(lead));
+      }
+      return { lead, power };
+    }
     /** The mark on the meter and the dotted line: a clean hit in still air that gets level with the target. */
     think() {
-      const t = this.goal, dx = t.x - this.ball.x, dy = t.y - this.ball.y, metres = Math.max(1, dx * Math.sin(this.aim) + dy * Math.cos(this.aim)), power = powerFor(this.spec(0.5), metres + (this.club.putter ? 0.3 : 0)), { path, shot } = trace(this.spec(Math.min(power, 1)));
-      this.plan = { power, short: power >= METER.top - 0.001, path, land: this.club.putter ? null : { x: this.ball.x + Math.sin(this.aim) * shot.carry, y: this.ball.y + Math.cos(this.aim) * shot.carry }, end: { x: shot.x, y: shot.y } }; this.stale = 0;
+      const { ball, aim } = this, { lead, power } = this.reckon(this.bend, this.loft); this.lead = lead; const spec = this.spec(power), { path, shot, events } = trace(spec), putt = this.club.putter, down = events.find(e => e.type === 'bounce' || e.type === 'splash');
+      let tree = putt ? null : events.find(struck); if (tree) { const free = endOf({ ...spec, hole: bare(this.hole) })[2]; if (Math.hypot(free.x - shot.x, free.y - shot.y) < 6) tree = null; }       // brushed, but the ball gets there all the same
+      this.plan = { power, short: power >= METER.top - 0.001, path, land: putt ? null : (this.bend || tree) && down ? { x: down.x, y: down.y } : { x: ball.x + Math.sin(aim) * shot.carry, y: ball.y + Math.cos(aim) * shot.carry }, end: { x: shot.x, y: shot.y }, tree: tree ? { x: tree.x, y: tree.y, z: tree.z } : null };
+      this.stale = 0; this.tip = null; this.ways = tree ? WAYS.filter(([bend, loft]) => bend !== this.bend || loft !== this.loft) : null;
+    }
+    /** Something stands in the way: which shape gets past it, and about as far? Tried one a frame, so that nobody waits for it. The answer is in tip. */
+    seek() {
+      const [bend, loft] = this.ways.shift(), { ball, aim } = this, { lead, power } = this.reckon(bend, loft), spec = this.spec(power, { aim: aim + lead, curve: bend * BEND, loft }), s = hit(spec).run(1 / 120), free = endOf(this.spec(this.plan.power, { hole: bare(this.hole) }))[2];
+      const want = Math.hypot(free.x - ball.x, free.y - ball.y), dx = s.x - ball.x, dy = s.y - ball.y, lie = this.hole.surfaceAt(s.x, s.y), side = Math.abs(dx * Math.cos(aim) - dy * Math.sin(aim));
+      if (!s.events.some(struck) && !s.water && lie !== 'ob' && lie !== 'sand' && dx * Math.sin(aim) + dy * Math.cos(aim) > want * 0.86 && side < Math.max(8, want * 0.08)) { this.tip = { bend, loft }; this.ways = null; } else if (!this.ways.length) this.ways = null;
+    }
+    /** Ask the ball for a shape: bend −1 a draw, 1 a fade; loft −1 low, 1 high. It goes for this one shot. */
+    form(bend, loft) {
+      if (this.phase !== 'ready' || this.putting) return false; bend = clamp(Math.round(bend), -1, 1); loft = clamp(Math.round(loft), -1, 1); if (bend === this.shape.bend && loft === this.shape.loft) return false;
+      this.shape = { bend, loft }; this.think(); return true;
     }
     /** Turn by so many degrees (+ = right). */
     turn(degrees) { if (this.phase !== 'ready') return; this.aim += degrees * Math.PI / 180; this.stale ||= this.time + 0.12; }
@@ -129,8 +165,8 @@ const GolfRound = (() => {
     }
     /** How the shot plays: metres to the pin, up or down, wind along and across the aim (m/s, + = helping, + = to the right). */
     advice() {
-      const { ball, hole, wind, aim } = this, rise = hole.heightAt(hole.pin.x, hole.pin.y) - hole.heightAt(ball.x, ball.y), tail = wind.x * Math.sin(aim) + wind.y * Math.cos(aim), cross = wind.x * Math.cos(aim) - wind.y * Math.sin(aim), d = this.toPin;
-      return { metres: d, rise, tail, cross, wind: Math.hypot(wind.x, wind.y), plays: this.putting ? d : d + rise * 0.95 - d * tail * (tail > 0 ? 0.012 : 0.024), aside: this.putting ? 0 : d * cross * 0.0165 };
+      const { ball, hole, wind, aim } = this, blown = WINDY[this.loft + 1], rise = hole.heightAt(hole.pin.x, hole.pin.y) - hole.heightAt(ball.x, ball.y), tail = wind.x * Math.sin(aim) + wind.y * Math.cos(aim), cross = wind.x * Math.cos(aim) - wind.y * Math.sin(aim), d = this.toPin;
+      return { metres: d, rise, tail, cross, wind: Math.hypot(wind.x, wind.y), plays: this.putting ? d : d + rise * 0.95 - d * tail * (tail > 0 ? 0.012 : 0.024) * blown, aside: this.putting ? 0 : d * cross * 0.0165 * blown };
     }
 
     /** The one button. */
@@ -151,9 +187,9 @@ const GolfRound = (() => {
     /** Hit it. power: 0 … 1.1; miss: where the marker was when it was stopped, 0 = perfect. */
     swing(power, miss) {
       const { ball, mods } = this, first = this.shots.length === 0, t = timing(this.club, power, miss, ball.lie, this.wide, this.hole.touchy);
-      const spec = this.spec(power * (first ? 1 + mods.lift : 1), { from: { x: ball.x, y: ball.y }, wind: this.wind, curve: t.curve, push: t.push + (first ? mods.drift : 0) });
+      const spec = this.spec(power * (first ? 1 + mods.lift : 1), { from: { x: ball.x, y: ball.y }, wind: this.wind, curve: clamp(this.bend * BEND + t.curve, -1, 1), push: t.push + (first ? mods.drift : 0) });
       this.strokes++; if (this.putting) this.putts++; this.phase = 'flight'; this.pos = clamp(miss, METER.late, 1);
-      this.fly = { ...trace(spec), spec, i: 0, f: 0, next: 0, fast: false, from: { ...ball }, word: t.word, club: this.club, power }; this.say('swing', { word: t.word, power, club: this.club, first }); return this.fly;
+      this.fly = { ...trace(spec), spec, i: 0, f: 0, next: 0, fast: false, from: { ...ball }, word: t.word, club: this.club, power, bend: this.bend, loft: this.loft }; this.say('swing', { word: t.word, power, club: this.club, first }); return this.fly;
     }
     /** Push the flying ball so that it comes down about that many metres away from where it would have. */
     nudge(dx, dy) {
@@ -170,7 +206,7 @@ const GolfRound = (() => {
 
     update(dt) {
       this.time += dt;
-      if (this.phase === 'ready') { if (this.stale && this.time > this.stale) this.think(); }
+      if (this.phase === 'ready') { if (this.stale) { if (this.time > this.stale) this.think(); } else if (this.ways) this.seek(); }
       else if (this.phase === 'power') {
         this.pos += dt / this.upTime * (this.rising ? 1 : -1); if (this.pos >= METER.top) { this.pos = METER.top * 2 - this.pos; this.rising = false; }
         if (this.pos <= 0) { this.phase = 'ready'; this.pos = 0; this.say('waggle'); }                       // let it run back: nothing happened
@@ -185,7 +221,7 @@ const GolfRound = (() => {
     /** The ball has stopped: what does that cost, and where does it go on? */
     settle() {
       const { fly, hole } = this, s = fly.shot, from = fly.from, end = { x: s.x, y: s.y }, lie = s.holed ? 'cup' : s.water ? 'water' : hole.surfaceAt(s.x, s.y), before = Math.hypot(hole.pin.x - from.x, hole.pin.y - from.y);
-      const shot = { from, to: end, club: fly.club.id, word: fly.word, lie, carry: s.carry, total: s.travelled, left: hole.toPin(s.x, s.y), before }; this.shots.push(shot); this.fly = null; this.phase = 'rest'; this.wait = 1.1;
+      const shot = { from, to: end, club: fly.club.id, word: fly.word, lie, carry: s.carry, total: s.travelled, left: hole.toPin(s.x, s.y), before, bend: fly.bend, loft: fly.loft }; this.shots.push(shot); this.fly = null; this.phase = 'rest'; this.wait = 1.1;
       if (s.holed) { this.ball = { ...end, lie: 'green' }; return this.finish(); }
       if (lie === 'water' || lie === 'ob') {
         if (this.mods.mulligans > 0) { this.mods.mulligans--; this.strokes--; if (fly.club.putter) this.putts--; this.shots.pop(); this.wait = 1.6; this.say('mulligan', shot); return; }
@@ -228,5 +264,5 @@ const GolfRound = (() => {
     return { strokes: r.strokes, over: r.over, spots };
   }
 
-  return { METER, Round, playOut, botShot, target, solve, powerFor, trace, timing, onGreen, FPS };
+  return { METER, BEND, called, Round, playOut, botShot, target, solve, powerFor, trace, timing, onGreen, FPS };
 })();

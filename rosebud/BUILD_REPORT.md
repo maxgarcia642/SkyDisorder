@@ -1,5 +1,58 @@
 # SkyDisorder — BUILD REPORT
 
+## v7: SHOTS WITH A SHAPE (2026-12-29)
+
+Up to v6 there was one way to hit the ball with a club: straight, at the club's usual height. Now the player can
+ask for a draw or a fade, for a high ball or a low one, and for both together. That gives the wind, the trees
+and the firm greens an answer other than another club.
+
+### What changed
+
+- **The pad SHOT** on the left has nine buttons: DRAW and FADE at the sides, HIGH and LOW above and below, the
+  mixed shots in the corners, straight in the middle. Keys: Q and E for the bend, R and F for the height. With
+  LARGE TEXT it is the name of the shot and four arrows. It is not there on the first hole of all, where there
+  is enough to learn, nor on the green, and it goes for one shot: the next ball flies straight again.
+- **What the shapes do.** A draw starts right of the target and comes back to it from there, a fade the other way
+  round. A high ball clears more, stops sooner and loses a little distance. A low one stays under the wind and
+  runs on. The dots, the ring, the line on the little map, the distance on the club's plate, "PLAYS" and the mark on
+  the meter all belong to the shot that was asked for. A mistimed swing bends the ball on top of that.
+- **Something in the way.** When a tree or a rock stands in the line, a red sign shows where the ball would hit it, and
+  the caddy tries the other shapes. If one gets past, the hint says which: "In the way! A high draw gets past it".
+- **The mark** on the meter is for the distance to the target, also when something stands in the line. In v6 the
+  tree counted, and the mark could jump to MAX though the target was in reach.
+- **The dots** end where the mark sends the ball. In v6 they ended at 100% also when the mark stood above that.
+- **The slope of the green** can be seen on the grass itself, not only on the little map: small arrows run downhill,
+  faster and redder where it is steeper. With CALM MOTION they stand still.
+- **While the ball flies** its distance and its height run along. After it has come down, a shape that worked is said
+  aloud ("A DRAW, AS CALLED"), a drive beyond the usual reach is A MIGHTY DRIVE, and an approach within 1.6 m is NEXT TO THE
+  FLAG. Quillhaven has six new lines about balls that do as they are told.
+- **The distance at the ring** never stands behind a hint any more, at either size.
+
+Scores, saves, holes, rivals and prices are untouched. A run of v6 can be played on.
+
+### Measured
+
+| Check | Result |
+|---|---|
+| `tests/golf.mjs` | 18 of 18, five of them new |
+| `verify-stub.mjs` | 47 of 47, one of them new; the new states of the course are in the checks of every page |
+| Straight shots | 391 strokes of three simulated players on all 34 holes end where they did in v6; 510 whole holes went the same way |
+| Where a shaped tee shot ends | 171 shots in reach, all 34 holes: half of them within 0.2% of the distance from the target, all within 1.1% |
+| Driver at full power, flat ground | straight 283 yd and 27 m high; draw 280 yd, 30 yd of bend; high 268 yd and 36 m; low 255 yd and 13 m |
+| 7 iron | straight 166 yd and 26 m high; draw 165 yd, 21 yd of bend; high 152 yd and 31 m; low 165 yd and 15 m |
+| Wind of 16 mph across, driver | moves the straight ball 24 yd, the high one 29, the low one 13 |
+| Something in the way | with one tree put into the line on every hole the caddy found a way past it 95 of 96 times |
+| Working out a shot | straight 3 ms, with a shape 6 ms in the middle and 13 at most, once per change |
+| A picture on the green | about 2 ms more than in v6 (11 instead of 9) without a graphics card; at the tee the same |
+| Eight deliberate mistakes | all eight noticed by the checks |
+
+### Known limits
+
+- On the designed holes something rarely stands in the line: at 9 of 558 places where a simulated player of middling
+  skill came to lie, and at 4 of those no shape got past it. Then the hint says to aim beside it.
+- The rival and the simulated players hit straight balls only.
+- How much a ball bends and how high it goes was chosen by numbers and pictures. Nobody has played whole rounds with it yet.
+
 ## TEXT AT THE USUAL SIZE (2026-12-28)
 
 The pass for the accessibility settings (next section) also found twelve places where text was cut off,

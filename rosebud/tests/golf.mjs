@@ -1,5 +1,5 @@
 // The golf without a screen: clubs, every designed hole, putting, penalties, and that better players score better.
-// Run: node rosebud/tests/golf.mjs   (about ten seconds)
+// Run: node rosebud/tests/golf.mjs   (about fifteen seconds)
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -132,6 +132,55 @@ check('better players need fewer strokes', () => {
   const sample = holes.filter((_, i) => i % 2 === 0), score = (skill) => mean(sample.flatMap(h => [1, 2, 3].map(seed => GolfRound.playOut({ hole: h, seed, skill }).over.overPar)));
   const weak = score(-0.5), fair = score(0.1), good = score(0.7); must(weak > fair + 0.3 && fair > good + 0.2, `to par: weak ${weak.toFixed(2)}, fair ${fair.toFixed(2)}, good ${good.toFixed(2)}`);
   return `to par: weak +${weak.toFixed(2)}, fair ${fair.toFixed(2)}, good ${good.toFixed(2)}`;
+});
+
+// ── shots with a shape ──
+const CALM = { x: 0, y: 0 };
+/** The same hole with only these things standing on it. */
+const with_ = (hole, trees = []) => Object.create(hole, { trees: { value: trees }, treeRows: { value: null }, treeTop: { value: Math.max(0, ...trees.map(t => t.z + t.h)) } });
+/** Metres to the right of the line from the ball to its target. */
+const aside = (r, p) => (p.x - r.ball.x) * Math.cos(r.aim) - (p.y - r.ball.y) * Math.sin(r.aim);
+
+check('a straight shot is the shot it always was: every stroke of three players on all holes ends where it did in v6', () => {
+  let n = 0, x = 0, y = 0; for (const hole of holes) for (const [skill, seed] of [[-0.5, 1], [0.3, 2], [1, 3]]) for (const s of GolfRound.playOut({ hole, seed, skill }).spots) { n++; x += Math.abs(s.to.x); y += s.to.y; }
+  must(n === 391 && Math.abs(x - 14814) < 0.5 && Math.abs(y - 122430.5) < 0.5, `${n} strokes, ${x.toFixed(1)} m aside and ${y.toFixed(1)} m along, not 391, 14814 and 122430.5`); return `${n} strokes`;
+});
+
+check('a draw starts right and bends left, a fade the other way round, and both end on the line to the target, level with it', () => {
+  let least = 1e9, worst = 0; for (const h of holes) for (const bend of [-1, 1]) for (const loft of [-1, 0, 1]) {
+    const r = new GolfRound.Round({ hole: with_(h), seed: 4, wind: CALM }), far = Math.hypot(r.goal.x - r.ball.x, r.goal.y - r.ball.y), name = `${h.name}, ${GolfRound.called({ bend, loft })}`; must(r.form(bend, loft), `${name}: it cannot be called`);
+    const { path, end, power, short } = r.plan; let out = 0; for (let i = 0; i < path.length; i += 4) out = Math.max(out, aside(r, { x: path[i], y: path[i + 1] }) * -bend); least = Math.min(least, out / far); must(Math.abs(aside(r, end)) < far * 0.025, `${name}: it ends ${aside(r, end).toFixed(1)} m beside the line`);
+    const miss = Math.hypot(end.x - r.goal.x, end.y - r.goal.y) / far; if (!short) { worst = Math.max(worst, miss); must(miss < 0.04, `${name}: it ends ${(miss * 100).toFixed(1)}% of the way from the target`); }
+    r.swing(power, 0); r.fly.i = r.fly.frames; r.settle(); const { to } = r.shots[0]; must(r.ball.lie === 'water' || r.penalties || Math.hypot(to.x - end.x, to.y - end.y) < 0.01, `${name}: hit cleanly at the mark it does not go where the dots go`);
+  }
+  must(least > 0.015, `the flattest bend goes only ${(least * 100).toFixed(1)}% of the way aside`); return `at least ${(least * 100).toFixed(1)}% of the way aside, at most ${(worst * 100).toFixed(1)}% from the target`;
+});
+
+check('a high ball goes over things and stops sooner, a low one runs on and hardly minds the wind; neither goes farther than the usual one', () => {
+  const fly = (club, loft, wind = CALM, hole = GolfFlight.FLAT) => GolfFlight.hit({ hole, from: { x: 0, y: 0 }, aim: 0, club, power: 1, wind, loft }).run(), soft = { ...GolfFlight.FLAT, surfaceAt: (x, y) => (y > 30 ? 'green' : 'fairway') };
+  for (const club of CLUBS.filter(c => !c.putter)) {
+    const [low, usual, high] = [-1, 0, 1].map(loft => ({ still: fly(club, loft), aside: fly(club, loft, { x: 7, y: 0 }).x, green: fly(club, loft, CALM, soft) })), run = (s) => s.green.travelled - s.green.carry;
+    must(high.still.apex > usual.still.apex * 1.15 && low.still.apex < usual.still.apex * 0.7, `${club.name}: ${low.still.apex.toFixed(0)}, ${usual.still.apex.toFixed(0)} and ${high.still.apex.toFixed(0)} m high`);
+    must(high.still.travelled < usual.still.travelled && low.still.travelled < usual.still.travelled, `${club.name}: ${low.still.travelled.toFixed(0)}, ${usual.still.travelled.toFixed(0)} and ${high.still.travelled.toFixed(0)} m far`);
+    must(low.aside < usual.aside * 0.75 && high.aside > usual.aside, `${club.name}: a cross wind takes them ${low.aside.toFixed(1)}, ${usual.aside.toFixed(1)} and ${high.aside.toFixed(1)} m`); must(run(low) > run(high), `${club.name}: on the green the low one runs ${run(low).toFixed(1)} m, the high one ${run(high).toFixed(1)} m`);
+  }
+});
+
+check('something in the way: the dots show it, the mark on the meter is for the distance all the same, and the caddy finds a shape that gets past it', () => {
+  let asked = 0, told = 0; const by = new Set(); for (const h of holes) for (const [d, aside, r, high] of [[45, 0, 4, 20], [70, 1.5, 5, 26], [110, -1, 5, 30]]) {
+    const free = new GolfRound.Round({ hole: with_(h), seed: 1, wind: CALM }), { ball, aim } = free, x = ball.x + Math.sin(aim) * d + Math.cos(aim) * aside, y = ball.y + Math.cos(aim) * d - Math.sin(aim) * aside, tree = { x, y, z: h.heightAt(x, y), r, h: high };
+    const round = new GolfRound.Round({ hole: with_(h, [tree]), seed: 1, wind: CALM }); if (!round.plan.tree) continue; asked++; must(Math.hypot(round.plan.tree.x - x, round.plan.tree.y - y) < r + 1, `${h.name}: the sign is not at the tree`);
+    must(round.plan.power === free.plan.power, `${h.name}: the mark says ${round.plan.power.toFixed(2)}, without the tree ${free.plan.power.toFixed(2)}`); for (let i = 0; i < 8 && !round.tip; i++) round.update(1 / 60); if (!round.tip) continue;
+    told++; by.add(GolfRound.called(round.tip)); round.form(round.tip.bend, round.tip.loft); must(!round.plan.tree, `${h.name}: with a ${GolfRound.called(round.shape)} the ball still hits it`);
+  }
+  must(asked > 40 && told / asked > 0.85, `in the way ${asked} times, a way past it ${told} times`); return `${told} of ${asked} times: ${[...by].join(', ').toLowerCase()}`;
+});
+
+check('a shape goes for one shot: not in the middle of a swing, not on the green, and the next ball flies straight again', () => {
+  const r = new GolfRound.Round({ hole: holes[1], seed: 3, wind: CALM }); must(!r.form(0, 0), 'straight counts as a change'); must(r.form(-1, 1) && r.spec(1).curve === -GolfRound.BEND && r.spec(1).loft === 1, 'a high draw is not hit as one');
+  const drawn = r.advice().aside; r.press(); must(!r.form(1, 0) && r.shape.bend === -1, 'it can be changed while the meter runs'); r.cancel(); r.swing(0.9, 0); must(r.fly.spec.curve === -GolfRound.BEND && r.shape.bend === -1, 'the swing forgets it'); finish(r); must(r.shots[0].bend === -1 && r.shots[0].loft === 1, 'nobody can say afterwards what it was');
+  for (let i = 0; i < 400 && r.phase !== 'ready'; i++) r.update(1 / 60); must(r.phase === 'ready' && !r.shape.bend && !r.shape.loft && r.spec(1).curve === 0 && r.spec(1).aim === r.aim, 'the next ball bends as well'); must(Math.abs(drawn) < 1e-9, 'without wind there is something to allow for');
+  const { pin } = r.hole, putt = new GolfRound.Round({ hole: r.hole, seed: 3, wind: CALM, at: { x: pin.x, y: pin.y - 4, strokes: 2, putts: 0, penalties: 0, shots: [] } }); must(putt.putting && !putt.form(1, 0) && putt.spec(1).curve === 0, 'a putt can be bent');
 });
 
 let failed = 0;

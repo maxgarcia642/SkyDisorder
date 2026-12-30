@@ -74,7 +74,7 @@ function drawLeaderboard() {
 }
 
 const CREDITS = [
-  'SKYDISORDER v6',
+  'SKYDISORDER v7',
   'THE OZARK AMBITION CORRIDOR',
   'THE QUILLHAVEN CLOSING CEREMONY',
   '',
